@@ -55,12 +55,14 @@ resto é o código do projeto, importado por eles.
 ## Módulos de apoio
 
 `modulos/` não tem testes: são os módulos importados por eles (`import modulos.geom;`). O arquivo
-`tests/czm.mod` (vazio) faz de `tests/` a raiz do projeto (spec 4.11), então o mesmo import vale
-em qualquer subpasta, também ao rodar um teste à mão:
+`tests/czm.mod` faz de `tests/` a raiz do projeto (spec 4.11; ele também traz as dependências locais
+dos testes de pacotes), então o mesmo import vale em qualquer subpasta, também ao rodar um teste à
+mão:
 
 ```
 ./cinza.exe tests/genericos/gen_modulo.cinza
 ```
 
-`spec_exemplos/` é gerada a cada execução (fora do git); `tests_adm/` é local e não entra na
-suíte.
+`spec_exemplos/` é gerada a cada execução (fora do git), com os exemplos da spec; os do livro vão
+para uma pasta temporária (`cinza_livro_exemplos`), fora do projeto `tests/`. `tests_adm/` é local
+e não entra na suíte.

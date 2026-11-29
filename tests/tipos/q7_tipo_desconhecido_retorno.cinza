@@ -1,0 +1,10 @@
+// Q7: o tipo de retorno que não existe (antes, um método que só lança compilava sem erro).
+class C {
+  pub {
+    fn f() -> Nada {
+      throw ValueError("x");
+    }
+  }
+}
+fn main() {}
+// expect-error: 4:15: SemanticError: Tipo desconhecido 'Nada' no retorno de 'f'

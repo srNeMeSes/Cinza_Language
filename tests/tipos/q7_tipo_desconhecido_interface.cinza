@@ -1,0 +1,6 @@
+// Q7: um tipo que não existe dentro da assinatura de uma interface (antes, passava sem erro).
+interface I {
+  fn f(dict<string, Nada> d) -> list<i32>;
+}
+fn main() {}
+// expect-error: 3:21: SemanticError: Tipo desconhecido 'Nada'

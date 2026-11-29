@@ -31,11 +31,15 @@ No livro (livro/*.md, Q7) o código fica limpo e a saída vem num bloco à parte
 exata, linha por linha) e/ou ```erro (cada linha, um trecho da mensagem de erro). Antes do
 código, comentários HTML que o leitor não vê: <!-- args: a b -->, <!-- stdin: linha -->,
 <!-- env: NOME=valor -->, <!-- exit: N --> e <!-- nao: trecho -->. Cada exemplo é extraído para
-tests/spec_exemplos/livro/<capítulo>_<linha>/<nome> e roda de dentro dessa pasta, com o nome
-puro, para as mensagens mostrarem o arquivo como o leitor o chamaria (ola.cinza:2:23: ...).
-Um ```cinza sem ```saida, ```erro nem <!-- exit --> é só ilustrativo. As soluções dos
-exercícios (livro/solucoes/*.md) seguem o mesmo formato; nos projetos de exemplo
-(livro/exemplos/, cada um com o seu czm.mod), os arquivos .cinza com expectativas são testes.
+<pasta temporária>/cinza_livro_exemplos/<capítulo>_<linha>/<nome> (fora de qualquer projeto, como
+o programa do leitor) e roda de dentro dessa pasta, com o nome puro, para as mensagens mostrarem o
+arquivo como o leitor o chamaria (ola.cinza:2:23: ...). Um ```cinza sem ```saida, ```erro nem
+<!-- exit --> é só ilustrativo. As soluções dos exercícios (livro/solucoes/*.md) seguem o mesmo
+formato. Os projetos de exemplo ficam em livro/exemplos/<projeto>/ (cada um com o seu czm.mod): um
+bloco com <!-- projeto: nome --> antes precisa ser igual ao arquivo do projeto e, com saída ou erro,
+roda numa cópia do projeto; <!-- variante --> é uma variação de propósito (não conferida contra o
+arquivo); <!-- roda: main.cinza --> põe o bloco no lugar do arquivo e roda outro. Os arquivos
+.cinza dos projetos com expectativas também são testes.
 
 Um capítulo da spec com a linha `<!-- exemplos-pendentes: motivo -->` é escrito antes do
 código: seus exemplos são o alvo de uma etapa em andamento e ficam de fora (a suíte
@@ -309,7 +313,7 @@ DIRETIVAS_LIVRO = {"args": "args", "stdin": "stdin", "env": "env", "exit": "expe
 def exemplos_do_livro(filtro):
     """Q7: os exemplos de livro/*.md, no formato do livro (o código num ```cinza, a saída num
     ```saida e o erro num ```erro logo depois; as diretivas em comentários HTML antes). Cada um
-    vira tests/spec_exemplos/livro/<capítulo>_<linha>/<nome>, com as linhas // da suíte."""
+    vira DIR_EXEMPLOS_LIVRO/<capítulo>_<linha>/<nome>, com as linhas // da suíte."""
     if DIR_EXEMPLOS_LIVRO.is_dir():
         shutil.rmtree(DIR_EXEMPLOS_LIVRO)
     if not DIR_LIVRO.is_dir():

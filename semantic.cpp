@@ -1279,6 +1279,14 @@ static const Token* usoNaInstrucao(const Stmt& s, std::string& o_que) {
 
 void SemanticAnalyzer::confereCamposObrigatorios(ClassDecl* stmt, bool com_construtor) {
     const std::string nome = stripModulePrefixes(stmt->class_name);
+    // Q7: o tipo do campo que não existe vem antes (antes, "Nada n;" dava o erro do campo sem valor
+    // inicial, sugerindo 'Nada?')
+    for (const auto& f : stmt->fields) {
+        if (f.type->kind == Type::Kind::CUSTOM && f.type->type_params.empty() && !isKnownType(f.type->name))
+            throwError("Tipo desconhecido '" + stripModulePrefixes(f.type->name) + "' no campo '" + f.name + "'" +
+                       dicaApelido(f.type->name), f.token);
+        confereAninhados(f.type.get());
+    }
     std::vector<std::size_t> obrigatorios;
     for (std::size_t i = 0; i < stmt->fields.size(); ++i)
         if (campoObrigatorio(stmt->fields[i])) obrigatorios.push_back(i);
@@ -1610,7 +1618,9 @@ void SemanticAnalyzer::analyzeStmt(Stmt* stmt) {
             for (const auto& m : static_cast<InterfaceDecl*>(stmt)->methods) {
                 auto confere = [&](Type* t) {
                     if (t->kind == Type::Kind::CUSTOM && !isKnownType(t->name))
-                        throwError("Tipo desconhecido '" + t->name + "' na interface", m.token);
+                        throwError("Tipo desconhecido '" + stripModulePrefixes(t->name) + "' na interface" +
+                                   dicaApelido(t->name), m.token);
+                    confereAninhados(t);   // Q7: fn f() -> list<Nada>; passava sem erro
                 };
                 confere(m.return_type.get());
                 for (const auto& p : m.parameters) confere(p.type.get());
@@ -2653,6 +2663,14 @@ void SemanticAnalyzer::analyzeFunctionDecl(FunctionDecl* stmt) {
 
     symbol_table.pushScope();
 
+    // Q7: o tipo de retorno que não existe (antes, passava sem erro: fn f() -> Nada que só lança
+    // compilava, e com um return o erro era "Tipo de retorno incompatível")
+    if (stmt->return_type && stmt->return_type->kind == Type::Kind::CUSTOM &&
+        stmt->return_type->type_params.empty() && !isKnownType(stmt->return_type->name) &&
+        stmt->return_type->name != "type")
+        throwError("Tipo desconhecido '" + stripModulePrefixes(stmt->return_type->name) + "' no retorno de '" +
+                       stripModulePrefixes(stmt->name) + "'" + dicaApelido(stmt->return_type->name),
+                   stmt->return_type->token.line > 0 ? stmt->return_type->token : stmt->token);
     confereAninhados(stmt->return_type.get());   // Q7
     for (const auto& param : stmt->parameters) {
         if (param.type->kind == Type::Kind::CUSTOM &&

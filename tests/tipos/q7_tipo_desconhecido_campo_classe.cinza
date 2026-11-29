@@ -1,0 +1,6 @@
+// Q7: o campo de classe de um tipo que não existe (antes, o erro do campo sem valor inicial, sugerindo 'Nada?').
+class C {
+  Nada n;
+}
+fn main() {}
+// expect-error: Tipo desconhecido 'Nada' no campo 'n'
