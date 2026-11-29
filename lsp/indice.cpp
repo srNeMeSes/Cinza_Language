@@ -598,7 +598,7 @@ Indice constroi(std::vector<Module>& modulos, const std::function<const std::vec
                 default: break;
             }
         }
-    for (const char* n : {"print", "printf", "format", "input", "range", "exit", "type"})
+    for (const char* n : {"print", "printf", "format", "input", "range", "exit", "pause", "type"})
         ix.globais.push_back({n, K_FUNCAO, "embutida"});
     for (const char* p : PALAVRAS) ix.globais.push_back({p, K_PALAVRA, ""});
     for (const auto& [apelido, idx] : principal.imports) {

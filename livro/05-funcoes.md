@@ -400,6 +400,7 @@ Algumas funções estão disponíveis em qualquer arquivo, sem `import`:
 | `range(ini, fim[, passo])` | a faixa de números | seção 4.3 |
 | `type(x)` | o tipo de `x` | seções 2.1 e 10 |
 | `exit([código])` | encerra o programa com o código (de 0 a 255; o padrão é 0) | abaixo |
+| `pause([mensagem])` | espera o Enter, para a janela não fechar no fim do programa | abaixo |
 
 Elas **não são palavras reservadas**: uma função do programa com o mesmo nome tem precedência — e
 passa a ser essa que todo o arquivo chama:
@@ -444,6 +445,50 @@ valor inválido: -1
 Antes de encerrar, o `exit` roda os blocos `finally` pendentes (capítulo 14), e nenhum `except` o
 captura. Um código fora de 0 a 255 é `ValueError`. Para o compilador, depois do `exit` o caminho
 termina, como depois de um `return` (seção 4.6).
+
+### `pause`
+
+Um programa aberto com dois cliques (o `.exe` que o `cinzac` gera) roda numa janela de terminal que
+fecha assim que ele termina — antes de dar tempo de ler a saída. `pause()` no fim da `main` segura
+a janela até o Enter:
+
+```cinza
+fn main() {
+  print("Olá!");
+  pause();
+}
+```
+
+Num terminal, a saída fica assim, à espera do Enter:
+
+```console
+Olá!
+Pressione Enter para continuar...
+```
+
+`pause("Fim. Tecle Enter para fechar.")` troca a mensagem, e `pause("")` espera sem mostrar nada.
+Quando a entrada **não** é um terminal — redirecionada de um arquivo, num pipe, nos testes —,
+`pause` não faz nada: não mostra a mensagem nem consome a entrada, e o programa segue. Por isso o
+mesmo programa roda igual num script:
+
+```cinza
+fn main() {
+  print("Olá!");
+  pause();
+  print("fim");
+}
+```
+
+```saida
+Olá!
+fim
+```
+
+> **Vindo de outra linguagem.** Em C++, o costume é `system("pause")`, que pede ao shell do Windows
+> para rodar o comando `pause` (e só funciona no Windows). A Cinza não roda comandos pelo shell — o
+> `Process.run` roda um programa com os argumentos, sem interpretá-los (seção 6.2 da spec) —, então
+> a pausa é uma função própria, igual no Windows e no Linux. Em C#, `Console.ReadKey()`; em Python,
+> `input()`.
 
 ## Programa do capítulo: a Torre de Hanói
 
@@ -544,7 +589,8 @@ Repare em:
 - Sem sobrecarga, valores padrão, argumentos pelo nome, funções como valor ou lambdas: cada nome é
   uma função, e o comportamento que se passa adiante é um objeto.
 - As embutidas (`print`, `range`, `type`, `exit`...) cedem a vez a uma função do programa com o
-  mesmo nome.
+  mesmo nome. `pause()` segura a janela do terminal até o Enter (e não faz nada fora de um
+  terminal).
 
 ## Exercícios
 

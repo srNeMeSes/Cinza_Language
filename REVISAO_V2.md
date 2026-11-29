@@ -2663,7 +2663,11 @@ linguagem muda. Os pontos **[decidir]** são do autor e vêm antes do código.
   > capítulo 17; seria uma regra nova da linguagem): deduzir os tipos de uma genérica pela
   > interface genérica que a classe do argumento cumpre — hoje `mapeia(nomes, new Tamanho())`, com
   > `fn mapeia[A, B](const list<A> l, Transforma[A, B] t)` e `Tamanho : Transforma[string, i32]`,
-  > pede os tipos explícitos, `mapeia[string, i32](...)` (spec 8.3; a mensagem já aponta isso). As mensagens de erro melhoradas no caminho estão no
+  > pede os tipos explícitos, `mapeia[string, i32](...)` (spec 8.3; a mensagem já aponta isso);
+  > (5) 2026-11-29: **`pause([mensagem])` no prelúdio** — o `system("pause")` do C++, sem shell:
+  > espera o Enter (não qualquer tecla), para a janela do programa não fechar no fim; a mensagem
+  > padrão ou a do argumento; fora de um terminal não escreve nem lê nada (spec 6.1, livro 5.8;
+  > `tests/biblioteca/q7_pause*`). O `system` com shell continua fora. As mensagens de erro melhoradas no caminho estão no
   > andamento do `PLANO.md`, capítulo a capítulo.
 - [ ] Q8. Prévia pública (0.9). Divulgar como prévia: o que funciona e por que é interessante,
   que mudanças incompatíveis ainda podem acontecer, o que falta. Um canal de retorno (issues do

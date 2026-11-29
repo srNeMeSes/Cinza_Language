@@ -1,0 +1,8 @@
+// pause é do prelúdio: uma função do programa com o mesmo nome tem precedência.
+fn pause() {
+  print("a minha pausa");
+}
+fn main() {
+  pause();
+}
+// expect: a minha pausa

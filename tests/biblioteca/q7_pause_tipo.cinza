@@ -1,0 +1,5 @@
+// pause aceita só um texto como mensagem.
+fn main() {
+  pause(3);
+}
+// expect-error: Argumento 1 de 'pause': esperado 'string', mas recebeu 'i32'

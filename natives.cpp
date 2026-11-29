@@ -2,6 +2,11 @@
 #include "runtime_error.h"
 #include <iostream>
 #include <unordered_map>
+#ifdef _WIN32
+#include <io.h>        // _isatty, _fileno (pause)
+#else
+#include <unistd.h>    // isatty
+#endif
 
 namespace cinza {
 
@@ -56,6 +61,28 @@ static Value nativeInput(std::span<const Value> args) {
     return Value(std::move(linha));
 }
 
+// pause([string mensagem]) -> void: espera o Enter, para a janela do terminal não fechar no fim do
+// programa (o system("pause") do C++, sem shell). Mostra a mensagem (a padrão, ou a do argumento; ""
+// não mostra nada) e lê uma linha. Fora de um terminal — a entrada redirecionada, um pipe, um teste —
+// não faz nada: nem mostra a mensagem, nem consome a entrada, e o programa nunca fica preso.
+static bool entradaEhTerminal() {
+#ifdef _WIN32
+    return _isatty(_fileno(stdin)) != 0;
+#else
+    return isatty(STDIN_FILENO) != 0;
+#endif
+}
+
+static Value nativePause(std::span<const Value> args) {
+    std::cout << std::flush;   // o que o programa escreveu antes aparece antes da espera
+    if (!entradaEhTerminal()) return Value();
+    std::cout << (args.empty() ? std::string("Pressione Enter para continuar...") : args[0].asString())
+              << std::flush;
+    std::string linha;
+    std::getline(std::cin, linha);   // o fim da entrada (Ctrl+Z, Ctrl+D) também segue
+    return Value();
+}
+
 // exit([i64 código]) -> void: encerra o programa com o código (padrão 0, de 0
 // a 255), depois de rodar os finally pendentes (EXIT_KIND, runtime_error.h)
 static Value nativeExit(std::span<const Value> args) {
@@ -74,6 +101,7 @@ const NativeFn* findPrelude(const std::string& name) {
                    t.list(t.typeVar("inteiro")), nativeRange, 2, false}},
         {"input", {"input", {t.stringType()}, t.optional(t.stringType()), nativeInput}},
         {"exit",  {"exit",  {t.i64Type()}, t.voidType(), nativeExit, NativeFn::SEM_OBRIGATORIOS}},
+        {"pause", {"pause", {t.stringType()}, t.voidType(), nativePause, NativeFn::SEM_OBRIGATORIOS}},
     };
     auto it = prelude.find(name);
     return it != prelude.end() ? &it->second : nullptr;

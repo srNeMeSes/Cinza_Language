@@ -1,0 +1,14 @@
+// pause([mensagem]): fora de um terminal (aqui, a entrada é um pipe), não escreve nada nem consome
+// a entrada: o input seguinte ainda lê a primeira linha.
+fn main() {
+  print("antes");
+  pause();
+  pause("outra mensagem");
+  pause("");
+  print(input("") else "nada");
+}
+// stdin: primeira
+// expect: antes
+// expect: primeira
+// expect-not: Pressione
+// expect-not: outra mensagem

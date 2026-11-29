@@ -15,6 +15,7 @@ precedência.
 | `range(inteiro ini, inteiro fim, inteiro passo) -> list<inteiro>` | idem, de `passo` em `passo`; passo negativo conta para baixo; passo `0` lança `ValueError`. Como lista, no máximo 100 milhões de elementos (senão `ValueError`); no `for` a lista não é criada e não há limite. |
 | `type(x) -> type`                             | o tipo real de `x` (seção 3.8). |
 | `exit([inteiro codigo])`                      | encerra o programa com o código de saída (padrão `0`, sucesso; de `0` a `255`, senão `ValueError`), depois de rodar os `finally` pendentes (abaixo). |
+| `pause([string mensagem])`                    | espera o Enter, para a janela do terminal não fechar no fim do programa: escreve a mensagem sem pular linha (padrão: `Pressione Enter para continuar...`; `""` não escreve nada) e lê uma linha da entrada, que é descartada. Só quando a entrada é um terminal: redirecionada (um arquivo, um pipe), `pause` não escreve nem lê nada. Não há `system` nem shell (seção 6.2, `Process`). |
 
 Uma expressão `void` não pode ser argumento de nenhuma delas.
 

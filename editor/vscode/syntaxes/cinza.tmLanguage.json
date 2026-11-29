@@ -605,7 +605,7 @@
       "patterns": [
         {
           "comment": "funções embutidas (não são palavras reservadas)",
-          "match": "\\b(print|printf|format|input|range|type|exit)\\s*(?=\\()",
+          "match": "\\b(print|printf|format|input|range|type|exit|pause)\\s*(?=\\()",
           "captures": {
             "1": {
               "name": "support.function.builtin.cinza"
