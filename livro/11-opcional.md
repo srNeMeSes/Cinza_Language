@@ -402,7 +402,195 @@ fn main() {
 0 cinza
 ```
 
-## 11.8 Opcional ou erro?
+## 11.8 Ler o que o usuário digita
+
+`input(prompt)` escreve o prompt (sem pular linha) e lê uma linha do que o usuário digita. Ele
+devolve `string?`: a linha, ou `null` quando **a entrada acabou** — o usuário apertou Ctrl+Z (no
+Windows) ou Ctrl+D (no Linux), a entrada vinha de um arquivo que chegou ao fim, ou de outro programa
+que fechou o pipe. Uma linha vazia (o Enter sozinho) é o texto `""`, e não `null`: são duas coisas
+diferentes, e o tipo as separa.
+
+Por isso o resultado de `input` não vai direto para um `string` — o compilador pede que a ausência
+seja resolvida:
+
+```cinza opcao.cinza
+fn main() {
+  string op = input("Opção: ");
+}
+```
+
+```erro
+opcao.cinza:2:10: SemanticError: Tipo incompatível na declaração de 'op': declarado 'string', mas atribuído 'string?'. O valor é opcional ('string?'): resolva a ausência antes, com else (ex.: valor else padrão) ou com if (T v = valor) { ... }; um x != null não muda o tipo de x
+```
+
+A forma de todo dia é o `else` com o valor que o programa usa quando a entrada acabou (com `str`,
+o sinônimo de `string`, é igual: `str op = input("Opção: ") else "";`):
+
+<!-- stdin: 2 -->
+```cinza
+fn main() {
+  string op = input("Opção: ") else "";
+  print("[" + op + "]");
+}
+```
+
+Num terminal:
+
+```console
+$ cinza opcao.cinza
+Opção: 2
+[2]
+```
+
+Com a entrada redirecionada — como nos exemplos deste livro, que rodam com a entrada vinda de um
+arquivo —, o que se digita não aparece na tela, e a saída do programa vem logo depois do prompt:
+
+```saida
+Opção: [2]
+```
+
+O valor do `else` é uma decisão do programa. Algumas que funcionam:
+
+- `input("Opção: ") else ""` — o fim da entrada vira "nada digitado", e o programa o trata como
+  trataria uma linha vazia;
+- `input("Opção: ") else "sair"` (ou o `"0"` que o seu menu usa para sair) — o fim da entrada
+  funciona como escolher a saída, e um programa que lê um menu num laço termina sozinho;
+- `input("Opção: ") else { return; }` — dentro da `main`, o fim da entrada encerra o programa.
+
+### Um menu compara textos
+
+O que se digita é sempre **texto**. Num menu, a comparação mais simples é com o texto da opção — sem
+converter nada, e sem erro possível:
+
+<!-- stdin: 2 -->
+```cinza
+fn main() {
+  string op = input("Opção (1 ou 2): ") else "";
+  if (op == "1") {
+    print("você escolheu a primeira");
+  } else if (op == "2") {
+    print("você escolheu a segunda");
+  } else {
+    print("opção desconhecida:", op);
+  }
+}
+```
+
+```saida
+Opção (1 ou 2): você escolheu a segunda
+```
+
+### De texto para número
+
+Para fazer contas com o que foi digitado, o texto precisa virar número. Há dois caminhos, e para a
+entrada do usuário só um é seguro:
+
+- `cast<i32>(s)` **lança `ValueError`** se o texto não for um número. Serve para o texto que *tem*
+  de ser número (um que o próprio programa escreveu); com o que o usuário digita, um erro de
+  digitação encerra o programa:
+
+<!-- stdin: abc -->
+```cinza menu.cinza
+fn main() {
+  string op = input("Opção:") else "0";
+  if (cast<i32>(op) == 2) {
+    print("opção 2");
+  }
+}
+```
+
+```saida
+Opção:
+```
+
+```erro
+menu.cinza:3:7: ValueError: cast<i32>("abc"): não é um número inteiro (só sinal e dígitos)
+```
+
+- `Convert.to_i32(s)` **devolve `i32?`**: o número, ou `null` se o texto não for aceito. Para o que o
+  usuário digita, é este: o programa decide o que fazer com o texto ruim.
+
+<!-- stdin: trinta -->
+```cinza
+import Convert;
+
+fn main() {
+  string s = input("Idade: ") else "";
+  if (i32 idade = Convert.to_i32(s)) {
+    print("daqui a 10 anos:", idade + 10);
+  } else {
+    print("não é um número:", s);
+  }
+}
+```
+
+```saida
+Idade: não é um número: trinta
+```
+
+(Com um valor padrão no lugar do `if`: `i32 idade = Convert.to_i32(s) else 0;`.)
+
+Os dois aceitam só o número escrito do jeito da Cinza — sinal e dígitos, e o ponto nos `f32` e
+`f64`. Um espaço sobrando já não vale, nem a vírgula decimal:
+
+```cinza
+import Convert;
+import Strings;
+
+fn main() {
+  for (string s in ["21", " 21 ", "abc", "", "-7"]) {
+    print("[" + s + "]", Convert.to_i32(s));
+  }
+  print(Convert.to_i32(Strings.trim(" 21 ")), Convert.to_f64("2.5"), Convert.to_f64("2,5"));
+  print(Convert.to_f64(Strings.replace("2,5", ",", ".")));
+}
+```
+
+```saida
+[21] 21
+[ 21 ] null
+[abc] null
+[] null
+[-7] -7
+21 2.5 null
+2.5
+```
+
+`Strings.trim` tira os espaços das pontas, e `Strings.replace(s, ",", ".")` aceita a vírgula de
+quem escreve `2,5`.
+
+Para insistir até o usuário digitar um número, o `while` com o `break` do capítulo 4:
+
+<!-- stdin: abc -->
+<!-- stdin: 7 -->
+```cinza
+import Convert;
+
+fn main() {
+  while (true) {
+    string s = input("Um número: ") else "0";
+    if (i32 n = Convert.to_i32(s)) {
+      print("o dobro:", n * 2);
+      break;
+    }
+    print("não é um número inteiro; tente de novo");
+  }
+}
+```
+
+```saida
+Um número: não é um número inteiro; tente de novo
+Um número: o dobro: 14
+```
+
+O `else "0"` garante que o laço termina também quando a entrada acaba: sem ele (com `else ""`), um
+fim de entrada daria "tente de novo" para sempre.
+
+> **Cuidado.** `cast<i32>(input(...) else "0")` parece seguro — o `else` garante o texto —, mas o
+> `else` só resolve a *ausência* da linha, não o *conteúdo* dela. Qualquer letra digitada ainda faz
+> o `cast` lançar o erro. Para o que vem do usuário, `Convert.to_i32(...)`.
+
+## 11.9 Opcional ou erro?
 
 A regra da biblioteca serve também para os seus programas:
 
@@ -434,7 +622,7 @@ erro.cinza:5:10: IndexError: índice 5 fora dos limites (tamanho: 2)
 Procurar o 5 e não achar é uma resposta (`null`); ler a posição 5 de uma lista de dois elementos é
 um engano.
 
-## 11.9 Os nomes de outras linguagens
+## 11.10 Os nomes de outras linguagens
 
 | Em outras linguagens | Na Cinza |
 |----------------------|----------|
@@ -541,6 +729,9 @@ classe.
 - `if (T v = x) { } else { }` e `while (T v = x) { }` dão nome ao valor que existe; não há
   estreitamento por `x != null`.
 - Elementos, valores de dicionário, campos (que nascem `null`) e parâmetros podem ser opcionais.
+- `input` devolve `string?` (`null` quando a entrada acaba): `string op = input("...") else "";`.
+  O que se digita é texto; para um número, `Convert.to_i32` (um `i32?`), não `cast<i32>` (que lança
+  erro com o que não é número).
 - A biblioteca devolve `T?` para o que pode faltar de verdade, e lança erro para o engano de quem
   chama. Faça o mesmo.
 

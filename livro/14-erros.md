@@ -349,7 +349,7 @@ fundo.cinza:4:9: Falha: lá no fundo
 
 ## 14.8 Erro ou opcional?
 
-A regra do capítulo 11 decide (seção 11.8): o que **pode faltar de verdade** é um opcional, e quem
+A regra do capítulo 11 decide (seção 11.9): o que **pode faltar de verdade** é um opcional, e quem
 chama resolve; o que é **um engano** — um dado que viola a regra do programa, um índice que não
 devia estar fora — é um erro. Os dois se combinam bem: um opcional resolvido com um `else` que lança
 transforma "não havia valor" em "isso é um erro, aqui":
