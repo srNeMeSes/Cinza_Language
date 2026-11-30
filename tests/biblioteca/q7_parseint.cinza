@@ -1,0 +1,5 @@
+// Q7: parseInt (JavaScript) e int (Python) apontam o cast e o Convert.
+fn main() {
+  print(parseInt("10"));
+}
+// expect-error: um texto vira número com cast<i32>(s)

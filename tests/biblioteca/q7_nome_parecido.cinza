@@ -1,0 +1,6 @@
+// Q7: Math.PI (JavaScript, C#) aponta o nome da Cinza.
+import Math;
+fn main() {
+  print(Math.PI);
+}
+// expect-error: 'PI' não existe no módulo 'Math': o nome é 'pi' (Math.pi)

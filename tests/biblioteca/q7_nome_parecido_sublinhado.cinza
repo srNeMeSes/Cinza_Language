@@ -1,0 +1,6 @@
+// Q7: Strings.StartsWith (C#, Java) aponta o starts_with (sem maiúsculas nem _, é o mesmo nome).
+import Strings;
+fn main() {
+  print(Strings.StartsWith("abc", "a"));
+}
+// expect-error: 'StartsWith' não existe no módulo 'Strings': o nome é 'starts_with' (Strings.starts_with)

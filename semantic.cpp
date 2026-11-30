@@ -1419,10 +1419,26 @@ std::string SemanticAnalyzer::qualifyName(const std::string& name, const Token& 
             // Q7: o ambiente é só para ler
             const bool muda_ambiente = stripModulePrefixes(dep.prefix) == "Env" &&
                 (resto == "set" || resto == "put" || resto == "unset" || resto == "remove" || resto == "delete");
-            throwError("'" + resto + "' não existe no módulo '" + alias + "'" +
-                       (muda_ambiente ? std::string(": o ambiente é só para ler (mudá-lo seria um estado global); um "
-                                                    "valor para outro programa vai como argumento (Process.run)")
-                                      : std::string()), tok);
+            // Q7: o mesmo nome escrito de outro jeito (Math.PI, Math.Sqrt, Strings.ToUpper): sem
+            // maiúsculas nem _, ele é o de um nome do módulo
+            auto simples = [](const std::string& s) {
+                std::string r;
+                for (char c : s)
+                    if (c != '_') r += static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+                return r;
+            };
+            std::string parecido;
+            for (const auto& [curto, completo] : dep.globals)
+                if (dep.pub.count(curto) && simples(curto) == simples(resto)) parecido = curto;
+            std::string dica;
+            if (muda_ambiente)
+                dica = ": o ambiente é só para ler (mudá-lo seria um estado global); um valor para outro programa vai "
+                       "como argumento (Process.run)";
+            else if (!parecido.empty())
+                dica = ": o nome é '" + parecido + "' (" + alias + "." + parecido + ")";
+            else if (stripModulePrefixes(dep.prefix) == "Math" && (resto == "random" || resto == "rand"))
+                dica = ": os números aleatórios estão no módulo Random: Random.f64(), Random.i32(a, b) (com import Random;)";
+            throwError("'" + resto + "' não existe no módulo '" + alias + "'" + dica, tok);
         }
         if (!dep.pub.count(resto))
             throwError("'" + resto + "' é privado no módulo '" + alias + "': declare-o com "
@@ -3369,6 +3385,10 @@ TypeRef SemanticAnalyzer::analyzeCall(CallExpr* expr) {
                 throwError("Função '" + f + "' não declarada: a Cinza não roda comandos pelo shell. Para rodar um "
                            "programa: Process.run(programa, [argumentos]) (com import Process;); para esperar o Enter "
                            "no fim do programa: pause()", expr->token);
+            if (f == "parseInt" || f == "parseFloat" || f == "int" || f == "float" || f == "atoi" || f == "atof" ||
+                f == "Number" || f == "stoi")
+                throwError("Função '" + f + "' não declarada: um texto vira número com cast<i32>(s) (ou i64, f64...), "
+                           "que lança ValueError se não for número, ou com Convert.to_i32(s), que devolve null", expr->token);
             if (f == "getenv" || f == "setenv" || f == "putenv")
                 throwError("Função '" + f + "' não declarada: o ambiente se lê com Env.get(nome) (com import Env;), "
                            "e é só para ler", expr->token);

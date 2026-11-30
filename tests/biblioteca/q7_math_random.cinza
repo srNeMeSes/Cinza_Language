@@ -1,0 +1,6 @@
+// Q7: Math.random (JavaScript) aponta o módulo Random.
+import Math;
+fn main() {
+  print(Math.random());
+}
+// expect-error: os números aleatórios estão no módulo Random

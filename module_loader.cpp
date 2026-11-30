@@ -401,6 +401,24 @@ long ModuleLoader::visit(const std::string& path, const std::string& display,
                 continue;
             }
 
+        // Q7: import math; (Python, JavaScript): o módulo da biblioteca com a maiúscula. Sem o arquivo
+        // math.cinza no projeto, o erro antes falava do projeto (ou do arquivo que não existe)
+        if (imp.path.size() == 1 && achado.empty()) {
+            auto minusculo = [](std::string s) {
+                for (char& c : s) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+                return s;
+            };
+            std::string certo;
+            for (const NativeModule& m : nativeModules())
+                if (minusculo(m.name) == minusculo(nome)) certo = m.name;
+            if (certo.empty() && minusculo(nome) == "json") certo = "Json";
+            if (!certo.empty()) {
+                importError("'import " + nome + "': o módulo da biblioteca é '" + certo + "', com a maiúscula: import " +
+                            certo + ";", imp.token);
+                return -1;
+            }
+        }
+
         // Q1f: um módulo de arquivo só existe num projeto (a pasta do czm.mod)
         if (projeto == SEM_PROJETO) {
             importError("'import " + nome + "': este programa não está num projeto (não há um czm.mod na "

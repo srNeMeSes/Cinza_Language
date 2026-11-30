@@ -1,0 +1,4 @@
+// Q7: import math; (Python) aponta a maiúscula (antes, o erro falava do projeto).
+import math;
+fn main() {}
+// expect-error: 'import math': o módulo da biblioteca é 'Math', com a maiúscula: import Math;
