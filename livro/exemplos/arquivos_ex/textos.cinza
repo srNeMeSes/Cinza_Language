@@ -1,0 +1,12 @@
+// textos.cinza — os arquivos .txt de uma pasta, com o tamanho de cada um
+import Files;
+
+fn main() {
+  string pasta = "notas";
+  for (string nome in Files.list_dir(pasta)) {
+    string caminho = Files.join(pasta, nome);
+    if (Files.is_file(caminho) and Files.extension(nome) == ".txt") {
+      print(nome, Files.size(caminho), "bytes");
+    }
+  }
+}

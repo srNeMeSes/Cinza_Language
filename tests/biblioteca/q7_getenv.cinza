@@ -1,0 +1,5 @@
+// Q7: getenv aponta o Env.get.
+fn main() {
+  print(getenv("PATH"));
+}
+// expect-error: o ambiente se lê com Env.get(nome)

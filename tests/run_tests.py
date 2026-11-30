@@ -218,7 +218,9 @@ def rodar(binario, caminho):
 
     try:
         if proc is None:
-            proc = subprocess.run(comando, cwd=pasta_teste if not CINZAC else RAIZ, capture_output=True,
+            # Q7: o executável nativo também roda na pasta do teste (a de um exemplo do livro, que pode
+            # gravar arquivos; antes rodava na raiz do repositório). Para os outros testes, é a raiz.
+            proc = subprocess.run(comando, cwd=pasta_teste, capture_output=True,
                                   timeout=TIMEOUT_S, env=ler_ambiente(caminho), input=ler_entrada(caminho))
     except subprocess.TimeoutExpired:
         return False, f"tempo esgotado ({TIMEOUT_S} s)", ""

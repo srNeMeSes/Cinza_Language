@@ -1,0 +1,20 @@
+// conta.cinza — linhas, palavras e caracteres de um arquivo (o wc do Unix)
+import Files;
+import Strings;
+
+fn main(list<string> args) {
+  if (args.size() != 1) {
+    print("uso: conta <arquivo>");
+    exit(2);
+  }
+  string texto = Files.read(args[0]);
+  i32 palavras = 0;
+  for (string linha in Files.lines(args[0])) {
+    for (string p in Strings.split(linha, " ")) {
+      if (p != "") {
+        palavras += 1;
+      }
+    }
+  }
+  print(Files.lines(args[0]).size(), palavras, texto.size(), args[0]);
+}

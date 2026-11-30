@@ -40,7 +40,7 @@ livro ensina, a spec define.
 
 **Parte IV — A biblioteca na prática**
 
-20. Arquivos, ambiente e processos
+20. [Arquivos, ambiente e processos](20-arquivos.md)
 21. Números: `Math`, `Random` e `Convert`
 22. Expressões regulares e JSON
 23. Datas e tempo

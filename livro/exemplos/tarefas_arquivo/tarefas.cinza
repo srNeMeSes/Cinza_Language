@@ -1,0 +1,79 @@
+// tarefas.cinza — versão 12: as tarefas num arquivo de texto, os comandos na linha de comando
+import Files;
+import Strings;
+
+const string ARQUIVO = "tarefas.txt";
+
+struct Tarefa {
+  string titulo;
+  bool feita = false;
+}
+
+fn carrega() -> list<Tarefa> {
+  list<Tarefa> r;
+  if (not Files.exists(ARQUIVO)) {
+    return r;
+  }
+  for (string linha in Files.lines(ARQUIVO)) {
+    if (Strings.starts_with(linha, "[x] ")) {
+      r.add(new Tarefa(linha[4:], true));
+    } else if (Strings.starts_with(linha, "[ ] ")) {
+      r.add(new Tarefa(linha[4:], false));
+    }
+  }
+  return r;
+}
+
+fn grava(const list<Tarefa> tarefas) {
+  list<string> linhas;
+  for (Tarefa t in tarefas) {
+    string marca = "[ ] ";
+    if (t.feita) {
+      marca = "[x] ";
+    }
+    linhas.add(marca + t.titulo);
+  }
+  Files.write_lines(ARQUIVO, linhas);
+}
+
+fn main(list<string> args) {
+  if (args.size() == 0) {
+    print("uso: tarefas lista | add <título> | fim <título>");
+    exit(2);
+  }
+  string comando = args[0];
+  string titulo = "";
+  for (i32 i in range(1, args.size())) {
+    if (i > 1) {
+      titulo += " ";
+    }
+    titulo += args[i];
+  }
+
+  try {
+    list<Tarefa> tarefas = carrega();
+    if (comando == "add") {
+      tarefas.add(new Tarefa(titulo: titulo));
+    } else if (comando == "fim") {
+      for (i32 i in range(0, tarefas.size())) {
+        if (tarefas[i].titulo == titulo) {
+          tarefas[i].feita = true;
+        }
+      }
+    } else if (comando != "lista") {
+      print("comando desconhecido:", comando);
+      exit(2);
+    }
+    grava(tarefas);
+    for (Tarefa t in tarefas) {
+      string marca = "[ ]";
+      if (t.feita) {
+        marca = "[x]";
+      }
+      print(marca, t.titulo);
+    }
+  } except (IOError e) {
+    print("não foi possível usar o arquivo:", e.message);
+    exit(1);
+  }
+}

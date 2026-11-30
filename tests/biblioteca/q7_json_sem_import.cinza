@@ -1,0 +1,5 @@
+// Q7: o Json (escrito em Cinza) usado sem o import também.
+fn main() {
+  print(Json.parse("1"));
+}
+// expect-error: 'Json' é um módulo da biblioteca, e precisa ser importado

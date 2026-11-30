@@ -1,4 +1,5 @@
 #include "semantic.h"
+#include "biblioteca.h"   // Q7: os módulos da biblioteca escritos em Cinza (Json)
 #include "parser.h"          // printf/format: as expressões dentro do texto
 #include "runtime_error.h"   // C4: builtinErrorKinds
 #include "operacoes.h"       // Q1f: as contas dos const, as mesmas da execução
@@ -1415,7 +1416,13 @@ std::string SemanticAnalyzer::qualifyName(const std::string& name, const Token& 
         const ModuleScope& dep = modules[static_cast<size_t>(it->second)];
         auto g = dep.globals.find(resto);
         if (g == dep.globals.end()) {
-            throwError("'" + resto + "' não existe no módulo '" + alias + "'", tok);
+            // Q7: o ambiente é só para ler
+            const bool muda_ambiente = stripModulePrefixes(dep.prefix) == "Env" &&
+                (resto == "set" || resto == "put" || resto == "unset" || resto == "remove" || resto == "delete");
+            throwError("'" + resto + "' não existe no módulo '" + alias + "'" +
+                       (muda_ambiente ? std::string(": o ambiente é só para ler (mudá-lo seria um estado global); um "
+                                                    "valor para outro programa vai como argumento (Process.run)")
+                                      : std::string()), tok);
         }
         if (!dep.pub.count(resto))
             throwError("'" + resto + "' é privado no módulo '" + alias + "': declare-o com "
@@ -3120,6 +3127,10 @@ TypeRef SemanticAnalyzer::analyzeIdentifier(IdentifierExpr* expr) {
                         throwError("Variável '" + expr->name + "' não declarada: '" + expr->name +
                                    "' é um valor do enum '" + curto + "'; escreva " + curto + "." +
                                    expr->name + " (o valor de um enum é sempre qualificado)", expr->token);
+        // Q7: um módulo da biblioteca usado sem o import (Files.read(...) sem import Files;)
+        if (findNativeModule(expr->name) || fonteDaBiblioteca(expr->name))
+            throwError("'" + expr->name + "' é um módulo da biblioteca, e precisa ser importado: comece o arquivo com "
+                       "import " + expr->name + ";", expr->token);
         // Q7: o último trecho do caminho de um import que ganhou outro apelido (import modelo.tarefa as t;
         // e depois tarefa.nova(...))
         if (current_module >= 0)
@@ -3347,6 +3358,21 @@ TypeRef SemanticAnalyzer::analyzeCall(CallExpr* expr) {
         if (expr->function_name == "len" || expr->function_name == "length" || expr->function_name == "sizeof")
             throwError("Função '" + expr->function_name + "' não declarada: o tamanho de um texto, de uma lista ou "
                        "de um dict é o método size(): x.size()", expr->token);
+        // Q7: arquivos, shell e ambiente de outras linguagens
+        {
+            const std::string& f = expr->function_name;
+            if (f == "open" || f == "fopen" || f == "readFile" || f == "read_file" || f == "file_get_contents")
+                throwError("Função '" + f + "' não declarada: a Cinza não abre arquivos; cada função do módulo Files "
+                           "faz a operação inteira: Files.read(caminho), Files.lines(caminho), Files.write(caminho, "
+                           "texto) (com import Files;)", expr->token);
+            if (f == "system" || f == "exec" || f == "popen" || f == "shell")
+                throwError("Função '" + f + "' não declarada: a Cinza não roda comandos pelo shell. Para rodar um "
+                           "programa: Process.run(programa, [argumentos]) (com import Process;); para esperar o Enter "
+                           "no fim do programa: pause()", expr->token);
+            if (f == "getenv" || f == "setenv" || f == "putenv")
+                throwError("Função '" + f + "' não declarada: o ambiente se lê com Env.get(nome) (com import Env;), "
+                           "e é só para ler", expr->token);
+        }
         // Q1e: o nome existe num módulo importado (pub): falta o apelido
         for (const auto& [apelido, idx] : modules[current_module].imports)
             if (modules[idx].pub.count(expr->function_name))

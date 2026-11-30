@@ -1,0 +1,5 @@
+// Q7: open (Python) aponta o módulo Files.
+fn main() {
+  string s = open("x.txt");
+}
+// expect-error: Função 'open' não declarada: a Cinza não abre arquivos

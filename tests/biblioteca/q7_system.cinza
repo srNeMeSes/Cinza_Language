@@ -1,0 +1,5 @@
+// Q7: system (C, C++) diz que não há shell, e aponta o Process e o pause.
+fn main() {
+  system("dir");
+}
+// expect-error: a Cinza não roda comandos pelo shell. Para rodar um programa: Process.run

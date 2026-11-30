@@ -1,0 +1,6 @@
+// Q7: Env.set diz que o ambiente é só para ler.
+import Env;
+fn main() {
+  Env.set("X", "1");
+}
+// expect-error: 'set' não existe no módulo 'Env': o ambiente é só para ler

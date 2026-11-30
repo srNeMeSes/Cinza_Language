@@ -1,0 +1,5 @@
+// Q7: um módulo da biblioteca usado sem o import (antes: Variável 'Files' não declarada).
+fn main() {
+  print(Files.read("x.txt"));
+}
+// expect-error: 'Files' é um módulo da biblioteca, e precisa ser importado: comece o arquivo com import Files;

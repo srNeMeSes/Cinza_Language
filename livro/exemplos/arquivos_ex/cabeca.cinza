@@ -1,0 +1,21 @@
+// cabeca.cinza — as três primeiras linhas de um arquivo
+import Files;
+
+fn main(list<string> args) {
+  if (args.size() != 1) {
+    print("uso: cabeca <arquivo>");
+    exit(2);
+  }
+  try {
+    list<string> linhas = Files.lines(args[0]);
+    for (i32 i in range(0, linhas.size())) {
+      if (i == 3) {
+        break;
+      }
+      print(linhas[i]);
+    }
+  } except (IOError e) {
+    print("cabeca:", e.message);
+    exit(1);
+  }
+}
