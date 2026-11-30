@@ -496,7 +496,10 @@ def testes_de_pacotes(binario):
                              "libs/d/czm.mod": "projeto util\n", "main.cinza": "fn main() { }\n"},
          1, "dois pacotes com o nome 'util' (linhas 1 e 2)"),
         ("nome igual a pasta", {"czm.mod": "requer ./libs/c\n", "libs/c/czm.mod": "projeto libs\n",
-                                "main.cinza": "fn main() { }\n"}, 1, "é também uma pasta ou um arquivo do projeto"),
+                                "main.cinza": "fn main() { }\n"}, 1, "é também uma pasta do projeto"),
+        ("nome igual a arquivo", {"czm.mod": "requer ./libs/c\n", "libs/c/czm.mod": "projeto util\n",
+                                  "util.cinza": "module util;\n", "main.cinza": "fn main() { }\n"},
+         1, "é também um arquivo do projeto ('util.cinza')"),
         ("nome de nativo", {"czm.mod": "requer ./libs/c as Math\n", "libs/c/czm.mod": "projeto c\n",
                             "main.cinza": "fn main() { }\n"}, 1, "tem o nome de um módulo da biblioteca padrão"),
         ("declaração desconhecida", {"czm.mod": "projeto app\nversao 1\n", "main.cinza": "fn main() { }\n"},
@@ -653,9 +656,11 @@ def testes_de_pacotes_git(binario):
         git(pasta, "commit", "-qam", "outro")
         git(pasta, "tag", "-f", "v1.0.0")
         shutil.rmtree(base / "cache")
-        rc, _, e = roda(base, "get")
-        return rc == 1 and "mudou no repositório (a tag foi movida)" in e, f"{rc} {e!r}"
-    caso("a tag movida no repositório é recusada", tag_movida)
+        rc, o, e = roda(base, "get")
+        # Q7: o que acabou de ser baixado não é baixado de novo (antes, "baixando" saía duas vezes)
+        return (rc == 1 and "mudou no repositório (a tag foi movida)" in e and o.count("baixando") == 1,
+                f"{rc} {o!r} {e!r}")
+    caso("a tag movida no repositório é recusada (e baixada uma vez só)", tag_movida)
 
     def desatualizado(base):
         url = repo(base, "json", {"v1.0.0": json_v("1.0"), "v1.1.0": json_v("1.1")})

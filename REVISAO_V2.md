@@ -2679,6 +2679,44 @@ linguagem muda. Os pontos **[decidir]** são do autor e vêm antes do código.
   semântica, biblioteca) e o que não é (o texto das mensagens, o desempenho, o bytecode da CVM, a
   CIR); a regra "sem compatibilidade com versões antigas" sai do CLAUDE.md e da memória do
   projeto; a tag `v1.0.0` e as notas da versão.
+- [ ] Q12. Tamanho do executável do `cinzac` (registrado em 2026-11-29, a pedido do autor, para
+  revisar no futuro). **A prioridade é o passo 1.**
+  > **O que se mediu** (Windows, `cinzac 0.6`): o "olá, mundo" (`fn main() { print("ola, mundo!"); }`)
+  > dá 2,35 MB, com ou sem `-O2`; o `tarefas` do capítulo 18 do livro (89 linhas em quatro módulos),
+  > 2,36 MB. É um **custo fixo**, que não cresce com o programa. As seções: código (`.text`) 1,13 MB,
+  > dados constantes (`.rdata`) 370 KB e cerca de 340 KB de informação de depuração (`.debug_*`); o
+  > resto, a tabela de símbolos. Do código, uns 530 KB são da runtime da Cinza (`stdlib.o` sozinho,
+  > 298 KB: toda a biblioteca padrão); o resto, a libc++ (o `iostream` e os locales), a libunwind
+  > (as exceções) e o C do MinGW — tudo estático, de propósito (o `.exe` roda sem instalar nada).
+  >
+  > **Por que a biblioteca inteira entra:** o executável acha as funções nativas pelo nome, numa
+  > tabela (`cz_nativa_resolve` → `findPrelude` / `findNativeModule`), e a tabela referencia todas;
+  > o ligador não tem como saber quais ficam de fora.
+  >
+  > **Religando o mesmo objeto com o lld** (`llvm/cinzac.cpp`, a linha do `ld.lld`, que hoje não
+  > passa nenhuma das duas opções): sem a depuração (`-s`), 1,55 MB; sem o código não usado
+  > (`--gc-sections`), 1,80 MB; **as duas juntas, 1,17 MB** (metade), e o programa roda igual
+  > (`--icf=all` não tira mais nada). O stack trace da Cinza não depende dos símbolos (vem das
+  > posições que o próprio código gerado guarda).
+  >
+  > Para comparar (ordens de grandeza, não medidas aqui): o Go também leva a runtime e o coletor em
+  > cada binário (o "olá, mundo" fica na faixa de 1,5 a 2 MB); o C++ estático com `iostream` no
+  > MinGW costuma passar de 1 MB; o Rust em release, algumas centenas de KB; o C com a runtime do
+  > sistema, dezenas de KB; C#, Java e Python empacotado, dezenas de MB (ou a runtime instalada).
+  - [ ] **1. (Prioridade)** `-s` e `--gc-sections` na ligação padrão do `cinzac`, nos dois sistemas
+    (no Linux, conferir se a runtime precisa de `-ffunction-sections -fdata-sections` para o
+    `--gc-sections` valer), com uma opção para manter a depuração (`-g`, ou `--depuracao`) e sem
+    mudar o `--asan`. Só o `cinzac` muda, não a linguagem. Conferir: a suíte inteira pelo cinzac em
+    `-O0` e `-O2`, nos dois sistemas e no CI (a coleta de lixo, as exceções e os construtores
+    estáticos da runtime são o risco do `--gc-sections`); o tamanho do "olá, mundo" num teste, para
+    não voltar a crescer sem ninguém ver.
+  - [ ] 2. Ligar só as funções nativas que o programa usa: o semântico já sabe quais são
+    (`CallExpr::native`); o código gerado as referenciaria direto (em vez de procurar pelo nome), e o
+    `--gc-sections` tiraria o resto da biblioteca. Mexe em como o executável chama as nativas
+    (`cz_nativa`, `cz_nativa_resolve`, a CIR e o emissor).
+  - [ ] 3. Tirar o `iostream` da runtime (escrever com `fwrite` direto), para a libc++ não trazer
+    os locales. Mexe em toda a saída (o `print`, o `printf`, os erros), nos dois backends, que hoje
+    escrevem pelo mesmo `std::cout`.
 
 **Ordem sugerida.** Q1 primeiro: sem o núcleo fechado, o resto pode ter de ser refeito. O fuzzing
 do Q2 pode começar já, porque não depende de decisão (o autor pediu para começar por ele, em

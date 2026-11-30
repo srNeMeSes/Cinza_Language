@@ -1,0 +1,6 @@
+// formatos.cinza — outro módulo do pacote (import saudacao.formatos;)
+module formatos;
+
+pub fn enfeita(string s) -> string {
+  return "* " + s + " *";
+}

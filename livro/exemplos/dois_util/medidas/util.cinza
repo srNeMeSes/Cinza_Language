@@ -1,0 +1,6 @@
+// util.cinza — o util das medidas
+module util;
+
+pub fn km_para_milhas(f64 km) -> f64 {
+  return km * 0.621371ff;
+}

@@ -1,0 +1,8 @@
+// util.cinza — o util dos textos
+module util;
+
+import Strings;
+
+pub fn grita(string s) -> string {
+  return Strings.upper(s) + "!";
+}

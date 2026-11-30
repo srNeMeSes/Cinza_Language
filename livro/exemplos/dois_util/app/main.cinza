@@ -1,0 +1,6 @@
+import medidas.util as m;
+import textos.util as t;
+
+fn main() {
+  print(m.km_para_milhas(10.ff), t.grita("chegamos"));
+}

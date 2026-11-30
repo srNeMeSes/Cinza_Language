@@ -1,0 +1,7 @@
+import saudacao;
+import saudacao.formatos;
+
+fn main() {
+  print(saudacao.ola("Ana"));
+  print(formatos.enfeita("direto do módulo formatos"));
+}

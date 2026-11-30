@@ -1,0 +1,12 @@
+// saudacao.cinza — o módulo principal do pacote (import saudacao;)
+module saudacao;
+
+import formatos;
+
+pub fn ola(string nome) -> string {
+  return formatos.enfeita("Olá, " + nome + "!");
+}
+
+pub fn tchau(string nome) -> string {
+  return formatos.enfeita("Tchau, " + nome + ".");
+}

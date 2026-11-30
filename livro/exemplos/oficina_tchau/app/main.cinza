@@ -1,0 +1,6 @@
+import saudacao;
+
+fn main() {
+  print(saudacao.ola("Ana"));
+  print(saudacao.tchau("Ana"));
+}

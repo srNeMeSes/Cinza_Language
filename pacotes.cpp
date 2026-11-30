@@ -304,7 +304,8 @@ std::string hashDaPasta(const std::string& pasta) {
 namespace {
 
 // Baixa (se ainda não estiver no cache) o pacote na tag pedida; devolve o commit
-bool baixa(const std::string& origem, const std::string& ver, std::string& commit, std::string& erro) {
+bool baixa(const std::string& origem, const std::string& ver, std::string& commit, std::string& erro,
+           std::set<std::string>* baixados = nullptr) {
     const fs::path destino = caminhoUtf8(pastaNoCache(origem, ver));
     const fs::path arquivo_commit = caminhoUtf8(textoCaminho(destino) + ".commit");
     std::error_code ec;
@@ -339,6 +340,7 @@ bool baixa(const std::string& origem, const std::string& ver, std::string& commi
     fs::rename(tmp, destino, ec);
     if (ec) { erro = "não foi possível gravar no cache '" + textoCaminho(destino) + "': " + ec.message(); return false; }
     std::ofstream(arquivo_commit, std::ios::binary) << commit << "\n";
+    if (baixados) baixados->insert(origem + "@" + ver);
     return true;
 }
 
@@ -371,6 +373,7 @@ int resolveEGrava(const std::string& raiz) {
     };
     std::vector<NaFila> fila{{caminhoUtf8(raiz), "o projeto", false}};
     std::map<std::string, std::string> commits;
+    std::set<std::string> baixados;   // os que vieram do repositório nesta execução (não do cache)
     std::string erro;
     // o czm.lock anterior: o hash de uma versão já travada não pode mudar
     std::vector<Travado> antigo;
@@ -418,7 +421,7 @@ int resolveEGrava(const std::string& raiz) {
             escolha[r.origem] = e;
             if (!lidos.insert({r.origem, r.versao}).second) continue;
             std::string commit;
-            if (!baixa(r.origem, r.versao, commit, erro)) { std::cerr << "cinza get: " << erro << "\n"; return 1; }
+            if (!baixa(r.origem, r.versao, commit, erro, &baixados)) { std::cerr << "cinza get: " << erro << "\n"; return 1; }
             commits[r.origem + "@" + r.versao] = commit;
             fila.push_back({caminhoUtf8(pastaNoCache(r.origem, r.versao)), quem + " → " + r.origem + " " + r.versao, true});
         }
@@ -430,12 +433,16 @@ int resolveEGrava(const std::string& raiz) {
         std::string& commit = commits[origem + "@" + e.versao];
         for (const auto& t : antigo) {
             if (t.origem != origem || t.versao != e.versao || t.hash == hash) continue;
-            // o cache não confere com o lock: baixa de novo; se ainda não conferir, a tag mudou
-            std::error_code ec;
-            fs::remove_all(caminhoUtf8(pastaNoCache(origem, e.versao)), ec);
-            fs::remove(caminhoUtf8(pastaNoCache(origem, e.versao) + ".commit"), ec);
-            if (!baixa(origem, e.versao, commit, erro)) { std::cerr << "cinza get: " << erro << "\n"; return 1; }
-            hash = hashDaPasta(pastaNoCache(origem, e.versao));
+            // o cache não confere com o lock: baixa de novo; se ainda não conferir, a tag mudou. O que
+            // acabou de vir do repositório nesta execução não é baixado outra vez (antes, o "baixando"
+            // saía duas vezes)
+            if (!baixados.count(origem + "@" + e.versao)) {
+                std::error_code ec;
+                fs::remove_all(caminhoUtf8(pastaNoCache(origem, e.versao)), ec);
+                fs::remove(caminhoUtf8(pastaNoCache(origem, e.versao) + ".commit"), ec);
+                if (!baixa(origem, e.versao, commit, erro, &baixados)) { std::cerr << "cinza get: " << erro << "\n"; return 1; }
+                hash = hashDaPasta(pastaNoCache(origem, e.versao));
+            }
             if (hash != t.hash) {
                 std::cerr << "cinza get: o conteúdo de '" << origem << "' " << e.versao << " mudou no repositório (a tag "
                           << "foi movida): o czm.lock tem o commit " << t.commit << ", e a tag aponta agora para "

@@ -145,10 +145,14 @@ long ModuleLoader::carregaProjeto(const std::string& raiz_projeto, bool do_cache
                 return erroDep("dois pacotes com o nome '" + nome + "' (linhas " +
                                std::to_string(projetos[idx].deps[j].linha) + " e " + std::to_string(d.linha) +
                                "): dê outro nome a um deles com 'as'", d.linha);
-        if (fs::exists(pasta / caminhoUtf8(nome), ec) || fs::exists(pasta / caminhoUtf8(nome + ".cinza"), ec))
-            return erroDep("o nome do pacote '" + nome + "' é também uma pasta ou um arquivo do projeto ('" +
-                           paraMostrar(pasta / caminhoUtf8(nome)) + "'): um import não saberia qual dos dois; dê "
-                           "outro nome ao pacote com 'as'", d.linha);
+        // Q7: a mensagem mostra o que existe de fato (antes, 'tarefas/colecao' para o arquivo colecao.cinza)
+        const bool pasta_igual   = fs::exists(pasta / caminhoUtf8(nome), ec);
+        const bool arquivo_igual = fs::exists(pasta / caminhoUtf8(nome + ".cinza"), ec);
+        if (pasta_igual || arquivo_igual)
+            return erroDep("o nome do pacote '" + nome + "' é também " +
+                           (pasta_igual ? std::string("uma pasta") : std::string("um arquivo")) + " do projeto ('" +
+                           paraMostrar(pasta / caminhoUtf8(pasta_igual ? nome : nome + ".cinza")) +
+                           "'): um import não saberia qual dos dois; dê outro nome ao pacote com 'as'", d.linha);
         projetos[idx].deps[k].nome    = nome;
         projetos[idx].deps[k].projeto = static_cast<size_t>(sub);
     }
