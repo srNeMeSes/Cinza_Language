@@ -47,7 +47,7 @@ livro ensina, a spec define.
 
 **Parte V — Indo além**
 
-24. Os dois compiladores
+24. [Os dois compiladores](24-compiladores.md)
 25. Ferramentas e hábitos
 26. Projeto final: o `tarefas` completo
 
