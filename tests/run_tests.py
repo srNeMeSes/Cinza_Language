@@ -432,6 +432,27 @@ def exemplos_do_livro(filtro):
         iguais = blocos_ebnf(apendice) == blocos_ebnf(DIR_SPEC / "02-gramatica.md")
         CONFERENCIAS_LIVRO.append(("livro/apendice-a-gramatica.md (a EBNF da spec)", iguais,
                                    "" if iguais else "os blocos ebnf diferem dos de spec/02-gramatica.md"))
+    # Q7: o apêndice D lista as funções da biblioteca: as assinaturas de cada módulo são as da spec
+    apendice = DIR_LIVRO / "apendice-d-biblioteca.md"
+    if apendice.is_file() and (not filtro or filtro in "livro/apendice-d-biblioteca.md"):
+        def assinaturas(md):
+            modulo, cabecalho, r = "embutidas", None, {}
+            for l in md.read_text(encoding="utf-8").replace("\r\n", "\n").split("\n"):
+                if (m := re.match(r"^### `(\w+)`", l)):
+                    modulo = m.group(1)
+                elif l.startswith("|"):
+                    celulas = [c.strip() for c in re.split(r"(?<!\\)\|", l)[1:-1]]
+                    if cabecalho is None:
+                        cabecalho = celulas[0]
+                    elif cabecalho in ("Função", "Método") and not set(celulas[0]) <= set("-: "):
+                        r.setdefault(modulo, []).append(celulas[0])
+                else:
+                    cabecalho = None
+            return r
+        do_livro, da_spec = assinaturas(apendice), assinaturas(DIR_SPEC / "06-biblioteca.md")
+        diferentes = sorted(m for m in set(do_livro) | set(da_spec) if do_livro.get(m) != da_spec.get(m))
+        CONFERENCIAS_LIVRO.append(("livro/apendice-d-biblioteca.md (as assinaturas da spec)", not diferentes,
+                                   f"diferem da spec 6 em: {', '.join(diferentes)}"))
     return exemplos
 
 
@@ -1015,7 +1036,7 @@ def main():
     testes += exemplos_da_spec(filtro)
     testes += testes_do_livro(filtro)
     so_formatador = not CINZAC and filtro and (filtro in "formatador/" or filtro in "lsp/")
-    if not testes and not so_formatador:
+    if not testes and not so_formatador and not CONFERENCIAS_LIVRO:   # Q7: um apêndice só com conferências
         print(f"Nenhum teste encontrado em {DIR_TESTES} com o filtro '{filtro}'")
         return 2
 
