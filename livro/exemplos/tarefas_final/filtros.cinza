@@ -1,0 +1,62 @@
+// filtros.cinza — os filtros de tarefas
+module filtros;
+
+import Strings;
+import Time;
+import colecao;
+import modelo.tarefa;
+
+pub class Todas : colecao.Filtro[tarefa.Tarefa] {
+  pub {
+    fn aceita(tarefa.Tarefa t) -> bool {
+      return true;
+    }
+  }
+}
+
+pub class Pendente : colecao.Filtro[tarefa.Tarefa] {
+  pub {
+    fn aceita(tarefa.Tarefa t) -> bool {
+      return not t.feita;
+    }
+  }
+}
+
+pub class Urgente : colecao.Filtro[tarefa.Tarefa] {
+  pub {
+    fn aceita(tarefa.Tarefa t) -> bool {
+      return not t.feita and t.prioridade == tarefa.Prioridade.Alta;
+    }
+  }
+}
+
+// pendente e com o prazo antes de hoje (o "hoje" vem de fora: o filtro não lê o relógio)
+pub class Atrasada : colecao.Filtro[tarefa.Tarefa] {
+  i64 hoje;
+
+  pub {
+    Atrasada(i64 hoje) {
+      self.hoje = hoje;
+    }
+
+    fn aceita(tarefa.Tarefa t) -> bool {
+      i64 p = t.prazo else { return false; };
+      return not t.feita and Time.days_between(hoje, p) < 0;
+    }
+  }
+}
+
+// o trecho em qualquer parte do título, sem diferença entre maiúsculas e minúsculas
+pub class Contem : colecao.Filtro[tarefa.Tarefa] {
+  string trecho;
+
+  pub {
+    Contem(string trecho) {
+      self.trecho = Strings.lower(trecho);
+    }
+
+    fn aceita(tarefa.Tarefa t) -> bool {
+      return Strings.contains(Strings.lower(t.titulo), trecho);
+    }
+  }
+}

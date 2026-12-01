@@ -49,7 +49,7 @@ livro ensina, a spec define.
 
 24. [Os dois compiladores](24-compiladores.md)
 25. [Ferramentas e hábitos](25-ferramentas.md)
-26. Projeto final: o `tarefas` completo
+26. [Projeto final: o `tarefas` completo](26-projeto-final.md)
 
 **Apêndices**
 

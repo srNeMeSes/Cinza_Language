@@ -1,0 +1,58 @@
+// armazem.cinza — a agenda num arquivo JSON, e de volta
+module armazem;
+
+import Files;
+import Json;
+import Time;
+import modelo.agenda;
+import modelo.tarefa as t;
+
+pub const string DATA = "dd/MM/yyyy";
+const i64 VERSAO = 15;
+
+pub error ArquivoInvalido;
+
+// um arquivo que ainda não existe é uma agenda vazia; o que vem do arquivo passa pelas mesmas
+// regras do que vem do teclado (t.nova e Agenda.adiciona)
+pub fn carrega(string arquivo) -> agenda.Agenda {
+  agenda.Agenda a = new agenda.Agenda();
+  if (not Files.exists(arquivo)) {
+    return a;
+  }
+  string texto = Files.read(arquivo);   // um IOError sai daqui como está
+  try {
+    Json.Value doc = Json.parse(texto);
+    for (Json.Value o in doc.field("tarefas").items()) {
+      i64? prazo;
+      if (Json.Value p = o.get("prazo")) {
+        prazo = Time.parse(p.as_text(), DATA);
+      }
+      t.Prioridade prioridade = t.prioridade_de(o.field("prioridade").as_text());
+      t.Tarefa x = t.nova(o.field("titulo").as_text(), prioridade, prazo);
+      x.feita = o.field("feita").as_bool();
+      a.adiciona(x);
+    }
+  } except (Error e) {
+    // o JSON mal formado, um campo que falta, uma data ou tarefa inválida: com o nome do arquivo
+    throw ArquivoInvalido(arquivo + ": " + e.message);
+  }
+  return a;
+}
+
+pub fn grava(string arquivo, agenda.Agenda a) {
+  Json.Value lista = Json.new_list();
+  for (t.Tarefa x in a.todas()) {
+    Json.Value o = Json.new_object();
+    o.set("titulo", Json.from_text(x.titulo));
+    o.set("feita", Json.from_bool(x.feita));
+    o.set("prioridade", Json.from_text(t.nome_da(x.prioridade)));
+    if (i64 p = x.prazo) {
+      o.set("prazo", Json.from_text(Time.format(p, DATA)));
+    }
+    lista.add(o);
+  }
+  Json.Value doc = Json.new_object();
+  doc.set("versao", Json.from_i64(VERSAO));
+  doc.set("tarefas", lista);
+  Files.write(arquivo, doc.to_text_pretty(2) + "\n");
+}

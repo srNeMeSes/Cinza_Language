@@ -1,0 +1,119 @@
+// testes.cinza — os testes do tarefas: rode com cinza testes.cinza; o código de saída diz se passou
+import Files;
+import Strings;
+import Time;
+import armazem;
+import filtros;
+import modelo.agenda;
+import modelo.tarefa as t;
+
+class Testes {
+  i32 total = 0;
+  i32 falhas = 0;
+
+  pub {
+    fn confere(bool ok, string nome) {
+      total += 1;
+      if (not ok) {
+        falhas += 1;
+        print("FALHOU:", nome);
+      }
+    }
+
+    fn resumo() -> i32 {
+      printf("{total} testes, {falhas} falharam");
+      return falhas;
+    }
+  }
+}
+
+fn tarefa(string titulo) -> t.Tarefa {
+  return t.nova(titulo, t.Prioridade.Media, null);
+}
+
+fn testa_tarefa(Testes ts) {
+  ts.confere(tarefa("  comprar pão ").titulo == "comprar pão", "nova tira os espaços das pontas");
+  bool vazio = false;
+  try {
+    tarefa("   ");
+  } except (t.TituloInvalido e) {
+    vazio = true;
+  }
+  ts.confere(vazio, "um título só de espaços é vazio");
+  bool longo = false;
+  try {
+    tarefa(Strings.repeat("a", t.TITULO_MAXIMO + 1));
+  } except (t.TituloInvalido e) {
+    longo = true;
+  }
+  ts.confere(longo, "um título longo demais é recusado");
+  for (string nome in ["alta", "media", "baixa"]) {
+    ts.confere(t.nome_da(t.prioridade_de(nome)) == nome, "a prioridade '" + nome + "' vai e volta");
+  }
+}
+
+fn testa_agenda(Testes ts) {
+  agenda.Agenda a = new agenda.Agenda();
+  a.adiciona(tarefa("pagar a luz"));
+  bool repetida = false;
+  try {
+    a.adiciona(tarefa("pagar a luz"));
+  } except (agenda.TarefaRepetida e) {
+    repetida = true;
+  }
+  ts.confere(repetida, "o mesmo título duas vezes é recusado");
+  a.conclui("pagar a luz");
+  ts.confere(a.todas()[0].feita, "conclui marca a tarefa");
+  bool sumida = false;
+  try {
+    a.conclui("pagar a conta");
+  } except (agenda.TarefaNaoEncontrada e) {
+    sumida = true;
+  }
+  ts.confere(sumida, "concluir o que não existe é um erro");
+  a.remove("pagar a luz");
+  ts.confere(a.todas().size() == 0, "remove tira a tarefa");
+}
+
+fn testa_filtros(Testes ts) {
+  i64 hoje = Time.make(2026, 11, 30);
+  agenda.Agenda a = new agenda.Agenda();
+  a.adiciona(t.nova("ontem", t.Prioridade.Alta, Time.make(2026, 11, 29)));
+  a.adiciona(t.nova("hoje", t.Prioridade.Baixa, hoje));
+  a.adiciona(t.nova("sem prazo", t.Prioridade.Alta, null));
+  ts.confere(a.filtra(new filtros.Atrasada(hoje)).size() == 1, "só a de ontem está atrasada");
+  ts.confere(a.filtra(new filtros.Urgente()).size() == 2, "as duas de prioridade alta são urgentes");
+  a.conclui("ontem");
+  ts.confere(a.filtra(new filtros.Atrasada(hoje)).size() == 0, "a feita não está atrasada");
+  ts.confere(a.filtra(new filtros.Contem("PRAZO")).size() == 1, "a busca ignora as maiúsculas");
+}
+
+fn testa_armazem(Testes ts) {
+  string arquivo = "teste_armazem.json";
+  agenda.Agenda a = new agenda.Agenda();
+  a.adiciona(t.nova("com prazo", t.Prioridade.Alta, Time.make(2026, 12, 25)));
+  a.adiciona(tarefa("sem prazo"));
+  a.conclui("sem prazo");
+  armazem.grava(arquivo, a);
+  list<t.Tarefa> lidas = armazem.carrega(arquivo).todas();
+  Files.delete(arquivo);
+  ts.confere(lidas.size() == 2, "o arquivo guarda as duas tarefas");
+  ts.confere(lidas[0].prioridade == t.Prioridade.Alta, "a prioridade volta do arquivo");
+  if (i64 p = lidas[0].prazo) {
+    ts.confere(Time.format(p, armazem.DATA) == "25/12/2026", "o prazo volta do arquivo");
+  } else {
+    ts.confere(false, "o prazo volta do arquivo");
+  }
+  ts.confere(lidas[1].prazo == null and lidas[1].feita, "a sem prazo volta sem prazo e feita");
+}
+
+fn main() {
+  Testes ts = new Testes();
+  testa_tarefa(ts);
+  testa_agenda(ts);
+  testa_filtros(ts);
+  testa_armazem(ts);
+  if (ts.resumo() > 0) {
+    exit(1);
+  }
+}

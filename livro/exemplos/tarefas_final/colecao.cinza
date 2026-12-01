@@ -1,0 +1,59 @@
+// colecao.cinza — uma coleção de qualquer coisa, com filtros
+module colecao;
+
+import Lists;
+
+pub interface Filtro[T] {
+  fn aceita(T x) -> bool;
+}
+
+pub class Colecao[T] {
+  list<T> itens;
+
+  pub {
+    fn poe(T x) {
+      itens.add(x);
+    }
+
+    fn item(i32 i) -> T {
+      return itens[i];
+    }
+
+    fn troca(i32 i, T x) {
+      itens[i] = x;
+    }
+
+    fn tira(i32 i) {
+      itens.remove(i);
+    }
+
+    fn tamanho() -> i32 {
+      return itens.size();
+    }
+
+    // o índice do primeiro que o filtro aceita, ou null se nenhum aceita
+    fn acha(Filtro[T] f) -> i32? {
+      for (i32 i in range(0, itens.size())) {
+        if (f.aceita(itens[i])) {
+          return i;
+        }
+      }
+      return null;
+    }
+
+    fn filtra(Filtro[T] f) -> list<T> {
+      list<T> r;
+      for (T x in itens) {
+        if (f.aceita(x)) {
+          r.add(x);
+        }
+      }
+      return r;
+    }
+
+    // uma cópia: quem recebe não mexe na coleção por fora
+    fn todos() -> list<T> {
+      return Lists.copy(itens);
+    }
+  }
+}

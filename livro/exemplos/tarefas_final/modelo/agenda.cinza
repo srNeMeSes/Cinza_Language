@@ -1,0 +1,62 @@
+// modelo/agenda.cinza — as tarefas de uma pessoa, sem dois títulos iguais
+module modelo.agenda;
+
+import colecao;
+import modelo.tarefa as t;
+
+pub error TarefaRepetida;
+pub error TarefaNaoEncontrada;
+
+// aceita a tarefa de um título (privado: só a agenda procura assim)
+class DeTitulo : colecao.Filtro[t.Tarefa] {
+  string titulo;
+
+  pub {
+    DeTitulo(string titulo) {
+      self.titulo = titulo;
+    }
+
+    fn aceita(t.Tarefa x) -> bool {
+      return x.titulo == titulo;
+    }
+  }
+}
+
+pub class Agenda {
+  colecao.Colecao[t.Tarefa] tarefas = new colecao.Colecao[t.Tarefa]();
+
+  // a posição da tarefa do título; não achar é um erro de quem pediu
+  fn posicao(string titulo) -> i32 {
+    return tarefas.acha(new DeTitulo(titulo)) else {
+      throw TarefaNaoEncontrada("não há tarefa '" + titulo + "'");
+    };
+  }
+
+  pub {
+    fn adiciona(t.Tarefa x) {
+      if (tarefas.acha(new DeTitulo(x.titulo)) != null) {
+        throw TarefaRepetida("já existe a tarefa '" + x.titulo + "'");
+      }
+      tarefas.poe(x);
+    }
+
+    fn conclui(string titulo) {
+      i32 i = posicao(titulo);
+      t.Tarefa x = tarefas.item(i);   // um struct: x é uma cópia
+      x.feita = true;
+      tarefas.troca(i, x);            // e a cópia volta para o lugar
+    }
+
+    fn remove(string titulo) {
+      tarefas.tira(posicao(titulo));
+    }
+
+    fn filtra(colecao.Filtro[t.Tarefa] f) -> list<t.Tarefa> {
+      return tarefas.filtra(f);
+    }
+
+    fn todas() -> list<t.Tarefa> {
+      return tarefas.todos();
+    }
+  }
+}

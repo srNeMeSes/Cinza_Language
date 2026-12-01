@@ -1,0 +1,54 @@
+// modelo/tarefa.cinza — o que é uma tarefa, e as regras de uma tarefa sozinha
+module modelo.tarefa;
+
+import Strings;
+
+pub enum Prioridade { Baixa, Media, Alta }
+
+pub struct Tarefa {
+  string titulo;
+  Prioridade prioridade = Prioridade.Media;
+  bool feita = false;
+  i64? prazo;
+}
+
+pub error TituloInvalido;
+pub error PrioridadeInvalida;
+
+pub const i32 TITULO_MAXIMO = 60;
+
+// a porta de entrada de uma tarefa: o título chega sem os espaços das pontas e dentro do tamanho
+pub fn nova(string titulo, Prioridade p, i64? prazo) -> Tarefa {
+  string limpo = Strings.trim(titulo);
+  if (limpo == "") {
+    throw TituloInvalido("o título não pode ser vazio");
+  }
+  if (limpo.size() > TITULO_MAXIMO) {
+    throw TituloInvalido("o título passa de " + TITULO_MAXIMO + " caracteres");
+  }
+  return new Tarefa(titulo: limpo, prioridade: p, prazo: prazo);
+}
+
+// o nome que o usuário digita e que vai para o arquivo, nos dois sentidos
+pub fn prioridade_de(string nome) -> Prioridade {
+  if (nome == "alta") {
+    return Prioridade.Alta;
+  }
+  if (nome == "media") {
+    return Prioridade.Media;
+  }
+  if (nome == "baixa") {
+    return Prioridade.Baixa;
+  }
+  throw PrioridadeInvalida("'" + nome + "' não é uma prioridade (use alta, media ou baixa)");
+}
+
+pub fn nome_da(Prioridade p) -> string {
+  if (p == Prioridade.Alta) {
+    return "alta";
+  }
+  if (p == Prioridade.Baixa) {
+    return "baixa";
+  }
+  return "media";
+}

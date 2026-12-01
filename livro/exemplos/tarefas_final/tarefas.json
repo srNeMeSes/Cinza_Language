@@ -1,0 +1,10 @@
+{
+  "versao": 15,
+  "tarefas": [
+    {"titulo": "pagar a luz", "feita": false, "prioridade": "alta", "prazo": "28/11/2026"},
+    {"titulo": "estudar a Cinza", "feita": false, "prioridade": "media"},
+    {"titulo": "renovar a CNH", "feita": false, "prioridade": "media", "prazo": "15/01/2027"},
+    {"titulo": "comprar pão", "feita": true, "prioridade": "alta", "prazo": "30/11/2026"},
+    {"titulo": "consertar a bicicleta", "feita": false, "prioridade": "baixa", "prazo": "05/12/2026"}
+  ]
+}

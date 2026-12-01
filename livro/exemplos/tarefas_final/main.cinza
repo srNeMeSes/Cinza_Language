@@ -1,0 +1,154 @@
+// main.cinza — tarefas, versão 15: o programa completo
+import Env;
+import Lists;
+import Strings;
+import Time;
+import armazem;
+import colecao;
+import filtros;
+import modelo.agenda;
+import modelo.tarefa as t;
+
+const string ARQUIVO = "tarefas.json";
+
+error UsoErrado;
+
+fn uso() {
+  print("uso: tarefas lista [todas|pendentes|urgentes|atrasadas]");
+  print("     tarefas add <título> [ate dd/MM/yyyy] [prioridade alta|media|baixa]");
+  print("     tarefas fim <título> | remove <título> | busca <trecho>");
+}
+
+// "hoje" vem da variável TAREFAS_HOJE, se existir (para testar uma data fixa); senão, do relógio
+fn hoje() -> i64 {
+  if (string h = Env.get("TAREFAS_HOJE")) {
+    return Time.parse(h, armazem.DATA);
+  }
+  return Time.now();
+}
+
+// cada lista é um filtro; quem chama não precisa saber qual classe é
+fn filtro_de(string nome, i64 agora) -> colecao.Filtro[t.Tarefa] {
+  if (nome == "todas") {
+    return new filtros.Todas();
+  }
+  if (nome == "pendentes") {
+    return new filtros.Pendente();
+  }
+  if (nome == "urgentes") {
+    return new filtros.Urgente();
+  }
+  if (nome == "atrasadas") {
+    return new filtros.Atrasada(agora);
+  }
+  throw UsoErrado("não conheço a lista '" + nome + "'");
+}
+
+fn situacao(const t.Tarefa x, i64 agora) -> string {
+  if (x.feita) {
+    return "feita";
+  }
+  i64 p = x.prazo else { return "sem prazo"; };
+  i64 dias = Time.days_between(agora, p);
+  if (dias < 0) {
+    return "atrasada há " + (-dias) + " dia(s)";
+  }
+  if (dias == 0) {
+    return "vence hoje";
+  }
+  return "falta(m) " + dias + " dia(s)";
+}
+
+// em ordem de prazo; as sem prazo no fim
+fn mostra(list<t.Tarefa> tarefas, i64 agora) {
+  if (tarefas.size() == 0) {
+    print("(nenhuma)");
+    return;
+  }
+  list<i64> chaves;
+  for (t.Tarefa x in tarefas) {
+    chaves.add(x.prazo else 9223372036854775807);
+  }
+  Lists.sort_by(tarefas, chaves);
+  for (t.Tarefa x in tarefas) {
+    string marca = "[ ]";
+    if (x.feita) {
+      marca = "[x]";
+    }
+    string quando = "";
+    if (i64 p = x.prazo) {
+      quando = " até " + Time.format(p, armazem.DATA);
+    }
+    printf("{marca} {x.titulo} ({t.nome_da(x.prioridade)}){quando}: {situacao(x, agora)}");
+  }
+}
+
+// add <título> [ate <data>] [prioridade <p>]: as opções vêm no fim, em qualquer ordem
+fn adiciona(agenda.Agenda a, list<string> resto) -> string {
+  i64? prazo;
+  t.Prioridade p = t.Prioridade.Media;
+  i32 fim = resto.size();
+  while (fim >= 2) {
+    string opcao = resto[fim - 2];
+    if (opcao == "ate") {
+      prazo = Time.parse(resto[fim - 1], armazem.DATA);
+    } else if (opcao == "prioridade") {
+      p = t.prioridade_de(resto[fim - 1]);
+    } else {
+      break;
+    }
+    fim -= 2;
+  }
+  t.Tarefa x = t.nova(Strings.join(Lists.slice(resto, 0, fim), " "), p, prazo);
+  a.adiciona(x);
+  return x.titulo;
+}
+
+fn main(list<string> args) {
+  try {
+    if (args.size() == 0) {
+      throw UsoErrado("falta o comando");
+    }
+    string comando = args[0];
+    list<string> resto = Lists.slice(args, 1, args.size());
+    string texto = Strings.join(resto, " ");
+    agenda.Agenda a = armazem.carrega(ARQUIVO);
+    i64 agora = hoje();
+    if (comando == "lista") {
+      string qual = "todas";
+      if (resto.size() > 0) {
+        qual = resto[0];
+      }
+      colecao.Filtro[t.Tarefa] f = filtro_de(qual, agora);
+      printf("hoje: {Time.format(agora, armazem.DATA)}");
+      mostra(a.filtra(f), agora);
+    } else if (comando == "busca") {
+      mostra(a.filtra(new filtros.Contem(texto)), agora);
+    } else if (comando == "add") {
+      print("adicionada:", adiciona(a, resto));
+      armazem.grava(ARQUIVO, a);
+    } else if (comando == "fim") {
+      a.conclui(texto);
+      print("concluída:", texto);
+      armazem.grava(ARQUIVO, a);
+    } else if (comando == "remove") {
+      a.remove(texto);
+      print("removida:", texto);
+      armazem.grava(ARQUIVO, a);
+    } else {
+      throw UsoErrado("não conheço o comando '" + comando + "'");
+    }
+  } except (UsoErrado e) {
+    print(e.message);
+    uso();
+    exit(2);
+  } except (IOError e) {
+    print("não foi possível usar o arquivo:", e.message);
+    exit(1);
+  } except (Error e) {
+    // uma tarefa repetida ou que não existe, um título inválido, uma data fora do formato,
+    // um arquivo inválido (o ArquivoInvalido do armazem)
+    print("erro:", e.message);
+    exit(1);
+  }
+}

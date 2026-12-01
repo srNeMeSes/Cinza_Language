@@ -38,8 +38,10 @@ arquivo como o leitor o chamaria (ola.cinza:2:23: ...). Um ```cinza sem ```saida
 formato. Os projetos de exemplo ficam em livro/exemplos/<projeto>/ (cada um com o seu czm.mod): um
 bloco com <!-- projeto: nome --> antes precisa ser igual ao arquivo do projeto e, com saída ou erro,
 roda numa cópia do projeto; <!-- variante --> é uma variação de propósito (não conferida contra o
-arquivo); <!-- roda: main.cinza --> põe o bloco no lugar do arquivo e roda outro. Os arquivos
-.cinza dos projetos com expectativas também são testes.
+arquivo); <!-- roda: main.cinza --> põe o bloco no lugar do arquivo e roda outro; um ```console
+com <!-- projeto: nome --> antes roda o comando que mostra ([NOME=valor ...] cinza <arquivo>
+[argumentos]) numa cópia do projeto. Os arquivos .cinza dos projetos com expectativas também
+são testes.
 
 Um capítulo da spec com a linha `<!-- exemplos-pendentes: motivo -->` é escrito antes do
 código: seus exemplos são o alvo de uma etapa em andamento e ficam de fora (a suíte
@@ -54,6 +56,7 @@ início do stdout.
 
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -326,7 +329,7 @@ def exemplos_do_livro(filtro):
         relativo = md.relative_to(DIR_LIVRO).as_posix()   # 01-comecando.md, solucoes/01-comecando.md
         cercas = [(m.start(), m.end(), m.group(1).split(), m.group(2)) for m in RE_CERCA.finditer(texto)]
         for i, (ini, fim, info, corpo) in enumerate(cercas):
-            if not info or info[0] != "cinza":
+            if not info or info[0] not in ("cinza", "console"):
                 continue
             nome_arquivo = info[1] if len(info) > 1 else "prog.cinza"
             # as diretivas: os comentários HTML logo antes do código
@@ -339,6 +342,36 @@ def exemplos_do_livro(filtro):
             roda = next((v for d, v in diretivas if d == "roda"), None)   # outro arquivo do projeto
             diretivas = [(d, v) for d, v in diretivas if d not in ("projeto", "variante", "roda")]
             linha = texto.count("\n", 0, ini) + 1
+            if info[0] == "console":
+                # Q7: um ```console com <!-- projeto: nome --> antes roda o comando que mostra
+                # ([NOME=valor ...] cinza <arquivo> [argumentos]) numa cópia do projeto; os outros
+                # consoles são só ilustrativos
+                if not projeto:
+                    continue
+                onde = f"livro/{relativo}:{linha} (o comando)"
+                comando = next((l[2:] for l in corpo.splitlines() if l.startswith("$ ")), "")
+                partes = shlex.split(comando)
+                ambiente = []
+                while partes and re.fullmatch(r"\w+=\S*", partes[0]):
+                    ambiente.append(("env", partes.pop(0)))
+                if (len(partes) < 2 or partes[0] != "cinza" or variante or roda or
+                        any(d in ("args", "env") for d, _ in diretivas)):
+                    CONFERENCIAS_LIVRO.append((onde, False, "o console de um projeto mostra um comando "
+                                               "'[NOME=valor ...] cinza <arquivo> [argumentos]', e as "
+                                               "variáveis e os argumentos ficam nele, não em diretivas"))
+                    continue
+                if any(not a or re.search(r"\s", a) for a in partes[2:]):
+                    CONFERENCIAS_LIVRO.append((onde, False, "um argumento vazio ou com espaço não passa "
+                                               "pela diretiva args"))
+                    continue
+                nome_arquivo = partes[1]
+                real = DIR_LIVRO / "exemplos" / projeto / nome_arquivo
+                if not real.is_file():
+                    CONFERENCIAS_LIVRO.append((onde, False, f"livro/exemplos/{projeto}/{nome_arquivo} não existe"))
+                    continue
+                corpo = real.read_text(encoding="utf-8").replace("\r\n", "\n")
+                diretivas = ambiente + ([("args", " ".join(partes[2:]))] if partes[2:] else []) + diretivas
+                variante = True   # o arquivo é o do projeto: nada a conferir contra ele
             if projeto and not variante and (not filtro or filtro in f"livro/{relativo}:{linha}"):
                 real = DIR_LIVRO / "exemplos" / projeto / nome_arquivo
                 if not real.is_file():
