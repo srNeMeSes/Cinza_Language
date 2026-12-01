@@ -1,0 +1,6 @@
+// Q7: Time.today (C#, Python) aponta o Time.now.
+import Time;
+fn main() {
+  print(Time.today());
+}
+// expect-error: 'today' não existe no módulo 'Time': o instante atual é Time.now()

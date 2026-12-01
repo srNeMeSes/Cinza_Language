@@ -1,0 +1,132 @@
+// tarefas.cinza — versão 14: os prazos das tarefas
+import Env;
+import Files;
+import Json;
+import Lists;
+import Strings;
+import Time;
+
+const string ARQUIVO = "tarefas.json";
+const string DATA = "dd/MM/yyyy";
+
+struct Tarefa {
+  string titulo;
+  bool feita = false;
+  string prioridade = "media";
+  i64? prazo;
+}
+
+fn carrega() -> list<Tarefa> {
+  list<Tarefa> r;
+  if (not Files.exists(ARQUIVO)) {
+    return r;
+  }
+  Json.Value doc = Json.parse(Files.read(ARQUIVO));
+  for (Json.Value t in doc.field("tarefas").items()) {
+    Tarefa x = new Tarefa(titulo: t.field("titulo").as_text(), feita: t.field("feita").as_bool());
+    if (Json.Value p = t.get("prioridade")) {
+      x.prioridade = p.as_text();
+    }
+    if (Json.Value p = t.get("prazo")) {
+      x.prazo = Time.parse(p.as_text(), DATA);
+    }
+    r.add(x);
+  }
+  return r;
+}
+
+fn grava(const list<Tarefa> tarefas) {
+  Json.Value lista = Json.new_list();
+  for (Tarefa t in tarefas) {
+    Json.Value o = Json.new_object();
+    o.set("titulo", Json.from_text(t.titulo));
+    o.set("feita", Json.from_bool(t.feita));
+    o.set("prioridade", Json.from_text(t.prioridade));
+    if (i64 p = t.prazo) {
+      o.set("prazo", Json.from_text(Time.format(p, DATA)));
+    }
+    lista.add(o);
+  }
+  Json.Value doc = Json.new_object();
+  doc.set("versao", Json.from_i64(14));
+  doc.set("tarefas", lista);
+  Files.write(ARQUIVO, doc.to_text_pretty(2) + "\n");
+}
+
+// "hoje" vem da variável TAREFAS_HOJE, se existir (para testar uma data fixa); senão, do relógio
+fn hoje() -> i64 {
+  if (string h = Env.get("TAREFAS_HOJE")) {
+    return Time.parse(h, DATA);
+  }
+  return Time.now();
+}
+
+fn situacao(const Tarefa t, i64 agora) -> string {
+  if (t.feita) {
+    return "feita";
+  }
+  i64 p = t.prazo else { return "sem prazo"; };
+  i64 dias = Time.days_between(agora, p);
+  if (dias < 0) {
+    return "atrasada há " + (-dias) + " dia(s)";
+  }
+  if (dias == 0) {
+    return "vence hoje";
+  }
+  return "falta(m) " + dias + " dia(s)";
+}
+
+fn main(list<string> args) {
+  if (args.size() == 0) {
+    print("uso: tarefas lista | add <título> [ate dd/MM/yyyy] | fim <título>");
+    exit(2);
+  }
+  try {
+    list<Tarefa> tarefas = carrega();
+    string comando = args[0];
+    list<string> resto = Lists.slice(args, 1, args.size());
+    if (comando == "add") {
+      Tarefa nova = new Tarefa(titulo: "");
+      i32 fim = resto.size();
+      if (resto.size() >= 2 and resto[resto.size() - 2] == "ate") {
+        nova.prazo = Time.parse(resto[resto.size() - 1], DATA);
+        fim = resto.size() - 2;
+      }
+      nova.titulo = Strings.join(Lists.slice(resto, 0, fim), " ");
+      tarefas.add(nova);
+    } else if (comando == "fim") {
+      for (i32 i in range(0, tarefas.size())) {
+        if (tarefas[i].titulo == Strings.join(resto, " ")) {
+          tarefas[i].feita = true;
+        }
+      }
+    } else if (comando != "lista") {
+      print("comando desconhecido:", comando);
+      exit(2);
+    }
+    grava(tarefas);
+
+    // em ordem de prazo; as sem prazo no fim
+    list<i64> chaves;
+    for (Tarefa t in tarefas) {
+      chaves.add(t.prazo else 9223372036854775807);
+    }
+    Lists.sort_by(tarefas, chaves);
+    i64 agora = hoje();
+    printf("hoje: {Time.format(agora, DATA)}");
+    for (Tarefa t in tarefas) {
+      string quando = "";
+      if (i64 p = t.prazo) {
+        quando = " até " + Time.format(p, DATA);
+      }
+      printf("  {t.titulo}{quando}: {situacao(t, agora)}");
+    }
+  } except (IOError e) {
+    print("não foi possível usar o arquivo:", e.message);
+    exit(1);
+  } except (Error e) {
+    // o JSON mal formado, um campo que falta, ou uma data fora do formato dd/MM/yyyy
+    print("erro:", e.message);
+    exit(1);
+  }
+}

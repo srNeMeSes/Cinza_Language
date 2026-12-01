@@ -1,0 +1,6 @@
+// Q7: Time.strftime (C, Python) aponta o format, com os campos da Cinza.
+import Time;
+fn main() {
+  print(Time.strftime(Time.now(), "%d"));
+}
+// expect-error: 'strftime' não existe no módulo 'Time': Time.format(t, "dd/MM/yyyy"), com os campos yyyy, MM, dd, HH, mm e ss

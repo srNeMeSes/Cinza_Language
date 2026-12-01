@@ -2668,7 +2668,12 @@ linguagem muda. Os pontos **[decidir]** são do autor e vêm antes do código.
   > biblioteca escrito em Cinza (o `Json`) aponta primeiro a linha da biblioteca
   > (`<biblioteca>/Json.cinza:376:11: ValueError: Json.parse: ...`), e a linha do programa só
   > aparece no fim do rastro; as nativas (o `Regex`) já apontam a linha do programa. Apontar a
-  > chamada do programa, deixando a da biblioteca no rastro, deixaria os dois iguais;
+  > chamada do programa, deixando a da biblioteca no rastro, deixaria os dois iguais. Outra
+  > (2026-12-01, capítulo 23; mudaria o que uma função da biblioteca aceita): o padrão de
+  > `Time.format`/`parse` com os campos do `strftime` (`"%d/%m/%Y"`) sai como texto literal, sem
+  > erro, e `"dd/mm/yyyy"` (o `mm` minúsculo é o minuto) mostra o minuto no lugar do mês; recusar o
+  > `%` seguido de uma letra do `strftime` (`ValueError`, apontando `dd/MM/yyyy`) pegaria o primeiro
+  > caso; o livro avisa dos dois;
   > (5) 2026-11-29: **`pause([mensagem])` no prelúdio** — o `system("pause")` do C++, sem shell:
   > espera o Enter (não qualquer tecla), para a janela do programa não fechar no fim; a mensagem
   > padrão ou a do argumento; fora de um terminal não escreve nem lê nada (spec 6.1, livro 5.8;

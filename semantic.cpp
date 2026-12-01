@@ -1449,6 +1449,15 @@ std::string SemanticAnalyzer::qualifyName(const std::string& name, const Token& 
                     dica = ": " + alias + ".replace_all(s, padrao, troca)";
                 else if (resto == "compile")
                     dica = ": não há padrão compilado; o padrão é o texto, passado a cada função";
+            } else if (stripModulePrefixes(dep.prefix) == "Time") {
+                if (resto == "today" || resto == "time" || resto == "date" || resto == "datetime" ||
+                    resto == "currentTimeMillis" || resto == "timestamp")
+                    dica = ": o instante atual é " + alias + ".now() (os segundos desde 1970, um i64); as partes, " +
+                           alias + ".year(t), " + alias + ".day(t)...";
+                else if (resto == "strftime")
+                    dica = ": " + alias + ".format(t, \"dd/MM/yyyy\"), com os campos yyyy, MM, dd, HH, mm e ss";
+                else if (resto == "strptime")
+                    dica = ": " + alias + ".parse(texto, \"dd/MM/yyyy\"), com os campos yyyy, MM, dd, HH, mm e ss";
             } else if (stripModulePrefixes(dep.prefix) == "Json") {
                 if (resto == "loads" || resto == "decode" || resto == "load")
                     dica = ": " + alias + ".parse(texto)";
