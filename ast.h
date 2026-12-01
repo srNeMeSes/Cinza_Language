@@ -39,7 +39,7 @@ public:
         I64,       // inteiro de 64 bits
         F32,       // ponto flutuante de 32 bits (IEEE 754)
         F64,       // ponto flutuante de 64 bits (IEEE 754)
-        STRING,    // "amigo de cu é rola"
+        STRING,    // texto (UTF-8)
         BOOL,      // true / false
         VOID,      // sem retorno
         LIST,      // list<T>

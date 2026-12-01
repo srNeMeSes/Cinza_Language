@@ -1,0 +1,5 @@
+// Q7 (apêndice C): console.log (JavaScript)
+fn main() {
+  console.log("oi");
+}
+// expect-error: Variável 'console' não declarada: a Cinza escreve com print(...)

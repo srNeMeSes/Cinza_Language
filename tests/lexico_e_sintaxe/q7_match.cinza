@@ -1,0 +1,7 @@
+// Q7 (apêndice C): match (Rust, Python, Scala) como o switch
+fn main() {
+  i32 x = 1;
+  match (x) {
+  }
+}
+// expect-error: A Cinza não tem match: use if / else if

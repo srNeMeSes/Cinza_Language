@@ -60,7 +60,7 @@ i32  i64  f32  f64  string  str  bool  void  var  list  dict  pair
 `and`, `or` e `not` são sinônimos exatos de `&&`, `||` e `!`; `str` é sinônimo exato de
 `string`.
 
-`print`, `printf`, `format`, `input`, `range`, `type` e `exit` **não** são palavras reservadas: são funções embutidas
+`print`, `printf`, `format`, `input`, `range`, `type`, `exit` e `pause` **não** são palavras reservadas: são funções embutidas
 (capítulo 6), e uma função do programa com o mesmo nome tem precedência sobre elas.
 
 Logo depois de `apelido.` (nome qualificado de um módulo importado, seção 4.11), uma palavra

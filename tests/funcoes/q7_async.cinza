@@ -1,0 +1,5 @@
+// Q7 (apêndice C): async
+async fn baixa() {
+}
+fn main() {}
+// expect-error: A Cinza não tem async

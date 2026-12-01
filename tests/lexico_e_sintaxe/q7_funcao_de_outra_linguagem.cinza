@@ -1,0 +1,16 @@
+// Q7 (apêndice C): funções declaradas como em outras linguagens; cada uma, um erro só
+def soma(a, b) {
+  return a + b;
+}
+function dobro(x) {
+  return x * 2;
+}
+int triplo(int x) {
+  return x * 3;
+}
+void main() {
+}
+// expect-error: A Cinza declara funções com fn: fn soma(...) { ... }
+// expect-error: A Cinza declara funções com fn: fn dobro(...) { ... }
+// expect-error: o tipo de retorno vem depois: fn triplo(...) -> i32 { ... }
+// expect-error: fn main(...) { ... } (sem retorno, o tipo não se escreve)

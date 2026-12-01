@@ -3,4 +3,4 @@ fn main() {
   i32 cast = 1;
 }
 // expect-error: SyntaxError
-// expect-error: Esperado nome da variável (token: 'cast')
+// expect-error: Esperado nome da variável: 'cast' é uma palavra reservada

@@ -1,0 +1,7 @@
+// Q7 (apêndice C): foreach no lugar do for
+fn main() {
+  foreach (i32 x in [1, 2]) {
+    print(x);
+  }
+}
+// expect-error: A Cinza escreve 'for', não 'foreach': for (T x in colecao) { ... }

@@ -1,0 +1,7 @@
+// Q7: a sugestão do valor inicial de um f64 é um literal válido (0.0ff), e a do i32 é 0
+fn main() {
+  f64 x;
+  i32 n;
+}
+// expect-error: Use: f64 x = 0.0ff;
+// expect-error: Use: i32 n = 0;

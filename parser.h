@@ -152,6 +152,10 @@ private:
     // darem erros em cascata) e pula até o ';'
     void importDeOutraForma(const std::string& msg, const Token& onde);
     bool checkImportDeOutraLinguagem() const;
+    // Q7 (apêndice C): no nível de cima, uma função ou uma classe declarada como em outra
+    // linguagem (def f(...), void main(), int soma(...), async fn, abstract class): a mensagem, ou
+    // "" (sem consumir nada)
+    std::string declaracaoDeOutraLinguagem() const;
     bool    checkGenericCall() const;                   // '[' cujo ']' é seguido de '('
     ExprPtr parseGenericCall(const Token& name_token);  // f[tipos](args), com '[' atual
     void    recusaParametrosTipo(const std::string& oque);   // class Pilha[T]: erro e pula

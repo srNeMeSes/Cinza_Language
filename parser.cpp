@@ -1,5 +1,7 @@
 #include "parser.h"
 #include "source_files.h"
+#include <algorithm>
+#include <cctype>
 #include <iostream>
 #include <sstream>
 
@@ -97,7 +99,9 @@ const Token& Parser::consume(TokenType type, const std::string& message) {
               "(new Ponto(x: 1)); numa chamada, os argumentos vão em ordem", peek());
         throw ParseError(message, peek());
     }
-    if (check(TokenType::OP_ASSIGN) && (type == TokenType::RPAREN || type == TokenType::COMMA)) {
+    if (check(TokenType::OP_ASSIGN) &&
+        (type == TokenType::RPAREN || type == TokenType::COMMA || type == TokenType::SEMICOLON)) {
+        // (antes do ';': a atribuição encadeada, i32 b = a = 5; ou x = y = 0;)
         error("Uma atribuição não é uma expressão na Cinza (não tem valor): faça a atribuição numa "
               "instrução própria", peek());
         throw ParseError(message, peek());
@@ -112,6 +116,20 @@ const Token& Parser::consume(TokenType type, const std::string& message) {
         onde.column = previous().end_column;
         error(message, onde);
         throw ParseError(message, onde);
+    }
+
+    // Q7: uma palavra reservada (class, i32, list...) onde se espera um nome: um identificador já
+    // teria passado pelo check acima, então uma palavra aqui só pode ser reservada. Só quando o
+    // esperado é um nome (onde se espera um tipo, como no except, a mensagem de quem chamou basta)
+    const std::string& lex = peek().lexeme;
+    if (type == TokenType::IDENTIFIER && message.find("nome") != std::string::npos && !lex.empty() &&
+        (std::isalpha(static_cast<unsigned char>(lex[0])) || lex[0] == '_') &&
+        std::all_of(lex.begin(), lex.end(),
+                    [](unsigned char c) { return std::isalnum(c) || c == '_'; })) {
+        std::string m = message + ": '" + lex + "' é uma palavra reservada e não pode ser usada como "
+                        "nome; escolha outro";
+        error(m, peek());
+        throw ParseError(m, peek());
     }
     error(message, peek());
     throw ParseError(message, peek());
@@ -1250,6 +1268,16 @@ StmtPtr Parser::parseStatement() {
             return std::make_unique<BlockStmt>(onde, std::vector<StmtPtr>{});
         }
 
+        // Q7 (apêndice C): foreach (C#, PHP) no lugar do for
+        if (check(TokenType::IDENTIFIER) && (peek().lexeme == "foreach" || peek().lexeme == "for_each") &&
+            current + 1 < tokens.size() && tokens[current + 1].type == TokenType::LPAREN) {
+            const Token onde = advance();
+            error("A Cinza escreve 'for', não '" + onde.lexeme + "': for (T x in colecao) { ... }", onde);
+            pulaParenteses();
+            pulaBloco();
+            return std::make_unique<BlockStmt>(onde, std::vector<StmtPtr>{});
+        }
+
         // Q7: final (Java, Dart) no lugar do const; let e val (JavaScript, Rust, Swift, Kotlin,
         // Scala) no lugar de uma declaração com tipo
         if (check(TokenType::IDENTIFIER) && current + 1 < tokens.size()) {
@@ -1352,8 +1380,10 @@ StmtPtr Parser::parseVarDeclStatement() {
         std::string suggestion;
         std::string extra_note;
         switch (type->kind) {
+            case Type::Kind::I32:
             case Type::Kind::I64:     suggestion = "= 0";              break;
-            case Type::Kind::F64: suggestion = "= 0.0";            break;
+            case Type::Kind::F32:     suggestion = "= 0.0f";           break;
+            case Type::Kind::F64:     suggestion = "= 0.0ff";          break;
             case Type::Kind::BOOL:    suggestion = "= false";          break;
             case Type::Kind::STRING:  suggestion = "= \"\"";           break;
             case Type::Kind::VAR:
@@ -1419,8 +1449,8 @@ StmtPtr Parser::parseAssignmentOrExprStatement() {
         std::string msg;
         if (nome == "elif" || nome == "elsif" || nome == "elseif")
             msg = "A Cinza escreve 'else if', não '" + nome + "': } else if (condição) { ... }";
-        else if (nome == "switch" && expr->node_kind == NodeKind::Call)
-            msg = "A Cinza não tem switch: use if / else if (ou um dict, para associar valores)";
+        else if ((nome == "switch" || nome == "match" || nome == "when") && expr->node_kind == NodeKind::Call)
+            msg = "A Cinza não tem " + nome + ": use if / else if (ou um dict, para associar valores)";
         else if (nome == "do" && expr->node_kind == NodeKind::Identifier)
             msg = "A Cinza não tem do/while: use while (true) { ...; if (not condição) { break; } }";
         if (!msg.empty()) {
@@ -2089,6 +2119,12 @@ StmtPtr Parser::parseInterfaceDeclaration() {
     std::vector<Token> type_params;   // Q1a: interface Comparavel[T]
     if (check(TokenType::LBRACKET)) type_params = parseTypeParams(true);
     else if (check(TokenType::OP_LESS)) type_params = anguloNaDeclaracao("interface", name_token.lexeme, "{ ... }");
+    // Q7 (apêndice C): interface B : A, interface B extends A (Java, TypeScript)
+    if (check(TokenType::COLON) || (check(TokenType::IDENTIFIER) && peek().lexeme == "extends")) {
+        error("Uma interface não estende outra: a classe declara todas as que cumpre (class C : " +
+              name_token.lexeme + ", Outra { ... })", peek());
+        throw ParseError("interface que estende outra", peek());
+    }
     consume(TokenType::LBRACE, "Esperado '{' após o nome da interface");
     DepthGuard guard{brace_depth};
     std::vector<InterfaceDecl::Method> metodos;
@@ -2375,6 +2411,12 @@ Program Parser::parse() {
                 throw ParseError("module fora do início", peek());
             }
 
+            // Q7 (apêndice C): uma função ou uma classe declarada como em outras linguagens
+            if (std::string msg = declaracaoDeOutraLinguagem(); !msg.empty()) {
+                error(msg, peek());
+                throw ParseError("declaração de outra linguagem", peek());
+            }
+
             // C5: pub no nível superior exporta a declaração do módulo
             bool is_pub = false;
             // Q7: export (JavaScript, TypeScript), public (Java, C#): o pub da Cinza, e a declaração segue
@@ -2457,6 +2499,51 @@ bool Parser::checkImportDeOutraLinguagem() const {
         return i < tokens.size() && tokens[i].type == TokenType::SEMICOLON;
     }
     return false;
+}
+
+std::string Parser::declaracaoDeOutraLinguagem() const {
+    if (current + 1 >= tokens.size()) return "";
+    const Token& t  = tokens[current];
+    const Token& t1 = tokens[current + 1];
+    const Token* t2 = current + 2 < tokens.size() ? &tokens[current + 2] : nullptr;
+    const bool nome_e_parenteses = t1.type == TokenType::IDENTIFIER && t2 && t2->type == TokenType::LPAREN;
+    const std::string& w = t.lexeme;
+    // def f(...) (Python, Ruby), function (JavaScript, PHP), func (Go, Swift), fun (Kotlin)
+    if (t.type == TokenType::IDENTIFIER && (w == "def" || w == "function" || w == "func" || w == "fun") &&
+        nome_e_parenteses)
+        return "A Cinza declara funções com fn: fn " + t1.lexeme + "(...) { ... }";
+    if (t.type == TokenType::IDENTIFIER && w == "async" &&
+        (t1.type == TokenType::KW_FN || t1.lexeme == "function" || t1.lexeme == "def"))
+        return "A Cinza não tem async: as funções rodam uma de cada vez (não há concorrência na linguagem)";
+    if (t.type == TokenType::IDENTIFIER && t1.type == TokenType::KW_CLASS) {
+        if (w == "abstract")
+            return "Não há classe abstrata: para um contrato sem implementação, use uma interface "
+                   "(interface Forma { fn area() -> f64; })";
+        if (w == "sealed" || w == "open" || w == "final" || w == "data" || w == "partial" || w == "static")
+            return "Não há '" + w + "' antes de class: a Cinza não tem herança, e uma classe se declara só "
+                   "com class Nome { ... }";
+    }
+    // void main(), int soma(...), Ponto cria(...): o tipo antes do nome, como em C, C++, Java e C#
+    if (nome_e_parenteses) {
+        if (t.type == TokenType::TYPE_VOID)
+            return "A Cinza declara funções com fn: fn " + t1.lexeme + "(...) { ... } (sem retorno, o tipo "
+                   "não se escreve)";
+        std::string tipo;
+        switch (t.type) {
+            case TokenType::TYPE_I32: case TokenType::TYPE_I64: case TokenType::TYPE_F32:
+            case TokenType::TYPE_F64: case TokenType::TYPE_STRING: case TokenType::TYPE_BOOL:
+                tipo = w; break;
+            case TokenType::IDENTIFIER:
+                tipo = w == "int" ? "i32" : w == "long" ? "i64" : w == "float" ? "f32" :
+                       w == "double" ? "f64" : w == "boolean" ? "bool" : w == "String" ? "string" : w;
+                break;
+            default: break;
+        }
+        if (!tipo.empty())
+            return "A Cinza declara funções com fn, e o tipo de retorno vem depois: fn " + t1.lexeme +
+                   "(...) -> " + tipo + " { ... }";
+    }
+    return "";
 }
 
 void Parser::importDeOutraForma(const std::string& msg, const Token& onde) {

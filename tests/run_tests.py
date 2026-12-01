@@ -423,6 +423,15 @@ def exemplos_do_livro(filtro):
                 linhas[0] = caminho.read_text(encoding="utf-8").rstrip("\n")
             caminho.write_text("\n".join(linhas) + "\n", encoding="utf-8")
             exemplos.append((nome, caminho))
+    # Q7: o apêndice A repete a EBNF da spec (capítulo 2): os blocos precisam ser iguais, na ordem
+    apendice = DIR_LIVRO / "apendice-a-gramatica.md"
+    if apendice.is_file() and (not filtro or filtro in "livro/apendice-a-gramatica.md"):
+        def blocos_ebnf(md):
+            texto = md.read_text(encoding="utf-8").replace("\r\n", "\n")
+            return [m.group(2) for m in RE_CERCA.finditer(texto) if m.group(1).strip() == "ebnf"]
+        iguais = blocos_ebnf(apendice) == blocos_ebnf(DIR_SPEC / "02-gramatica.md")
+        CONFERENCIAS_LIVRO.append(("livro/apendice-a-gramatica.md (a EBNF da spec)", iguais,
+                                   "" if iguais else "os blocos ebnf diferem dos de spec/02-gramatica.md"))
     return exemplos
 
 

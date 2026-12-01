@@ -1,0 +1,6 @@
+// Q7 (apêndice B): a atribuição encadeada (a = b = 0) diz que a atribuição não é uma expressão
+fn main() {
+  i32 a = 0;
+  i32 b = a = 5;
+}
+// expect-error: Uma atribuição não é uma expressão na Cinza

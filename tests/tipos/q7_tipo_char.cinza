@@ -1,0 +1,6 @@
+// Q7 (apêndice C): não há tipo de caractere (no parâmetro também)
+fn primeira(String s) -> char {
+  return s[0];
+}
+fn main() {}
+// expect-error: Tipo desconhecido 'char' no retorno de 'primeira': não há tipo de caractere

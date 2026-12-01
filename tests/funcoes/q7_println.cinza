@@ -1,0 +1,5 @@
+// Q7 (apêndice C): escrever como em outras linguagens
+fn main() {
+  println("oi");
+}
+// expect-error: Função 'println' não declarada: a Cinza escreve com print(...)

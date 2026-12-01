@@ -1,0 +1,5 @@
+// Q7 (apêndice C): uma palavra reservada no lugar de um nome diz que é reservada
+fn main() {
+  i32 class = 1;
+}
+// expect-error: 'class' é uma palavra reservada e não pode ser usada como nome

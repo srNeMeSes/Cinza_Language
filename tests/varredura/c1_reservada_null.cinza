@@ -3,4 +3,4 @@ fn main() {
   i32 null = 1;
 }
 // expect-error: SyntaxError
-// expect-error: Esperado nome da variável (token: 'null')
+// expect-error: Esperado nome da variável: 'null' é uma palavra reservada

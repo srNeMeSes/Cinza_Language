@@ -1,0 +1,5 @@
+// Q7 (apêndice C): typeof
+fn main() {
+  print(typeof(1));
+}
+// expect-error: Função 'typeof' não declarada: o tipo de um valor é type(x)

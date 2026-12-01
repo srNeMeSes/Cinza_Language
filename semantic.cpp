@@ -664,7 +664,28 @@ void SemanticAnalyzer::registerEnum(const EnumDecl& en) {
     symbol_table.declare(sym, en.token);
 }
 
+// Q7 (apêndice C): os nomes de tipo de outras linguagens
+static std::string dicaTipoDeOutraLinguagem(const std::string& t) {
+    if (t == "int" || t == "Integer" || t == "integer")
+        return ": os inteiros da Cinza são i32 (32 bits) e i64 (64 bits)";
+    if (t == "long" || t == "Long" || t == "int64" || t == "int64_t") return ": o inteiro de 64 bits é i64";
+    if (t == "short" || t == "byte" || t == "int32" || t == "int32_t") return ": o inteiro de 32 bits é i32";
+    if (t == "float" || t == "Float" || t == "float32") return ": os números com casas são f32 e f64 (com mais precisão)";
+    if (t == "double" || t == "Double" || t == "float64") return ": o número de 64 bits com casas é f64";
+    if (t == "number" || t == "Number")
+        return ": a Cinza separa os inteiros (i32, i64) dos números com casas (f32, f64)";
+    if (t == "boolean" || t == "Boolean") return ": o tipo é bool";
+    if (t == "String") return ": o tipo do texto é string, com minúscula (ou str)";
+    if (t == "char" || t == "rune" || t == "Character")
+        return ": não há tipo de caractere; um caractere é um string de tamanho 1";
+    if (t == "auto" || t == "let") return ": para o tipo vir do valor, use var";
+    if (t == "object" || t == "Object" || t == "any")
+        return ": não há um tipo que aceite qualquer valor; para tipos diferentes com o mesmo uso, use uma interface";
+    return "";
+}
+
 std::string SemanticAnalyzer::dicaApelido(const std::string& nome) const {
+    if (std::string d = dicaTipoDeOutraLinguagem(stripModulePrefixes(nome)); !d.empty()) return d;
     if (current_module < 0) return "";
     const std::string curto = stripModulePrefixes(nome);
     for (const auto& [apelido, idx] : modules[static_cast<size_t>(current_module)].imports)
@@ -3214,6 +3235,10 @@ TypeRef SemanticAnalyzer::analyzeIdentifier(IdentifierExpr* expr) {
             throwError("'" + expr->name + "' é declarado mais abaixo: um const global só usa os const "
                        "declarados antes dele. Mova a declaração de '" + expr->name + "' para cima.",
                        expr->token);
+        // Q7 (apêndice C): console.log (JavaScript), System.out.println (Java), Console.WriteLine (C#)
+        if (expr->name == "console" || expr->name == "System" || expr->name == "Console")
+            throwError("Variável '" + expr->name + "' não declarada: a Cinza escreve com print(...)",
+                       expr->token);
         throwError("Variável '" + expr->name + "' não declarada", expr->token);
     }
     expr->name = full;       // C5: global de módulo vira nome completo
@@ -3444,6 +3469,12 @@ TypeRef SemanticAnalyzer::analyzeCall(CallExpr* expr) {
             if (f == "getenv" || f == "setenv" || f == "putenv")
                 throwError("Função '" + f + "' não declarada: o ambiente se lê com Env.get(nome) (com import Env;), "
                            "e é só para ler", expr->token);
+            // Q7 (apêndice C): escrever e o tipo, como em outras linguagens
+            if (f == "println" || f == "puts" || f == "echo" || f == "printLn" || f == "Println" || f == "writeln")
+                throwError("Função '" + f + "' não declarada: a Cinza escreve com print(...), que já pula a linha "
+                           "(ou printf(\"... {x} ...\"), com os valores no texto)", expr->token);
+            if (f == "typeof" || f == "type_of" || f == "typeid")
+                throwError("Função '" + f + "' não declarada: o tipo de um valor é type(x)", expr->token);
         }
         // Q1e: o nome existe num módulo importado (pub): falta o apelido
         for (const auto& [apelido, idx] : modules[current_module].imports)
@@ -4923,7 +4954,7 @@ void SemanticAnalyzer::confereArgumentoDeTipo(TypeRef t, const std::string& para
                        "': um argumento de tipo é um tipo de valor (i32, string, list<i32>, "
                        "uma struct...)", tok);
         if (x->is(TK::Class) && !class_table.count(x->name))
-            throwError("Tipo desconhecido '" + x->str() + "'", tok);
+            throwError("Tipo desconhecido '" + x->str() + "'" + dicaApelido(x->name), tok);
         for (TypeRef q : x->params) visita(q);
     };
     visita(t);

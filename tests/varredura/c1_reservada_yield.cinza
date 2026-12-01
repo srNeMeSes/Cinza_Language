@@ -3,4 +3,4 @@ fn main() {
   i32 yield = 1;
 }
 // expect-error: SyntaxError
-// expect-error: Esperado nome da variável (token: 'yield')
+// expect-error: Esperado nome da variável: 'yield' é uma palavra reservada

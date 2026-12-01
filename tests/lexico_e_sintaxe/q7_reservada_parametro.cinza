@@ -1,0 +1,6 @@
+// Q7 (apêndice C): também num parâmetro, e com um nome de tipo
+fn dobro(i32 list) -> i32 {
+  return list * 2;
+}
+fn main() {}
+// expect-error: 'list' é uma palavra reservada e não pode ser usada como nome

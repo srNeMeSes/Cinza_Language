@@ -53,7 +53,8 @@ livro ensina, a spec define.
 
 **Apêndices**
 
-A. Gramática · B. Precedência e associatividade · C. Palavras reservadas · D. Referência rápida
-da biblioteca · E. Mensagens de erro · F. Vindo de outra linguagem · G. Glossário
+A. [Gramática](apendice-a-gramatica.md) · B. [Precedência e associatividade](apendice-b-precedencia.md) ·
+C. [Palavras reservadas](apendice-c-palavras-reservadas.md) · D. Referência rápida da biblioteca ·
+E. Mensagens de erro · F. Vindo de outra linguagem · G. Glossário
 
 As soluções dos exercícios estão em [`solucoes/`](solucoes/).

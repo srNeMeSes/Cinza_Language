@@ -1,0 +1,9 @@
+// Q7 (apêndice C): uma interface que estende outra
+interface Forma {
+  fn area() -> f64;
+}
+interface Solido : Forma {
+  fn volume() -> f64;
+}
+fn main() {}
+// expect-error: Uma interface não estende outra: a classe declara todas as que cumpre

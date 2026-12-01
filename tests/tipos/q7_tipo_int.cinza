@@ -1,0 +1,5 @@
+// Q7 (apêndice C): os nomes de tipo de outras linguagens
+fn main() {
+  int x = 1;
+}
+// expect-error: Tipo desconhecido 'int': os inteiros da Cinza são i32 (32 bits) e i64 (64 bits)

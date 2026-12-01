@@ -1,0 +1,8 @@
+// Q7 (apêndice C): abstract class e os outros modificadores antes de class
+abstract class Forma {
+}
+sealed class Cor {
+}
+fn main() {}
+// expect-error: Não há classe abstrata: para um contrato sem implementação, use uma interface
+// expect-error: Não há 'sealed' antes de class

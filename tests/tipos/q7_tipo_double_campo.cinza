@@ -1,0 +1,6 @@
+// Q7 (apêndice C): double num campo
+struct Ponto {
+  double x;
+}
+fn main() {}
+// expect-error: o número de 64 bits com casas é f64
