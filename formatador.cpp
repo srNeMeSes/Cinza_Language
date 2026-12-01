@@ -89,6 +89,7 @@ struct Aberto {
     char c;
     bool expressao = false;
     int delta = 0;
+    int linha = 0;   // Q7: onde ele foi aberto (a mensagem do que não fecha aponta a linha)
 };
 
 class Formatador {
@@ -96,6 +97,7 @@ public:
     explicit Formatador(const std::string& nl) : nl_(nl) {}
 
     void linha(const std::string& original, std::string& saida) {
+        ++numero_;
         std::vector<Peca> ps;
         if (!pedacos(original, ps)) throw std::string("uma string não termina na linha");
         if (ps.empty()) {
@@ -160,11 +162,13 @@ public:
     // No fim do arquivo: tudo o que abriu fechou (um arquivo com erro de sintaxe não é formatado)
     void termina() const {
         if (!abertos_.empty())
-            throw std::string(std::string("um '") + abertos_.back().c + "' não foi fechado");
+            throw std::string(std::string("um '") + abertos_.back().c + "' (aberto na linha " +
+                              std::to_string(abertos_.back().linha) + ") não foi fechado");
     }
 
 private:
     std::string         nl_;
+    int                 numero_ = 0;   // a linha atual
     std::vector<Aberto> abertos_;
     int                 brancas_ = 0;
     int                 angulos_ = 0;       // dentro de list<...>, dict<...>, pair<...>, cast<...>
@@ -273,11 +277,18 @@ private:
             a.c = p.s[0];
             a.expressao = p.s == "{" && expressaoDaChave_[i];
             a.delta = delta;
+            a.linha = numero_;
             abertos_.push_back(a);
         } else if (p.s == "}" || p.s == ")" || p.s == "]") {
             const char abre = p.s == "}" ? '{' : p.s == ")" ? '(' : '[';
-            if (abertos_.empty() || abertos_.back().c != abre)
+            if (abertos_.empty())
                 throw std::string("um '" + p.s + "' sem o '" + abre + "' correspondente");
+            if (abertos_.back().c != abre) {   // Q7: o que ficou aberto (antes: "um '}' sem o '{'")
+                const char fecha = abertos_.back().c == '{' ? '}' : abertos_.back().c == '(' ? ')' : ']';
+                throw std::string("o '") + abertos_.back().c + "' aberto na linha " +
+                      std::to_string(abertos_.back().linha) + " não foi fechado (falta um '" + fecha +
+                      "' antes deste '" + p.s + "')";
+            }
             abertos_.pop_back();
         }
     }

@@ -80,7 +80,7 @@ class Triangulo : Forma {
     fn area() -> f64 { return 1.ff; }
   }
 }
-fn main() { }
+fn main() {}
 ```
 
 ```erro
@@ -99,7 +99,7 @@ class Triangulo : Forma {
     fn area() -> f32 { return 1.f; }
   }
 }
-fn main() { }
+fn main() {}
 ```
 
 ```erro
@@ -421,7 +421,7 @@ tem métodos.
 interface Forma {
   fn nome() -> string { return "?"; }
 }
-fn main() { }
+fn main() {}
 ```
 
 ```erro

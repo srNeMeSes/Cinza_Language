@@ -71,7 +71,7 @@ Nem na declaração há número:
 
 ```cinza numerado.cinza
 enum Cor { Vermelho = 1, Verde = 2 }
-fn main() { }
+fn main() {}
 ```
 
 ```erro

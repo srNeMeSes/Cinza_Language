@@ -322,7 +322,7 @@ struct No {
   i32 valor = 0;
   No proximo;
 }
-fn main() { }
+fn main() {}
 ```
 
 ```erro
@@ -365,7 +365,7 @@ struct Ponto {
   i32 x = 0;
   fn norma() -> i32 { return x; }
 }
-fn main() { }
+fn main() {}
 ```
 
 ```erro

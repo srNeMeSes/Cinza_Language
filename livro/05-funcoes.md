@@ -322,7 +322,7 @@ fn area(f64 lado) -> f64 {
 fn area(f64 a, f64 b) -> f64 {
   return a * b;
 }
-fn main() { }
+fn main() {}
 ```
 
 ```erro
@@ -336,7 +336,7 @@ chamada (eles existem só na criação de structs, capítulo 9). Cada um tem a s
 fn saudacao(string nome = "mundo") {
   print("Olá,", nome);
 }
-fn main() { }
+fn main() {}
 ```
 
 ```erro

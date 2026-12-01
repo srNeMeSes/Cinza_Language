@@ -167,7 +167,7 @@ mora dentro de uma função, ou de um objeto (capítulo 12):
 
 ```cinza contador.cinza
 i32 contador = 0;
-fn main() { }
+fn main() {}
 ```
 
 ```erro
@@ -181,7 +181,7 @@ contador.cinza:1:5: SyntaxError: Variável global 'contador' precisa ser 'const'
 A `main` pode ter uma destas formas, e nenhuma outra:
 
 ```text
-fn main() { }
+fn main() {}
 fn main() -> void { }
 fn main(list<string> args) { }
 fn main(list<string> args) -> void { }

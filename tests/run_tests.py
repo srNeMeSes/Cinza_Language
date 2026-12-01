@@ -355,6 +355,13 @@ def exemplos_do_livro(filtro):
             saida, erros, ultimo = [], [], fim
             for (ini2, fim2, info2, corpo2) in cercas[i + 1:]:
                 if texto[ultimo:ini2].strip() or not info2 or info2[0] not in ("saida", "erro", "console"):
+                    # Q7: uma diretiva entre o código e a saída deixaria o exemplo só ilustrativo, sem
+                    # aviso (a diretiva vai antes do código)
+                    entre = texto[ultimo:ini2]
+                    if (info2 and info2[0] in ("saida", "erro") and entre.strip() and
+                            not re.sub(r"<!--.*?-->", "", entre, flags=re.S).strip()):
+                        CONFERENCIAS_LIVRO.append((f"livro/{relativo}:{texto.count(chr(10), 0, ini) + 1} (a diretiva)",
+                                                   False, "uma diretiva entre o código e a saída: ela vai antes do código"))
                     break
                 if info2[0] == "console":
                     ultimo = fim2

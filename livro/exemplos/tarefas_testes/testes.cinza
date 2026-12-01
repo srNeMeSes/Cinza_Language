@@ -1,0 +1,53 @@
+// testes.cinza — os testes do tarefas: rode com cinza testes.cinza; o código de saída diz se passou
+import colecao;
+import filtros;
+import modelo.tarefa as t;
+
+class Testes {
+  i32 total = 0;
+  i32 falhas = 0;
+
+  pub {
+    fn confere(bool ok, string nome) {
+      total += 1;
+      if (not ok) {
+        falhas += 1;
+        print("FALHOU:", nome);
+      }
+    }
+
+    fn resumo() -> i32 {
+      printf("{total} testes, {falhas} falharam");
+      return falhas;
+    }
+  }
+}
+
+fn main() {
+  Testes ts = new Testes();
+
+  // a tarefa nova
+  t.Tarefa a = t.nova("comprar pão", t.Prioridade.Alta);
+  ts.confere(a.titulo == "comprar pão", "nova guarda o título");
+  ts.confere(not a.feita, "a tarefa nasce pendente");
+
+  // o título vazio é recusado com o erro do módulo
+  bool recusou = false;
+  try {
+    t.nova("", t.Prioridade.Baixa);
+  } except (t.TituloInvalido e) {
+    recusou = true;
+  }
+  ts.confere(recusou, "o título vazio lança TituloInvalido");
+
+  // os filtros
+  colecao.Colecao[t.Tarefa] c = new colecao.Colecao[t.Tarefa]();
+  c.poe(a);
+  c.poe(t.nova("estudar a Cinza", t.Prioridade.Media));
+  ts.confere(c.filtra(new filtros.Urgente()).size() == 1, "Urgente acha só a de prioridade alta");
+  ts.confere(c.filtra(new filtros.Pendente()).size() == 2, "Pendente acha as duas");
+
+  if (ts.resumo() > 0) {
+    exit(1);
+  }
+}

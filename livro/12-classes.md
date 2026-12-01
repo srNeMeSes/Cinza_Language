@@ -193,7 +193,7 @@ class Conta {
     }
   }
 }
-fn main() { }
+fn main() {}
 ```
 
 ```erro
@@ -240,7 +240,7 @@ class Conta {
     }
   }
 }
-fn main() { }
+fn main() {}
 ```
 
 ```erro
@@ -328,7 +328,7 @@ class C {
     fn f() -> i32 { return this.x; }
   }
 }
-fn main() { }
+fn main() {}
 ```
 
 ```erro
@@ -378,7 +378,7 @@ e é erro de compilação:
 class No {
   No proximo = new No();
 }
-fn main() { }
+fn main() {}
 ```
 
 ```erro
@@ -459,7 +459,7 @@ class Animal {
 }
 class Cachorro : Animal {
 }
-fn main() { }
+fn main() {}
 ```
 
 ```erro
