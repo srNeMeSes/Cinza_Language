@@ -1,0 +1,6 @@
+// Q7: \d com uma barra só numa string diz que, num padrão, a barra é dobrada.
+import Regex;
+fn main() {
+  print(Regex.contains("a1", "\d"));
+}
+// expect-error: Num padrão do Regex, a barra se escreve dobrada: "\\d"

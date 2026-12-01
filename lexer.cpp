@@ -356,9 +356,16 @@ Token Lexer::string() {
     advance(); // consome a aspas de fechamento
 
     if (!bad_escape.empty()) {
+        // Q7: \d, \w, \s, \b, \. ... são de um padrão do Regex, que na string se escrevem com a barra
+        // dobrada
+        const bool de_regex = bad_escape.size() == 2 &&
+            std::string("dDwWsSbB.()[]{}*+?|^$").find(bad_escape[1]) != std::string::npos;
         return Token(TokenType::UNKNOWN,
                      "Escape desconhecido '" + bad_escape + "' em string. "
-                     "Escapes válidos: \\n, \\t, \\r, \\\\ e \\\"",
+                     "Escapes válidos: \\n, \\t, \\r, \\\\ e \\\"" +
+                     (de_regex ? std::string(". Num padrão do Regex, a barra se escreve dobrada: \"\\") +
+                                     bad_escape + "\""
+                               : std::string()),
                      start_line, start_column);
     }
 

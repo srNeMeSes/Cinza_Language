@@ -1,0 +1,6 @@
+// Q7: Regex.match e Regex.search (Python, JavaScript) apontam matches, contains e find.
+import Regex;
+fn main() {
+  print(Regex.match("abc", "a"));
+}
+// expect-error: 'match' não existe no módulo 'Regex': o texto inteiro casa com Regex.matches(s, padrao)

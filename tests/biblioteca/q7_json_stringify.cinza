@@ -1,0 +1,6 @@
+// Q7: Json.stringify (JavaScript) aponta o to_text do valor.
+import Json;
+fn main() {
+  print(Json.stringify(Json.parse("1")));
+}
+// expect-error: o texto de um valor é o método dele, v.to_text()

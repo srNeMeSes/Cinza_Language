@@ -1,0 +1,6 @@
+// Q7: Json.loads (Python) aponta o parse.
+import Json;
+fn main() {
+  print(Json.loads("1"));
+}
+// expect-error: 'loads' não existe no módulo 'Json': Json.parse(texto)

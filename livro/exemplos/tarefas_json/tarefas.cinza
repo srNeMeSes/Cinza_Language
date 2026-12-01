@@ -1,0 +1,88 @@
+// tarefas.cinza — versão 13: as tarefas num arquivo JSON
+import Files;
+import Json;
+
+const string ARQUIVO = "tarefas.json";
+
+struct Tarefa {
+  string titulo;
+  bool feita = false;
+  string prioridade = "media";
+}
+
+fn carrega() -> list<Tarefa> {
+  list<Tarefa> r;
+  if (not Files.exists(ARQUIVO)) {
+    return r;
+  }
+  Json.Value doc = Json.parse(Files.read(ARQUIVO));
+  for (Json.Value t in doc.field("tarefas").items()) {
+    string prioridade = "media";   // um arquivo antigo pode não ter o campo
+    if (Json.Value p = t.get("prioridade")) {
+      prioridade = p.as_text();
+    }
+    r.add(new Tarefa(t.field("titulo").as_text(), t.field("feita").as_bool(), prioridade));
+  }
+  return r;
+}
+
+fn grava(const list<Tarefa> tarefas) {
+  Json.Value lista = Json.new_list();
+  for (Tarefa t in tarefas) {
+    Json.Value o = Json.new_object();
+    o.set("titulo", Json.from_text(t.titulo));
+    o.set("feita", Json.from_bool(t.feita));
+    o.set("prioridade", Json.from_text(t.prioridade));
+    lista.add(o);
+  }
+  Json.Value doc = Json.new_object();
+  doc.set("versao", Json.from_i64(13));
+  doc.set("tarefas", lista);
+  Files.write(ARQUIVO, doc.to_text_pretty(2) + "\n");
+}
+
+fn main(list<string> args) {
+  if (args.size() == 0) {
+    print("uso: tarefas lista | add <título> | fim <título>");
+    exit(2);
+  }
+  string comando = args[0];
+  string titulo = "";
+  for (i32 i in range(1, args.size())) {
+    if (i > 1) {
+      titulo += " ";
+    }
+    titulo += args[i];
+  }
+
+  try {
+    list<Tarefa> tarefas = carrega();
+    if (comando == "add") {
+      tarefas.add(new Tarefa(titulo: titulo));
+    } else if (comando == "fim") {
+      for (i32 i in range(0, tarefas.size())) {
+        if (tarefas[i].titulo == titulo) {
+          tarefas[i].feita = true;
+        }
+      }
+    } else if (comando != "lista") {
+      print("comando desconhecido:", comando);
+      exit(2);
+    }
+    grava(tarefas);
+    for (Tarefa t in tarefas) {
+      string marca = "[ ]";
+      if (t.feita) {
+        marca = "[x]";
+      }
+      print(marca, t.titulo, "(" + t.prioridade + ")");
+    }
+  } except (IOError e) {
+    print("não foi possível usar o arquivo:", e.message);
+    exit(1);
+  } except (Error e) {
+    // um JSON mal formado (ValueError) ou sem um campo obrigatório (KeyError)
+    printf("{ARQUIVO} inválido: {e.message}");
+    exit(1);
+  }
+}

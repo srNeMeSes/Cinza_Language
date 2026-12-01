@@ -1,0 +1,6 @@
+// Q7: Json.dumps (Python) aponta o to_text do valor.
+import Json;
+fn main() {
+  print(Json.dumps(Json.parse("1")));
+}
+// expect-error: 'dumps' não existe no módulo 'Json': o texto de um valor é o método dele, v.to_text()

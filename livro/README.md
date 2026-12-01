@@ -42,7 +42,7 @@ livro ensina, a spec define.
 
 20. [Arquivos, ambiente e processos](20-arquivos.md)
 21. [Números: `Math`, `Random` e `Convert`](21-numeros.md)
-22. Expressões regulares e JSON
+22. [Expressões regulares e JSON](22-regex-e-json.md)
 23. Datas e tempo
 
 **Parte V — Indo além**

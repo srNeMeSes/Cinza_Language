@@ -1,0 +1,5 @@
+// Q7: JSON.parse sem o import aponta o módulo da biblioteca e o import.
+fn main() {
+  print(JSON.parse("1").to_text());
+}
+// expect-error: Variável 'JSON' não declarada: o módulo da biblioteca é 'Json', com import Json;

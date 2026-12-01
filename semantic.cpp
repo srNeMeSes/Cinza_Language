@@ -1438,6 +1438,24 @@ std::string SemanticAnalyzer::qualifyName(const std::string& name, const Token& 
                 dica = ": o nome é '" + parecido + "' (" + alias + "." + parecido + ")";
             else if (stripModulePrefixes(dep.prefix) == "Math" && (resto == "random" || resto == "rand"))
                 dica = ": os números aleatórios estão no módulo Random: Random.f64(), Random.i32(a, b) (com import Random;)";
+            else if (stripModulePrefixes(dep.prefix) == "Regex") {
+                if (resto == "match" || resto == "fullmatch" || resto == "test")
+                    dica = ": o texto inteiro casa com " + alias + ".matches(s, padrao); um trecho dele, com " + alias +
+                           ".contains(s, padrao)";
+                else if (resto == "search" || resto == "exec")
+                    dica = ": a posição da primeira ocorrência é " + alias + ".find(s, padrao) (um i32?), e os grupos, " +
+                           alias + ".groups(s, padrao)";
+                else if (resto == "sub" || resto == "gsub")
+                    dica = ": " + alias + ".replace_all(s, padrao, troca)";
+                else if (resto == "compile")
+                    dica = ": não há padrão compilado; o padrão é o texto, passado a cada função";
+            } else if (stripModulePrefixes(dep.prefix) == "Json") {
+                if (resto == "loads" || resto == "decode" || resto == "load")
+                    dica = ": " + alias + ".parse(texto)";
+                else if (resto == "dumps" || resto == "stringify" || resto == "encode" || resto == "dump" ||
+                         resto == "serialize")
+                    dica = ": o texto de um valor é o método dele, v.to_text() (ou v.to_text_pretty(2))";
+            }
             throwError("'" + resto + "' não existe no módulo '" + alias + "'" + dica, tok);
         }
         if (!dep.pub.count(resto))
@@ -3143,10 +3161,35 @@ TypeRef SemanticAnalyzer::analyzeIdentifier(IdentifierExpr* expr) {
                         throwError("Variável '" + expr->name + "' não declarada: '" + expr->name +
                                    "' é um valor do enum '" + curto + "'; escreva " + curto + "." +
                                    expr->name + " (o valor de um enum é sempre qualificado)", expr->token);
+        // Q7: o apelido de um import escrito com outras maiúsculas (JSON.parse com import Json;)
+        if (current_module >= 0) {
+            auto minusculo = [](std::string s) {
+                for (char& c : s) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+                return s;
+            };
+            for (const auto& [apelido, idx] : modules[static_cast<size_t>(current_module)].imports)
+                if (apelido != expr->name && minusculo(apelido) == minusculo(expr->name))
+                    throwError("Variável '" + expr->name + "' não declarada: o módulo foi importado como '" + apelido +
+                               "' (" + apelido + ".nome)", expr->token);
+        }
         // Q7: um módulo da biblioteca usado sem o import (Files.read(...) sem import Files;)
         if (findNativeModule(expr->name) || fonteDaBiblioteca(expr->name))
             throwError("'" + expr->name + "' é um módulo da biblioteca, e precisa ser importado: comece o arquivo com "
                        "import " + expr->name + ";", expr->token);
+        // Q7: o mesmo, com outras maiúsculas (JSON.parse, math.sqrt, sem o import)
+        {
+            auto minusculo = [](std::string s) {
+                for (char& c : s) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+                return s;
+            };
+            std::string certo;
+            for (const NativeModule& m : nativeModules())
+                if (minusculo(m.name) == minusculo(expr->name)) certo = m.name;
+            if (minusculo(expr->name) == "json") certo = "Json";
+            if (!certo.empty())
+                throwError("Variável '" + expr->name + "' não declarada: o módulo da biblioteca é '" + certo +
+                           "', com import " + certo + "; no começo do arquivo", expr->token);
+        }
         // Q7: o último trecho do caminho de um import que ganhou outro apelido (import modelo.tarefa as t;
         // e depois tarefa.nova(...))
         if (current_module >= 0)

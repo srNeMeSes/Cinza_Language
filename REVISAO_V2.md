@@ -2663,7 +2663,12 @@ linguagem muda. Os pontos **[decidir]** são do autor e vêm antes do código.
   > capítulo 17; seria uma regra nova da linguagem): deduzir os tipos de uma genérica pela
   > interface genérica que a classe do argumento cumpre — hoje `mapeia(nomes, new Tamanho())`, com
   > `fn mapeia[A, B](const list<A> l, Transforma[A, B] t)` e `Tamanho : Transforma[string, i32]`,
-  > pede os tipos explícitos, `mapeia[string, i32](...)` (spec 8.3; a mensagem já aponta isso);
+  > pede os tipos explícitos, `mapeia[string, i32](...)` (spec 8.3; a mensagem já aponta isso).
+  > Outra melhoria possível (2026-11-30, capítulo 22): o erro lançado dentro de um módulo da
+  > biblioteca escrito em Cinza (o `Json`) aponta primeiro a linha da biblioteca
+  > (`<biblioteca>/Json.cinza:376:11: ValueError: Json.parse: ...`), e a linha do programa só
+  > aparece no fim do rastro; as nativas (o `Regex`) já apontam a linha do programa. Apontar a
+  > chamada do programa, deixando a da biblioteca no rastro, deixaria os dois iguais;
   > (5) 2026-11-29: **`pause([mensagem])` no prelúdio** — o `system("pause")` do C++, sem shell:
   > espera o Enter (não qualquer tecla), para a janela do programa não fechar no fim; a mensagem
   > padrão ou a do argumento; fora de um terminal não escreve nem lê nada (spec 6.1, livro 5.8;

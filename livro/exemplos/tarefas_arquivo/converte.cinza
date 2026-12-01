@@ -1,0 +1,25 @@
+// converte.cinza — o tarefas.txt da versão 12 vira o tarefas.json da versão 13
+import Files;
+import Json;
+import Regex;
+
+fn main() {
+  Json.Value lista = Json.new_list();
+  for (string linha in Files.lines("tarefas.txt")) {
+    list<string?> g = Regex.groups(linha, "^\\[([ x])\\] (.+)$");
+    if (g.size() == 0) {
+      continue;   // uma linha fora do formato
+    }
+    Json.Value t = Json.new_object();
+    t.set("titulo", Json.from_text(g[2] else ""));
+    t.set("feita", Json.from_bool((g[1] else " ") == "x"));
+    t.set("prioridade", Json.from_text("media"));
+    lista.add(t);
+  }
+  Json.Value doc = Json.new_object();
+  doc.set("versao", Json.from_i64(13));
+  doc.set("tarefas", lista);
+  Files.write("tarefas.json", doc.to_text_pretty(2) + "\n");
+  print(lista.size(), "tarefas convertidas");
+  print(Files.read("tarefas.json"));
+}

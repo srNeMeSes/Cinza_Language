@@ -1,0 +1,6 @@
+// Q7: Regex.search aponta o find e os grupos.
+import Regex;
+fn main() {
+  print(Regex.search("abc", "b"));
+}
+// expect-error: a posição da primeira ocorrência é Regex.find(s, padrao)
