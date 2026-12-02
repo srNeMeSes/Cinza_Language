@@ -73,8 +73,8 @@ do executável, a sequência dos números aleatórios de uma semente (capítulo 
 | Para outra pessoa usar | ela precisa do `cinza` | o `.exe` basta, sem instalar nada |
 
 Na prática: a **CVM durante o desenvolvimento** — escrever, rodar, corrigir, sem nenhum passo a
-mais —, e o
-**`cinzac` para entregar** — um programa para outra pessoa, ou um que precise de toda a velocidade.
+mais —, e o **`cinzac` para entregar** — um programa para outra pessoa, ou um que precise de toda
+a velocidade.
 
 **O executável não depende de nada.** O `cinzac` liga a runtime e as bibliotecas dentro do
 arquivo: o `.exe` do Windows roda em qualquer Windows de 64 bits, e o do Linux, em qualquer Linux

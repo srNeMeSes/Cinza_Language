@@ -60,7 +60,8 @@ Cada módulo se importa pelo nome (`import Strings;`) e se usa pelo apelido (`St
 
 ### `Strings`
 
-Texto: buscar, cortar, trocar, montar e testar. Strings são imutáveis: toda função devolve um texto novo. Capítulo 6.
+Texto: buscar, cortar, trocar, montar e testar. Strings são imutáveis: toda função devolve um texto
+novo. Capítulo 6.
 
 **Buscar**
 
@@ -387,7 +388,8 @@ Rodar outro programa, sem shell. Capítulo 20.
 
 ### `Regex`
 
-Expressões regulares, com tempo linear para qualquer padrão. O texto vem primeiro e o padrão depois; numa string, `\d` se escreve `"\\d"`. A sintaxe dos padrões está no capítulo 22.
+Expressões regulares, com tempo linear para qualquer padrão. O texto vem primeiro e o padrão depois;
+numa string, `\d` se escreve `"\\d"`. A sintaxe dos padrões está no capítulo 22.
 
 | Função | O que faz |
 |---|---|
@@ -407,7 +409,8 @@ Expressões regulares, com tempo linear para qualquer padrão. O texto vem prime
 
 ### `Json`
 
-Ler e gravar JSON. Um valor é um `Json.Value`, e o tipo dele, um `Json.Kind` (`Null`, `Bool`, `Number`, `Text`, `List`, `Object`). Capítulo 22.
+Ler e gravar JSON. Um valor é um `Json.Value`, e o tipo dele, um `Json.Kind` (`Null`, `Bool`,
+`Number`, `Text`, `List`, `Object`). Capítulo 22.
 
 **Criar e ler**
 
@@ -437,7 +440,8 @@ Ler e gravar JSON. Um valor é um `Json.Value`, e o tipo dele, um `Json.Kind` (`
 
 ### `Time`
 
-Datas e horas. Um instante é um `i64`: segundos desde 1970 em UTC; as funções sem `_utc` usam o fuso do computador. Capítulo 23.
+Datas e horas. Um instante é um `i64`: segundos desde 1970 em UTC; as funções sem `_utc` usam o fuso
+do computador. Capítulo 23.
 
 **Relógio**
 

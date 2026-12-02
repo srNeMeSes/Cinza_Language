@@ -83,7 +83,7 @@ versão roda sozinha: o leitor pode pular para qualquer capítulo.
 
 ### Abertura
 
-- [ ] **Prefácio e como ler este livro** — o que é a Cinza (estática, disciplinada, dois
+- [x] **Prefácio e como ler este livro** (2026-12-02, `00-prefacio.md`) — o que é a Cinza (estática, disciplinada, dois
   backends); para quem é o livro; como os capítulos se organizam; as convenções dos exemplos e dos
   quadros; a versão da linguagem coberta (0.6).
 
@@ -264,7 +264,8 @@ versão roda sozinha: o leitor pode pular para qualquer capítulo.
 3. Os apêndices (A a C saem da spec; D e E ao fim, quando as mensagens já foram vistas no livro
    todo; F e G por último).
 4. O prefácio, o guia de instalação e os READMEs.
-5. Uma releitura do livro inteiro, de ponta a ponta, atrás de incoerências entre os capítulos.
+5. Uma releitura do livro inteiro, de ponta a ponta, atrás de incoerências entre os capítulos. —
+   2026-12-02
 
 Commits por parte do livro, num ramo `q7-livro`; merge no `main` quando o autor pedir.
 
@@ -309,4 +310,6 @@ a seção 15.5 o mostra, e o valor que ninguém altera nasce no const. Mensagens
 | 2026-12-01 | Os apêndices F e G. O F: um resumo em uma página e tabelas por tema (declarar, a ausência de valor, números, textos, coleções, funções, classes, erros, genéricos, módulos, o programa) comparando Python, Java, C#, C, C++, JavaScript e Go, com exemplos que a suíte roda, e um programa traduzido do Python. O G: 81 termos, cada um com o capítulo. Nenhum achado na linguagem; o exemplo traduzido lembrou que `d[k] = v` com uma chave nova é `KeyError` (a chave nova entra pelo `add`), o que o apêndice F agora explica. |
 | 2026-12-01 | O livro em HTML e PDF: `make livro` (`distribuicao/livro.py`) gera `build/livro/cinza-livro.html` e `.pdf` (549 páginas), sem dependências — o Markdown do livro convertido pelo próprio script (títulos, parágrafos, listas com blocos dentro, tabelas, citações, código com o destaque da Cinza), os links entre os arquivos viram links internos e os da spec apontam para o repositório; um link interno quebrado é erro. O PDF sai do Chrome ou do Edge sem janela. No CI, o job `livro` gera o PDF a cada push e o põe no release de uma tag. Achado: a suíte não testava os blocos de código recuados (dentro de um item de lista) — o exemplo do capítulo 2 tinha a mensagem antiga do valor inicial (`= <valor>`, hoje `= 0`); agora a cerca recuada é lida, e o exemplo foi corrigido. |
 | 2026-12-01 | O guia de instalação (`INSTALAR.md`: os pacotes, o PATH, os dois comandos com as opções reais da ajuda, a extensão, compilar no Linux e no MSYS2, desinstalar) e os READMEs: o `README.md` em português, o principal, e o `README.en.md` em inglês, com um programa de exemplo e os links para o guia, o livro, a spec e as notas de desenho; os dois e o guia entram no pacote da release. Achados: o CI do Windows falhava desde o capítulo 20 — os `.txt` dos exemplos viravam CRLF no checkout (os tamanhos em bytes mudavam; agora um `.gitattributes` os mantém LF) e os passos do cinzac não tinham o git no PATH (o exemplo do `Process.capture`). |
+| 2026-12-02 | A releitura do livro: o texto corrido dos 26 capítulos, lido de ponta a ponta, e conferências por script — os nomes da biblioteca citados existem, os exemplos ilustrativos com `main` compilam (todos), as seções citadas existem, as referências a capítulos apontam o assunto certo, as versões do `tarefas` seguem de 1 a 15, as mensagens em blocos não testados conferem com o compilador. Achados: os apêndices diziam "pilha de chamadas" e os capítulos "stack trace" (uniformizado, com o verbete no glossário); o apêndice A e o glossário não diziam que o `var` é só para os primitivos; o `exit` encerra o bloco de um `else`, mas a spec 3.10 e o capítulo 11 não o listavam (com teste); a interface que não estende outra entrou no 13.6; "no nível de cima só há constantes" (15.7, 18.6) dizia mais do que queria; a tabela das embutidas (5.8) chamava o capítulo 10 de seção; quebras de linha longas. |
+| 2026-12-02 | O prefácio (`00-prefacio.md`): o que é a Cinza e o que a distingue, para quem é o livro, as partes, o `tarefas` que atravessa os capítulos, como ler os exemplos (os blocos saida e erro, com dois exemplos que a suíte roda), os três quadros (Por quê?, Vindo de outra linguagem, Cuidado), o fim de cada capítulo, o livro e a spec, a versão 0.6. No sumário do README, antes da Parte I; no PDF, a primeira página depois do sumário, no lugar da apresentação do README, que ele repetia. |
 | 2026-11-25 | Revisão externa do plano: entram a regra editorial do porquê, objetivos e pré-requisitos por capítulo, o mapa do sistema de tipos (cap. 2), o caminho da compilação e o diagnóstico (cap. 24), C++ e C# no apêndice F. |

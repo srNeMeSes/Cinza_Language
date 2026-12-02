@@ -1,0 +1,11 @@
+// Q7 (releitura do livro): o exit também encerra o bloco de um else, como o return e o throw
+fn main() {
+  string? x;
+  string s = x else {
+    print("sem valor");
+    exit(2);
+  };
+  print(s);
+}
+// expect: sem valor
+// expect-exit: 2

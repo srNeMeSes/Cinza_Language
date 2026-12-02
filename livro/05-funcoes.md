@@ -398,7 +398,7 @@ Algumas funções estão disponíveis em qualquer arquivo, sem `import`:
 | `printf("texto")`, `format("texto")` | escreve (ou devolve) um texto com `{expressões}` substituídas | capítulo 6 |
 | `input(string prompt) -> string?` | lê uma linha da entrada; no fim, `null` | seção 11.8 |
 | `range(ini, fim[, passo])` | a faixa de números | seção 4.3 |
-| `type(x)` | o tipo de `x` | seções 2.1 e 10 |
+| `type(x)` | o tipo de `x` | seção 2.1 e capítulo 10 |
 | `exit([código])` | encerra o programa com o código (de 0 a 255; o padrão é 0) | abaixo |
 | `pause([mensagem])` | espera o Enter, para a janela não fechar no fim do programa | abaixo |
 

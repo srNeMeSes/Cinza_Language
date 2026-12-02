@@ -1,9 +1,9 @@
 # Apêndice A. Gramática
 
-Este apêndice traz a sintaxe inteira da Cinza, a mesma do [capítulo 2 da spec](../spec/02-gramatica.md),
-com notas de leitura que apontam para os capítulos do livro. A gramática diz o que **se escreve**;
-as regras de tipo (o que **faz sentido**) estão nos capítulos e na spec. A suíte de testes confere
-que os blocos daqui são iguais aos da spec.
+Este apêndice traz a sintaxe inteira da Cinza, a mesma do [capítulo 2 da
+spec](../spec/02-gramatica.md), com notas de leitura que apontam para os capítulos do livro. A
+gramática diz o que **se escreve**; as regras de tipo (o que **faz sentido**) estão nos capítulos e
+na spec. A suíte de testes confere que os blocos daqui são iguais aos da spec.
 
 ## Como ler
 
@@ -108,8 +108,9 @@ Notas:
 
 - **`T?` tem um nível só**: `i32??` é erro (capítulo 11).
 - **`str` é sinônimo exato de `string`** (apêndice C).
-- **`var` só numa variável local e no `for`**: o tipo vem do valor (capítulo 2). Num parâmetro, num
-  campo ou num retorno, o tipo é escrito.
+- **`var` só numa variável local e no `for`, e só com um tipo primitivo**: o tipo vem do valor
+  (capítulo 2). Numa lista, num objeto, num parâmetro, num campo ou num retorno, o tipo é
+  escrito.
 - **`void` só como retorno** — e pode ser omitido: `fn f()` é `fn f() -> void`.
 - **Os ângulos são dos tipos embutidos** (`list<T>`, `dict<K, V>`, `pair<A, B>`); **os colchetes,
   dos genéricos do programa** (`Par[i32, string]`, `colecao.Pilha[T]`). Trocar um pelo outro é erro,

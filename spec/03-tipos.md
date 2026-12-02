@@ -424,8 +424,8 @@ fn main() {
 **`valor else { ... }`**: quando a ausência pede mais que um valor — um aviso, uma conta, sair
 —, a alternativa é um bloco. Ele só roda se o valor for `null`, e **todo caminho dele termina**
 com `yield valor` (o valor que a expressão recebe, do tipo de dentro) ou saindo do fluxo
-(`return`, que continua sendo sair da função; `throw`; `break` ou `continue` do laço em volta da
-expressão). Chegar ao `}` é erro de compilação. `yield` só existe no bloco de um else, e não sai
+(`return`, que continua sendo sair da função; `throw`; `exit`; `break` ou `continue` do laço em
+volta da expressão). Chegar ao `}` é erro de compilação. `yield` só existe no bloco de um else, e não sai
 de dentro de um `try` (guarde o valor numa variável e use `yield` depois do `try`).
 
 **`if (T nome = opcional) { ... } else { ... }`** faz uma coisa quando há valor e outra quando não

@@ -2639,7 +2639,7 @@ linguagem muda. Os pontos **[decidir]** são do autor e vêm antes do código.
   > métodos de list, dict, string e pair); sem ponto, as locais já declaradas, o nível de cima, o
   > prelúdio e as palavras-chave. Com o texto em erro, vale o último índice bom (as posições podem
   > estar deslocadas até o texto voltar a compilar). Testes: 13 casos a mais em `tests/lsp`.
-- [ ] Q7. Documentação.
+- [x] Q7. Documentação. **Concluído em 2026-12-02.**
   - O livro (tutorial) reescrito para a linguagem atual, com os exemplos executados pela suíte,
     como os da spec; ele leva as pendências do livro deste documento (Fase 2.5: o Apêndice A em
     EBNF; C1: a divisão inteira e o sinal do `%`, a tabela de precedência).
@@ -2679,6 +2679,12 @@ linguagem muda. Os pontos **[decidir]** são do autor e vêm antes do código.
   > padrão ou a do argumento; fora de um terminal não escreve nem lê nada (spec 6.1, livro 5.8;
   > `tests/biblioteca/q7_pause*`). O `system` com shell continua fora. As mensagens de erro melhoradas no caminho estão no
   > andamento do `PLANO.md`, capítulo a capítulo.
+  > **Concluído (2026-12-02):** o prefácio, os 26 capítulos e os sete apêndices (a gramática, a
+  > precedência, as palavras reservadas, a referência da biblioteca, as mensagens de erro, as
+  > outras linguagens e o glossário), com as soluções dos exercícios, todos os exemplos rodando na
+  > suíte nos dois backends; o livro em HTML e PDF (`make livro`, `distribuicao/livro.py`; o PDF no
+  > release); o `INSTALAR.md`; o `README.md` em português e o `README.en.md`; e uma releitura de
+  > ponta a ponta.
 - [ ] Q8. Prévia pública (0.9). Divulgar como prévia: o que funciona e por que é interessante,
   que mudanças incompatíveis ainda podem acontecer, o que falta. Um canal de retorno (issues do
   GitHub). Pelo menos alguns programas reais escritos por outras pessoas; os defeitos e as

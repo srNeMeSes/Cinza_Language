@@ -21,7 +21,7 @@ As fases, na ordem em que o compilador as roda:
 | `SyntaxError` | ler a estrutura | os que encontrar (ele tenta seguir depois de cada um) |
 | `ImportError` | achar os módulos | o primeiro |
 | `SemanticError` | conferir tipos e nomes | o primeiro |
-| `IndexError`, `ValueError`... | executar | o primeiro que ninguém capturar, com a pilha de chamadas |
+| `IndexError`, `ValueError`... | executar | o primeiro que ninguém capturar, com o stack trace |
 
 Com qualquer erro de compilação, nada do programa roda, e o `cinza` sai com o código 1. **Corrija o
 primeiro erro e compile de novo**: os seguintes muitas vezes são consequência dele (capítulo 25).
@@ -526,9 +526,9 @@ SemanticError: Função 'main' não encontrada: todo programa começa por ela.
 
 ## E.6 Execução
 
-Um erro que acontece com o programa rodando vem com a **pilha de chamadas**: da chamada onde o erro
-aconteceu (em cima) até a `main` (embaixo). Leia de cima para baixo para achar onde, e de baixo para
-cima para entender como o programa chegou lá.
+Um erro que acontece com o programa rodando vem com o **stack trace** (a pilha de chamadas): da
+chamada onde o erro aconteceu (em cima) até a `main` (embaixo). Leia de cima para baixo para achar
+onde, e de baixo para cima para entender como o programa chegou lá.
 
 **O índice fora da lista.** Os índices vão de `0` a `size() - 1`:
 

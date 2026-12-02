@@ -58,8 +58,8 @@ fn main() {
 
 ## Exercício 3
 
-`input` devolve `null` no fim da entrada, e o `while` com declaração para ali; `Convert.to_i32` devolve
-`null` para o que não é número:
+`input` devolve `null` no fim da entrada, e o `while` com declaração para ali; `Convert.to_i32`
+devolve `null` para o que não é número:
 
 <!-- stdin: 10 -->
 <!-- stdin: dez -->

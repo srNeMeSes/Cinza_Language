@@ -10,6 +10,8 @@ livro ensina, a spec define.
 
 ## Sumário
 
+[Prefácio](00-prefacio.md)
+
 **Parte I — Primeiros passos**
 
 1. [Começando](01-comecando.md)
@@ -53,8 +55,12 @@ livro ensina, a spec define.
 
 **Apêndices**
 
-A. [Gramática](apendice-a-gramatica.md) · B. [Precedência e associatividade](apendice-b-precedencia.md) ·
-C. [Palavras reservadas](apendice-c-palavras-reservadas.md) · D. [Referência rápida da biblioteca](apendice-d-biblioteca.md) ·
-E. [Mensagens de erro](apendice-e-mensagens.md) · F. [Vindo de outra linguagem](apendice-f-outras-linguagens.md) · G. [Glossário](apendice-g-glossario.md)
+- A. [Gramática](apendice-a-gramatica.md)
+- B. [Precedência e associatividade](apendice-b-precedencia.md)
+- C. [Palavras reservadas](apendice-c-palavras-reservadas.md)
+- D. [Referência rápida da biblioteca](apendice-d-biblioteca.md)
+- E. [Mensagens de erro](apendice-e-mensagens.md)
+- F. [Vindo de outra linguagem](apendice-f-outras-linguagens.md)
+- G. [Glossário](apendice-g-glossario.md)
 
 As soluções dos exercícios estão em [`solucoes/`](solucoes/).

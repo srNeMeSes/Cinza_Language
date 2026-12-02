@@ -446,10 +446,10 @@ contas[0]`), porque objetos já são compartilhados por natureza (seção 12.8) 
 
 ## 15.7 As constantes globais
 
-No nível de cima do arquivo só há constantes (capítulo 1), e o valor delas é **calculado na
-compilação**. O inicializador pode ter literais, operadores, outras constantes já declaradas, as
-constantes dos módulos nativos (`Math.pi`), valores de enum, `null` e o `else` do opcional, e
-`cast`:
+No nível de cima do arquivo, os únicos valores com nome são constantes (capítulo 1), e o valor delas
+é **calculado na compilação**. O inicializador pode ter literais, operadores, outras constantes já
+declaradas, as constantes dos módulos nativos (`Math.pi`), valores de enum, `null` e o `else` do
+opcional, e `cast`:
 
 ```cinza
 import Math;

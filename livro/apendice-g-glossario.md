@@ -97,7 +97,7 @@ o fim do bloco dela. (Capítulo 4.)
 eles tinham. As da Cinza são estáveis. (Capítulo 7.)
 
 **Exceção.** Um erro lançado com `throw` (ou pela linguagem), que sobe pelas chamadas até um
-`except` do tipo dele — ou até o fim do programa, com a pilha de chamadas. (Capítulo 14.)
+`except` do tipo dele — ou até o fim do programa, com o stack trace. (Capítulo 14.)
 
 **Executável.** O arquivo que o `cinzac` gera (`prog.exe`): roda sozinho, sem a Cinza.
 (Capítulo 24.)
@@ -187,9 +187,6 @@ i32 b)`, `a` e `b`. (Capítulo 5.)
 **Parâmetro de tipo.** O nome no lugar de um tipo num genérico: o `T` de `fn maior[T](...)`.
 (Capítulo 16.)
 
-**Pilha de chamadas.** As funções em andamento, da mais interna à `main`; aparece embaixo de um erro
-não capturado. (Capítulos 14 e 25.)
-
 **Precedência.** Qual operador se aplica primeiro numa expressão: em `1 + 2 * 3`, o `*`.
 (Capítulo 3 e apêndice B.)
 
@@ -211,6 +208,9 @@ bloco dos métodos públicos e do construtor. (Capítulos 12 e 18.)
 **Spec.** A especificação da linguagem, em `spec/`: a referência exata de cada regra, com exemplos
 que rodam como testes.
 
+**Stack trace.** A pilha de chamadas que aparece embaixo de um erro não capturado: as funções em
+andamento, da mais interna (onde o erro aconteceu) até a `main`. (Capítulos 14 e 25.)
+
 **Struct.** Um tipo só de dados, com campos públicos e sem métodos, copiado na atribuição.
 (Capítulo 9.)
 
@@ -225,8 +225,8 @@ classe. Todo valor da Cinza tem um tipo conhecido na compilação; `type(x)` o m
 **UTF-8.** A codificação dos textos da Cinza. Os índices e os tamanhos contam caracteres, não
 bytes: `"ação".size()` é `4`. (Capítulo 6.)
 
-**`var`.** No lugar do tipo numa declaração, para o tipo vir do valor: `var x = 1;` é um `i32`.
-(Capítulo 2.)
+**`var`.** No lugar do tipo numa declaração local, para o tipo vir do valor: `var x = 1;` é um
+`i32`. Só com os tipos primitivos (números, `string`, `bool`). (Capítulo 2.)
 
 **Variável.** Um nome para um valor, declarado com o tipo: `i32 total = 0;`. (Capítulo 2.)
 

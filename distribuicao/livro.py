@@ -372,7 +372,7 @@ tr { break-inside: avoid; }
 blockquote { margin: 1em 0; padding: .5em 1em; border-left: 4px solid var(--acento); background: #f7f8fa; }
 blockquote p { margin: .3em 0; }
 hr { border: 0; border-top: 1px solid var(--borda); margin: 1.5em 0; }
-section.capitulo, section.parte, nav#sumario, section#sobre { break-before: page; }
+section.capitulo, section.parte, nav#sumario { break-before: page; }
 section.parte { text-align: center; padding-top: 35vh; }
 section.parte h1 { font-size: 2.2em; }
 .capa { text-align: center; padding-top: 30vh; }
@@ -391,13 +391,16 @@ def versao():
 
 
 def sumario(capitulos, solucoes):
-    r, parte_atual = ['<nav id="sumario"><h1>Sumário</h1>'], None
+    # (o que vem antes da primeira parte, como o prefácio, fica numa lista sem título)
+    r, parte_atual, aberta = ['<nav id="sumario"><h1>Sumário</h1>'], object(), False
     for parte, arquivo in capitulos:
         if parte != parte_atual:
-            if parte_atual is not None:
+            if aberta:
                 r.append("</ul>")
-            r.append(f"<h3>{em_linha(parte, 'README.md')}</h3><ul>")
-            parte_atual = parte
+            if parte:
+                r.append(f"<h3>{em_linha(parte, 'README.md')}</h3>")
+            r.append("<ul>")
+            aberta, parte_atual = True, parte
         r.append(f'<li><a href="#{ident(arquivo)}">{titulo_do(arquivo)}</a></li>')
     r.append("</ul>")
     if solucoes:
@@ -413,15 +416,6 @@ def titulo_do(arquivo):
     return html.escape(arquivo)
 
 
-def sobre():
-    """A apresentação do README (o que vem antes do sumário)."""
-    texto = (LIVRO / "README.md").read_text(encoding="utf-8").replace("\r\n", "\n")
-    texto = texto.split("\n## Sumário")[0]
-    texto = re.sub(r"^# .*\n", "", texto)
-    conv = Conversor("README.md", "sobre")
-    return '<section id="sobre"><h1>Sobre este livro</h1>' + "".join(conv.blocos(texto.split("\n"))) + "</section>"
-
-
 def gera_html():
     capitulos = ordem()
     solucoes = []
@@ -429,12 +423,14 @@ def gera_html():
         s = LIVRO / "solucoes" / arquivo
         if s.is_file():
             solucoes.append("solucoes/" + arquivo)
+    # (a apresentação do README fica de fora: o prefácio, o primeiro capítulo, diz o mesmo e mais)
     corpo = [f'<div class="capa"><h1>A linguagem Cinza</h1><p>Versão {versao()} da linguagem</p></div>',
-             sobre(), sumario(capitulos, solucoes)]
+             sumario(capitulos, solucoes)]
     parte_atual = None
     for parte, arquivo in capitulos:
         if parte != parte_atual:
-            corpo.append(f'<section class="parte" id="parte-{slug(parte)}"><h1>{em_linha(parte, "README.md")}</h1></section>')
+            if parte:   # o prefácio vem antes da primeira parte, sem a página de abertura
+                corpo.append(f'<section class="parte" id="parte-{slug(parte)}"><h1>{em_linha(parte, "README.md")}</h1></section>')
             parte_atual = parte
         corpo.append(f'<section class="capitulo">{converte(arquivo)}</section>')
     if solucoes:

@@ -415,7 +415,8 @@ fn main() {
 
 Uma interface só tem assinaturas: **sem campos, sem corpo de método** (os *default methods* do Java)
 e sem construtor. Ela não se instancia — `new Forma()` é erro —, e um struct não a cumpre, porque não
-tem métodos.
+tem métodos. Uma interface também não estende outra (`interface Solido : Forma`): a classe declara
+as duas que cumpre (`class Cubo : Forma, Solido`).
 
 ```cinza corpo.cinza
 interface Forma {

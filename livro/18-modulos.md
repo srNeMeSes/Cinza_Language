@@ -304,8 +304,9 @@ main.cinza:4:9: SemanticError: Função 'com_desconto' não declarada: o módulo
   ter a dele.
 - Os nomes do corpo de um módulo são resolvidos **no módulo**: quando `precos.com_desconto` chama
   `arredonda`, é a de `precos`, qualquer que seja quem chamou.
-- Não há estado global para dividir: no nível de cima só há constantes (capítulo 15), e o que muda
-  passa por parâmetros e objetos. Um módulo não tem como guardar um contador que outro altere.
+- Não há estado global para dividir: no nível de cima, os valores são só constantes (capítulo 15),
+  e o que muda passa por parâmetros e objetos. Um módulo não tem como guardar um contador que
+  outro altere.
 - Os módulos da biblioteca (`Strings`, `Math`, `Lists`...) são importados do mesmo jeito, e os
   nomes deles são reservados: um arquivo `Math.cinza` no projeto é erro.
 

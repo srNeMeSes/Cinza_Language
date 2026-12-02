@@ -149,7 +149,7 @@ zero.cinza:3:13: SemanticError: O valor antes de 'else' não é opcional ('i32')
 
 Quando a ausência pede mais que um valor — um aviso, uma conta, sair —, a alternativa é um bloco.
 Ele roda só se o valor for `null`, e **todo caminho dele termina**: com `yield valor` (o valor que a
-expressão recebe) ou saindo do fluxo com `return`, `throw`, `break` ou `continue`.
+expressão recebe) ou saindo do fluxo com `return`, `throw`, `exit`, `break` ou `continue`.
 
 ```cinza
 fn main() {
@@ -724,8 +724,8 @@ classe.
   contrário sem resolver a ausência.
 - `x else y` dá o valor ou a alternativa (avaliada só se precisar); encadeia à direita; `else null`
   não vale.
-- `x else { ...; yield v; }` — ou `return`, `throw`, `break`, `continue` — para a ausência que pede
-  mais que um valor.
+- `x else { ...; yield v; }` — ou `return`, `throw`, `exit`, `break`, `continue` — para a ausência
+  que pede mais que um valor.
 - `if (T v = x) { } else { }` e `while (T v = x) { }` dão nome ao valor que existe; não há
   estreitamento por `x != null`.
 - Elementos, valores de dicionário, campos (que nascem `null`) e parâmetros podem ser opcionais.
