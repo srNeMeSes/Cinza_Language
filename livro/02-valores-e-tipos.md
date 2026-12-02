@@ -75,7 +75,7 @@ Duas regras valem para toda variável:
   ```
 
   ```erro
-  idade.cinza:2:7: SyntaxError: 'idade' deve ser inicializado na declaração. Somente list<T> e dict<K,V> (que nascem vazios) e um opcional T? (que nasce null) podem omitir o inicializador. Use: i32 idade = <valor>; (token: 'idade')
+  idade.cinza:2:7: SyntaxError: 'idade' deve ser inicializado na declaração. Somente list<T> e dict<K,V> (que nascem vazios) e um opcional T? (que nasce null) podem omitir o inicializador. Use: i32 idade = 0; (token: 'idade')
   ```
 
   A mensagem já adianta as exceções: as coleções nascem vazias (capítulos 7 e 8) e o opcional

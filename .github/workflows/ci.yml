@@ -242,11 +242,25 @@ jobs:
           name: cinza-vscode
           path: dist/*.vsix
 
-  # Q5: numa tag v<versão> (a de versao.h), os pacotes e a extensão viram um release do GitHub
+  # Q7: o livro em HTML e PDF (distribuicao/livro.py; o Chrome já vem na imagem do Ubuntu). Um link
+  # interno quebrado no livro falha aqui
+  livro:
+    name: Livro (HTML e PDF)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - name: make livro
+        run: python3 distribuicao/livro.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cinza-livro
+          path: build/livro/cinza-livro.pdf
+
+  # Q5: numa tag v<versão> (a de versao.h), os pacotes, a extensão e o livro viram um release do GitHub
   publicar:
     name: Release no GitHub
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [linux-gcc, linux-clang, linux-estatico, windows, vsix]
+    needs: [linux-gcc, linux-clang, linux-estatico, windows, vsix, livro]
     runs-on: ubuntu-24.04
     permissions:
       contents: write

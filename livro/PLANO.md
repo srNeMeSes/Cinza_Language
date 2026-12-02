@@ -241,9 +241,10 @@ versão roda sozinha: o leitor pode pular para qualquer capítulo.
 
 ## Fora do livro (o resto do Q7)
 
-- [ ] **O PDF e o HTML do livro** (`make livro`, pelo pandoc): os capítulos e os apêndices na
-  ordem do sumário, os blocos `saida` e `erro` com rótulo, os comentários HTML de fora; o PDF na
-  release.
+- [x] **O PDF e o HTML do livro** (`make livro`) — 2026-12-01: os capítulos e os apêndices na
+  ordem do sumário, as soluções no fim, os blocos `saida` e `erro` com rótulo, os comentários HTML
+  de fora; o PDF na release. Sem o pandoc (decidido em 2026-12-01): `distribuicao/livro.py`, sem
+  dependências, converte o Markdown do livro e imprime o PDF pelo Chrome ou pelo Edge.
 - [ ] **Guia de instalação e uso** (`INSTALAR.md`, ou a seção do capítulo 1 extraída): os pacotes,
   o PATH, os dois comandos e as opções, compilar do código-fonte.
 - [ ] **README** em português e em inglês, apontando para o livro, a spec e o guia.
@@ -304,4 +305,5 @@ a seção 15.5 o mostra, e o valor que ninguém altera nasce no const. Mensagens
 | 2026-12-01 | O apêndice D: as 207 funções da biblioteca (as embutidas e os 12 módulos), com a assinatura da spec e uma linha cada, mais os métodos de lista, dict e texto; cada módulo aponta o capítulo do livro. A suíte confere que as assinaturas de cada módulo são as da spec 6, na mesma ordem (uma função nova ou mudada na spec acusa o apêndice). |
 | 2026-12-01 | O apêndice E: como ler uma mensagem (o formato, as fases, corrigir o primeiro) e 40 mensagens comuns, do léxico à execução, cada uma num programa pequeno que a suíte roda, com o que fazer; os erros de import num projeto pequeno (`livro/exemplos/erros_import`). Achados (com testes): a dica do `#` dizia que os comentários da Cinza são `//` e `/* */`, mas não há comentário de bloco — e um `/* ... */` dava "Esperado expressão" (agora um erro léxico que explica, e pula o comentário inteiro); um `}` que falta dizia "Esperado '}' após bloco (token: '')" (agora: "Falta um '}': o '{' da linha N não foi fechado"); "Aridade incorreta" virou "Número de argumentos errado"; um `else` solto dizia "Esperado expressão"; comparar um texto com um número agora diz como converter. |
 | 2026-12-01 | Os apêndices F e G. O F: um resumo em uma página e tabelas por tema (declarar, a ausência de valor, números, textos, coleções, funções, classes, erros, genéricos, módulos, o programa) comparando Python, Java, C#, C, C++, JavaScript e Go, com exemplos que a suíte roda, e um programa traduzido do Python. O G: 81 termos, cada um com o capítulo. Nenhum achado na linguagem; o exemplo traduzido lembrou que `d[k] = v` com uma chave nova é `KeyError` (a chave nova entra pelo `add`), o que o apêndice F agora explica. |
+| 2026-12-01 | O livro em HTML e PDF: `make livro` (`distribuicao/livro.py`) gera `build/livro/cinza-livro.html` e `.pdf` (549 páginas), sem dependências — o Markdown do livro convertido pelo próprio script (títulos, parágrafos, listas com blocos dentro, tabelas, citações, código com o destaque da Cinza), os links entre os arquivos viram links internos e os da spec apontam para o repositório; um link interno quebrado é erro. O PDF sai do Chrome ou do Edge sem janela. No CI, o job `livro` gera o PDF a cada push e o põe no release de uma tag. Achado: a suíte não testava os blocos de código recuados (dentro de um item de lista) — o exemplo do capítulo 2 tinha a mensagem antiga do valor inicial (`= <valor>`, hoje `= 0`); agora a cerca recuada é lida, e o exemplo foi corrigido. |
 | 2026-11-25 | Revisão externa do plano: entram a regra editorial do porquê, objetivos e pré-requisitos por capítulo, o mapa do sistema de tipos (cap. 2), o caminho da compilação e o diagnóstico (cap. 24), C++ e C# no apêndice F. |

@@ -264,6 +264,11 @@ test-llvm-debug:
 test-vscode:
 	$(PYTHON) editor/vscode/teste/conferir.py
 
+# Q7: o livro num HTML e num PDF, em build/livro/ (o PDF pelo Chrome ou pelo Edge, sem janela;
+# a variável NAVEGADOR escolhe outro)
+livro:
+	$(PYTHON) distribuicao/livro.py
+
 # Testa mostrando tokens
 test-tokens: $(TARGET_BIN)
 	@echo "$(GREEN)Executando teste com tokens detalhados...$(NC)"
@@ -304,6 +309,7 @@ help:
 	@echo "  make cinzac       - Compila o cinzac (backend LLVM) em llvm/bin/"
 	@echo "  make test-llvm    - Roda a suíte pelo cinzac"
 	@echo "  make test-vscode  - Confere a gramática da extensão do VS Code (editor/vscode)"
+	@echo "  make livro        - Gera o livro em HTML e PDF (build/livro/)"
 	@echo "  make cinzac-debug - cinzac e runtime com ASan/UBSan (MSYS2 CLANG64); depois make test-llvm-debug"
 	@echo "  make test-tokens  - Mostra tokens detalhados"
 	@echo "  make test-ast     - Mostra AST detalhada"
@@ -312,4 +318,4 @@ help:
 	@echo "  make deps         - Verifica dependências"
 	@echo "  make help         - Mostra esta ajuda"
 
-.PHONY: all clean test test-tokens test-ast rebuild deps help debug cinzac test-llvm test-vscode         cinzac-debug test-llvm-debug
+.PHONY: all clean test test-tokens test-ast rebuild deps help debug cinzac test-llvm test-vscode livro cinzac-debug test-llvm-debug

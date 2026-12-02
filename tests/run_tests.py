@@ -305,7 +305,20 @@ def exemplos_da_spec(filtro):
     return exemplos
 
 
-RE_CERCA = re.compile(r"^```([^\n`]*)\r?\n(.*?)^```[ \t]*$", re.M | re.S)
+# Q7: a cerca pode vir recuada (um bloco dentro de um item de lista): o recuo sai do conteúdo
+RE_CERCA = re.compile(r"^(?P<recuo>[ ]*)```(?P<info>[^\n`]*)\r?\n(?P<corpo>.*?)^(?P=recuo)```[ \t]*$",
+                      re.M | re.S)
+
+
+def cercas_do_texto(texto):
+    """Os blocos ``` de um .md: (início, fim, palavras da info, conteúdo sem o recuo da cerca)."""
+    r = []
+    for m in RE_CERCA.finditer(texto):
+        recuo = len(m.group("recuo"))
+        corpo = "".join(l[recuo:] if l[:recuo].strip() == "" else l
+                        for l in m.group("corpo").splitlines(keepends=True))
+        r.append((m.start(), m.end(), m.group("info").split(), corpo))
+    return r
 RE_DIRETIVA_HTML = re.compile(r"<!--[ \t]*(args|stdin|env|exit|nao|projeto|variante|roda)(?::[ \t]?([^\n]*?))?[ \t]*-->\s*$")
 # Q7: os projetos de vários arquivos do livro (livro/exemplos/<projeto>/): cada bloco com
 # <!-- projeto: nome --> é conferido contra o arquivo do projeto (o livro mostra o arquivo de verdade),
@@ -327,7 +340,7 @@ def exemplos_do_livro(filtro):
     for md in sorted(DIR_LIVRO.glob("*.md")) + sorted((DIR_LIVRO / "solucoes").glob("*.md")):
         texto = md.read_text(encoding="utf-8")
         relativo = md.relative_to(DIR_LIVRO).as_posix()   # 01-comecando.md, solucoes/01-comecando.md
-        cercas = [(m.start(), m.end(), m.group(1).split(), m.group(2)) for m in RE_CERCA.finditer(texto)]
+        cercas = cercas_do_texto(texto)
         for i, (ini, fim, info, corpo) in enumerate(cercas):
             if not info or info[0] not in ("cinza", "console"):
                 continue
@@ -428,7 +441,7 @@ def exemplos_do_livro(filtro):
     if apendice.is_file() and (not filtro or filtro in "livro/apendice-a-gramatica.md"):
         def blocos_ebnf(md):
             texto = md.read_text(encoding="utf-8").replace("\r\n", "\n")
-            return [m.group(2) for m in RE_CERCA.finditer(texto) if m.group(1).strip() == "ebnf"]
+            return [corpo for _, _, info, corpo in cercas_do_texto(texto) if info == ["ebnf"]]
         iguais = blocos_ebnf(apendice) == blocos_ebnf(DIR_SPEC / "02-gramatica.md")
         CONFERENCIAS_LIVRO.append(("livro/apendice-a-gramatica.md (a EBNF da spec)", iguais,
                                    "" if iguais else "os blocos ebnf diferem dos de spec/02-gramatica.md"))
