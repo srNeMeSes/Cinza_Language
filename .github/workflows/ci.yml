@@ -204,14 +204,18 @@ jobs:
           export PATH="$PATH:/c/Program Files/Git/cmd"
           git --version
           make test
+      # (o git do runner também aqui: o exemplo do Process.capture do livro, capítulo 20, roda o git)
       - name: cinzac -O0
         if: always()
         run: |
           make -j"$(nproc)" cinzac LLVM_PREFIX="$(cygpath -m /clang64)"
+          export PATH="$PATH:/c/Program Files/Git/cmd"
           make test-llvm LLVM_PREFIX="$(cygpath -m /clang64)"
       - name: cinzac -O2
         if: always()
-        run: python3 tests/run_tests.py --cinzac --O2
+        run: |
+          export PATH="$PATH:/c/Program Files/Git/cmd"
+          python3 tests/run_tests.py --cinzac --O2
       - name: Pacote
         run: |
           pacman -S --noconfirm --needed zip

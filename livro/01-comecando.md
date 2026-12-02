@@ -65,6 +65,9 @@ $ cinzac --version
 cinzac 0.6.0 (LLVM 20.1.8, alvo x86_64-w64-windows-gnu)
 ```
 
+O passo a passo de cada sistema (o `PATH` no Windows e no Linux), todas as opções dos dois
+comandos e a compilação a partir do código-fonte estão no [guia de instalação](../INSTALAR.md).
+
 ## 1.2 O primeiro programa
 
 Crie um arquivo `ola.cinza`:
