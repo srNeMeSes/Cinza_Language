@@ -762,6 +762,12 @@ ExprPtr Parser::parsePrimaryExpr() {
               "flutuante (Math.pow(2.ff, 10.ff))", aqui);
         throw ParseError("**", aqui);
     }
+    // Q7 (apêndice E): um else que não segue o '}' de um if
+    if (aqui.type == TokenType::KW_ELSE) {
+        error("'else' sem 'if': ele vem logo depois do '}' de um if (confira se sobrou um '}' ou um ';' "
+              "antes dele)", aqui);
+        throw ParseError("else sem if", aqui);
+    }
     error("Esperado expressão");
     throw ParseError("Expressão inválida", peek());
 }
@@ -1686,8 +1692,17 @@ StmtPtr Parser::parseBlockStatement() {
         }
     }
     
+    // Q7 (apêndice E): o arquivo acabou com o bloco aberto: diz qual '{' ficou sem o '}'
+    // (relatado no último token do arquivo, onde o leitor procura, e não na linha vazia do fim)
+    if (isAtEnd()) {
+        const std::string m = "Falta um '}': o '{' da linha " + std::to_string(brace_token.line) +
+                              " não foi fechado até o fim do arquivo";
+        const Token onde = current > 0 ? previous() : peek();
+        error(m, onde);
+        throw ParseError(m, onde);
+    }
     consume(TokenType::RBRACE, "Esperado '}' após bloco");
-    
+
     return std::make_unique<BlockStmt>(brace_token, std::move(statements));
 }
 

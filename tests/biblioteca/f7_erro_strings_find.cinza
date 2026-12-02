@@ -3,4 +3,4 @@ import Strings;
 fn main() {
   print(Strings.find("a"));
 }
-// expect-error: Aridade incorreta em 'Strings.find'
+// expect-error: Número de argumentos errado em 'Strings.find'

@@ -470,6 +470,14 @@ Token Lexer::nextToken() {
         
         case '/':
             if (match('=')) return makeToken(TokenType::OP_DIVIDE_ASSIGN);
+            // Q7 (apêndice E): o comentário de bloco do C e do Java; o trecho inteiro é pulado, para
+            // o que está dentro (acentos, aspas) não virar outros erros
+            if (peek() == '*') {
+                advance();
+                while (!isAtEnd() && !(peek() == '*' && peekNext() == '/')) advance();
+                if (!isAtEnd()) { advance(); advance(); }
+                return errorToken("A Cinza não tem comentário de bloco (/* ... */): comente cada linha com //");
+            }
             return makeToken(TokenType::OP_DIVIDE);
         
         // Operadores de comparação e atribuição
@@ -541,13 +549,13 @@ Token Lexer::nextToken() {
             if (c == '~')
                 return errorToken("Caractere inesperado: '~': a Cinza não tem operadores de bits");
             if (c == '#')   // Q7: o comentário do Python e do shell; o #include do C
-                return errorToken("Caractere inesperado: '#': os comentários da Cinza são // e /* */, e um "
+                return errorToken("Caractere inesperado: '#': os comentários da Cinza começam com //, e um "
                                   "arquivo usa outro com import (import util.texto;), sem #include");
             return errorToken(std::string("Caractere inesperado: '") + c + "'");
     }
 }
 
-// A função pika que tokeniza todo o código de uma vez (principal tokenize)
+// A função que tokeniza todo o código de uma vez (principal tokenize)
 std::vector<Token> Lexer::tokenize() {
     std::vector<Token> tokens;
     tokens.reserve(256); // Reserva memória para otimização

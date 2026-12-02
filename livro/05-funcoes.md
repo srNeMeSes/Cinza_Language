@@ -58,7 +58,7 @@ fn main() {
 ```
 
 ```erro
-soma.cinza:5:9: SemanticError: Aridade incorreta em 'soma': esperados 2 argumento(s), mas recebeu 1
+soma.cinza:5:9: SemanticError: Número de argumentos errado em 'soma': esperados 2 argumento(s), mas recebeu 1
 ```
 
 ```cinza dobro.cinza

@@ -1,0 +1,6 @@
+// Q7 (apêndice E): também no < e no >
+fn main() {
+  string idade = "30";
+  print(idade > 18);
+}
+// expect-error: um texto e um número não se comparam; converta um dos lados

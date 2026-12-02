@@ -3,4 +3,4 @@ import Random;
 fn main() {
   print(Random.f64(1));
 }
-// expect-error: Aridade incorreta em 'Random.f64': esperados 0 argumento(s), mas recebeu 1
+// expect-error: Número de argumentos errado em 'Random.f64': esperados 0 argumento(s), mas recebeu 1

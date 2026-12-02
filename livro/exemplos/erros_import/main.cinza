@@ -1,0 +1,6 @@
+// main.cinza — usa o módulo util
+import util;
+
+fn main() {
+  print(util.dobro(21));
+}

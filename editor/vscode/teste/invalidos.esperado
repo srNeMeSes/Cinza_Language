@@ -9,6 +9,10 @@ tests/lexico_e_sintaxe/q7_aspas_simples.cinza	3:14	invalid.illegal.character.cin
 tests/lexico_e_sintaxe/q7_aspas_simples.cinza	3:18	invalid.illegal.character.cinza	'
 tests/lexico_e_sintaxe/q7_cerquilha.cinza	2:1	invalid.illegal.character.cinza	#
 tests/lexico_e_sintaxe/q7_cerquilha.cinza	2:6	invalid.illegal.identifier.cinza	comentário
+tests/lexico_e_sintaxe/q7_comentario_de_bloco.cinza	3:3	invalid.illegal.block-comment.cinza	/*
+tests/lexico_e_sintaxe/q7_comentario_de_bloco.cinza	3:5	invalid.illegal.block-comment.cinza	 um comentário
+tests/lexico_e_sintaxe/q7_comentario_de_bloco.cinza	4:1	invalid.illegal.block-comment.cinza	     de várias linhas, com ação 
+tests/lexico_e_sintaxe/q7_comentario_de_bloco.cinza	4:33	invalid.illegal.block-comment.cinza	*/
 tests/lexico_e_sintaxe/q7_expoente.cinza	4:11	invalid.illegal.numeric.cinza	6.022e23
 tests/lexico_e_sintaxe/q7_expoente.cinza	5:11	invalid.illegal.numeric.cinza	1.5e
 tests/lexico_e_sintaxe/q7_expoente.cinza	7:14	invalid.illegal.numeric.cinza	5ff

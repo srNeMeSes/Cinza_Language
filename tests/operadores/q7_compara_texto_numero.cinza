@@ -1,0 +1,6 @@
+// Q7 (apêndice E): comparar um texto com um número diz como converter
+fn main() {
+  string s = "1";
+  print(s == 1);
+}
+// expect-error: Comparação '==' não é suportada entre 'string' e 'i32': um texto e um número não se comparam

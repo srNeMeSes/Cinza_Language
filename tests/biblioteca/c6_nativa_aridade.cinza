@@ -2,4 +2,4 @@
 fn main() {
     print(range(1));
 }
-// expect-error: Aridade incorreta em 'range': esperados 2 a 3 argumento(s), mas recebeu 1
+// expect-error: Número de argumentos errado em 'range': esperados 2 a 3 argumento(s), mas recebeu 1

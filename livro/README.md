@@ -55,6 +55,6 @@ livro ensina, a spec define.
 
 A. [Gramática](apendice-a-gramatica.md) · B. [Precedência e associatividade](apendice-b-precedencia.md) ·
 C. [Palavras reservadas](apendice-c-palavras-reservadas.md) · D. [Referência rápida da biblioteca](apendice-d-biblioteca.md) ·
-E. Mensagens de erro · F. Vindo de outra linguagem · G. Glossário
+E. [Mensagens de erro](apendice-e-mensagens.md) · F. Vindo de outra linguagem · G. Glossário
 
 As soluções dos exercícios estão em [`solucoes/`](solucoes/).

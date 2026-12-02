@@ -3,4 +3,4 @@ import Strings;
 fn main() {
   print(Strings.trim());
 }
-// expect-error: Aridade incorreta em 'Strings.trim': esperados 1 argumento(s), mas recebeu 0
+// expect-error: Número de argumentos errado em 'Strings.trim': esperados 1 argumento(s), mas recebeu 0

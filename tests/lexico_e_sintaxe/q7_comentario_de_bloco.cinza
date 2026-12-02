@@ -1,0 +1,8 @@
+// Q7 (apêndice E): a Cinza não tem /* */; o que está dentro (com acentos) não vira outros erros
+fn main() {
+  /* um comentário
+     de várias linhas, com ação */
+  print(1);
+}
+// expect-error: A Cinza não tem comentário de bloco (/* ... */): comente cada linha com //
+// expect-not: Identificadores não podem conter

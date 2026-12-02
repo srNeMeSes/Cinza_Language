@@ -112,6 +112,14 @@ static std::string dicaNomeComum(const std::string& m, const std::string& alvo) 
 }
 
 // Mensagem de operação entre famílias diferentes (i32 + f64)
+// Q7 (apêndice E): comparar um texto com um número
+static std::string dicaTextoNumero(TypeRef a, TypeRef b) {
+    if ((a->is(TK::String) && b->isNumeric()) || (a->isNumeric() && b->is(TK::String)))
+        return ": um texto e um número não se comparam; converta um dos lados (cast<i32>(texto), ou "
+               "cast<string>(numero))";
+    return "";
+}
+
 static std::string familiasMessage(const std::string& op_text, TypeRef l, TypeRef r) {
     TypeRef f = l->isFloat() ? l : r;
     return "Operador '" + op_text + "' entre '" + l->str() + "' e '" + r->str() + "': inteiro e "
@@ -305,7 +313,7 @@ TypeRef TypeChecker::checkBinaryOp(TypeRef left, TokenType op, TypeRef right,
                                     "enum: um enum só tem == e != (os valores não têm ordem nem número)", tok);
             throw SemanticError(
                 "Comparação '" + tokenTypeToOperatorString(op) +
-                "' não é suportada entre '" + l + "' e '" + r + "'", tok);
+                "' não é suportada entre '" + l + "' e '" + r + "'" + dicaTextoNumero(left, right), tok);
 
         // ── Igualdade ────────────────────────────────────────────────────
         case TokenType::OP_EQUAL:
@@ -317,7 +325,7 @@ TypeRef TypeChecker::checkBinaryOp(TypeRef left, TokenType op, TypeRef right,
             }
             throw SemanticError(
                 "Comparação '" + tokenTypeToOperatorString(op) +
-                "' não é suportada entre '" + l + "' e '" + r + "'", tok);
+                "' não é suportada entre '" + l + "' e '" + r + "'" + dicaTextoNumero(left, right), tok);
 
         // ── Operadores lógicos ───────────────────────────────────────────
         case TokenType::OP_AND:
@@ -3369,7 +3377,7 @@ TypeRef SemanticAnalyzer::analyzeCall(CallExpr* expr) {
                 const MethodInfo& mi = meth_it->second;
                 if (expr->arguments.size() != mi.param_types.size()) {
                     throwError(
-                        "Aridade incorreta em '" + expr->function_name +
+                        "Número de argumentos errado em '" + expr->function_name +
                         "': esperados " + std::to_string(mi.param_types.size()) +
                         " argumento(s), mas recebeu " +
                         std::to_string(expr->arguments.size()), expr->token);
@@ -3501,7 +3509,7 @@ TypeRef SemanticAnalyzer::analyzeCall(CallExpr* expr) {
     // Verificação de aridade
     if (expr->arguments.size() != sym->param_types.size()) {
         throwError(
-            "Aridade incorreta em '" + expr->function_name +
+            "Número de argumentos errado em '" + expr->function_name +
             "': esperados " + std::to_string(sym->param_types.size()) +
             " argumento(s), mas recebeu " +
             std::to_string(expr->arguments.size()),
@@ -3611,7 +3619,7 @@ TypeRef SemanticAnalyzer::analyzeNativeCall(CallExpr* expr, const NativeFn& fn) 
     if (n < min_n || (!fn.variadic && n > max_n)) {
         const std::string esperados = (min_n == max_n) ? std::to_string(max_n)
                                     : std::to_string(min_n) + " a " + std::to_string(max_n);
-        throwError("Aridade incorreta em '" + nome + "': esperados " + esperados +
+        throwError("Número de argumentos errado em '" + nome + "': esperados " + esperados +
                    " argumento(s), mas recebeu " + std::to_string(n), expr->token);
     }
 
@@ -3704,7 +3712,7 @@ TypeRef SemanticAnalyzer::analyzeMethodCall(MethodCallExpr* expr) {
                        expr->method_name + "'", expr->token);
         const MethodInfo& mi = ii.metodos[static_cast<size_t>(i)];
         if (expr->arguments.size() != mi.param_types.size())
-            throwError("Aridade incorreta em '" + obj_type->str() + "." + expr->method_name +
+            throwError("Número de argumentos errado em '" + obj_type->str() + "." + expr->method_name +
                        "': esperados " + std::to_string(mi.param_types.size()) +
                        " argumento(s), mas recebeu " + std::to_string(expr->arguments.size()),
                        expr->token);
@@ -3924,7 +3932,7 @@ TypeRef SemanticAnalyzer::analyzeMethodCall(MethodCallExpr* expr) {
     // Aridade
     if (expr->arguments.size() != mi.param_types.size()) {
         throwError(
-            "Aridade incorreta em '" + obj_type->str() + "." + expr->method_name +
+            "Número de argumentos errado em '" + obj_type->str() + "." + expr->method_name +
             "': esperados " + std::to_string(mi.param_types.size()) +
             " argumento(s), mas recebeu " +
             std::to_string(expr->arguments.size()),
@@ -4966,7 +4974,7 @@ TypeRef SemanticAnalyzer::analyzeGenericCall(CallExpr* expr, const Symbol& sym) 
     const size_t n = g.type_params.size();
 
     if (expr->arguments.size() != g.parameters.size()) {
-        throwError("Aridade incorreta em '" + nome + "': esperados " +
+        throwError("Número de argumentos errado em '" + nome + "': esperados " +
                    std::to_string(g.parameters.size()) + " argumento(s), mas recebeu " +
                    std::to_string(expr->arguments.size()), expr->token);
     }

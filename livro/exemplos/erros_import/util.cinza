@@ -1,0 +1,10 @@
+// util.cinza — um módulo com uma função pública e uma privada
+module util;
+
+pub fn dobro(i32 x) -> i32 {
+  return x * 2;
+}
+
+fn segredo() -> i32 {
+  return 42;
+}

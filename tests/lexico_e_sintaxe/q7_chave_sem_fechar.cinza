@@ -1,0 +1,6 @@
+// Q7 (apêndice E): o arquivo acaba com um bloco aberto: a mensagem diz a linha do '{'
+fn main() {
+  if (true) {
+    print(1);
+}
+// expect-error: Falta um '}': o '{' da linha 2 não foi fechado até o fim do arquivo

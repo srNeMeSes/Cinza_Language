@@ -94,6 +94,12 @@
               "match": "\\b(TODO|FIXME|XXX|NOTA|OBS)\\b"
             }
           ]
+        },
+        {
+          "comment": "/* ... */ não existe (spec 1.2): o trecho inteiro é um erro, como no compilador, e o que está dentro não é marcado de novo",
+          "name": "invalid.illegal.block-comment.cinza",
+          "begin": "/\\*",
+          "end": "\\*/"
         }
       ]
     },

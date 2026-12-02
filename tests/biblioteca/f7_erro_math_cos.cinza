@@ -3,4 +3,4 @@ import Math;
 fn main() {
   print(Math.cos());
 }
-// expect-error: Aridade incorreta em 'Math.cos'
+// expect-error: Número de argumentos errado em 'Math.cos'

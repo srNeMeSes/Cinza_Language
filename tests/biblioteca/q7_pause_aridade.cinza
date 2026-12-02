@@ -2,4 +2,4 @@
 fn main() {
   pause("a", "b");
 }
-// expect-error: Aridade incorreta em 'pause': esperados 0 a 1 argumento(s), mas recebeu 2
+// expect-error: Número de argumentos errado em 'pause': esperados 0 a 1 argumento(s), mas recebeu 2
