@@ -821,6 +821,13 @@ def teste_do_tamanho(binario):
         if p.returncode != 0 or not exe.is_file():
             return [("tamanho/olá, mundo", False, f"não compilou: {p.stderr.decode('utf-8', 'replace').strip()}")]
         tamanho = exe.stat().st_size
+        # o limite é o da ligação embutida (o lld, com a runtime e as bibliotecas de runtime/: a dos
+        # pacotes); ligado pelo g++ ou pelo clang do sistema (o build do Linux a partir da fonte), o
+        # tamanho depende da libstdc++ de lá, e o teste só o mostra
+        runtime = Path(binario).resolve().parent / "runtime"
+        if not ((runtime / "crt1.o").is_file() or (runtime / "crt2.o").is_file()):
+            return [(f"tamanho/olá, mundo: {tamanho} bytes (ligado pelo compilador do sistema: sem limite)",
+                     True, "")]
         return [(f"tamanho/olá, mundo: {tamanho} bytes (limite {LIMITE_OLA_MUNDO})", tamanho <= LIMITE_OLA_MUNDO,
                  "o executável cresceu além do limite (Q12: o --gc-sections e o -s da ligação)")]
 

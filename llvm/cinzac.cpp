@@ -251,6 +251,12 @@ static int principal(int argc, char* argv[]) {
 #ifdef _WIN32
         ligacao.push_back("-Wl,--stack,67108864");   // A6: a pilha de 64 MB (a padrão do Windows tem 1 MB)
 #endif
+        // Q12: como na ligação embutida, sem o código não usado e (sem --depuracao) sem os símbolos;
+        // o --asan (o build de depuração, com o runtime do ASan) liga como sempre
+        if (!asan) {
+            ligacao.push_back("-Wl,--gc-sections");
+            if (!depuracao) ligacao.push_back("-s");
+        }
         ligacao.insert(ligacao.end(), extras.begin(), extras.end());
         const int r = executaProcesso(ligacao);
         ligou = r == 0;
