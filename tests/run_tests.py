@@ -646,7 +646,7 @@ def testes_de_pacotes_git(binario):
         return p.returncode, p.stdout.decode("utf-8", "replace").replace("\r\n", "\n"), p.stderr.decode("utf-8", "replace")
 
     def json_v(v, extra=""):
-        return {"czm.mod": "projeto json\ncinza 0.6\n" + extra,
+        return {"czm.mod": "projeto json\ncinza 0.9\n" + extra,
                 "json.cinza": "module json;\npub fn v() -> string { return \"" + v + "\"; }\n"}
 
     APP = {"app/czm.mod": "projeto app\n", "app/main.cinza": "import json;\nfn main() { print(json.v()); }\n"}
@@ -805,6 +805,26 @@ def testes_de_pacotes_git(binario):
     return r
 
 
+# Q12: o "olá, mundo" do cinzac era 2,35 MB, quase tudo custo fixo (a runtime, a libc++, a depuração);
+# com o --gc-sections e o -s da ligação ficou em ~1,16 MB no Windows. O limite pega uma volta a crescer
+# sem ninguém ver; o tamanho de verdade vai no nome do teste
+LIMITE_OLA_MUNDO = 1_500_000
+
+
+def teste_do_tamanho(binario):
+    with tempfile.TemporaryDirectory(prefix="cinza_tamanho_") as pasta:
+        base = Path(pasta)
+        (base / "ola.cinza").write_text('fn main() {\n  print("ola, mundo!");\n}\n', encoding="utf-8")
+        exe = base / ("ola.exe" if os.name == "nt" else "ola")
+        p = subprocess.run([str(binario), "ola.cinza", "-o", str(exe)], cwd=base, capture_output=True,
+                           timeout=TIMEOUT_S * 2)
+        if p.returncode != 0 or not exe.is_file():
+            return [("tamanho/olá, mundo", False, f"não compilou: {p.stderr.decode('utf-8', 'replace').strip()}")]
+        tamanho = exe.stat().st_size
+        return [(f"tamanho/olá, mundo: {tamanho} bytes (limite {LIMITE_OLA_MUNDO})", tamanho <= LIMITE_OLA_MUNDO,
+                 "o executável cresceu além do limite (Q12: o --gc-sections e o -s da ligação)")]
+
+
 def testes_do_projeto(binario):
     """Q1f: sem czm.mod, um import de arquivo é erro (só os nativos valem); 'cinza init' cria o
     czm.mod e o mesmo programa passa a rodar; um segundo 'init' recusa."""
@@ -827,7 +847,7 @@ def testes_do_projeto(binario):
         rc, out, err = roda("init")
         mod = (pasta / "czm.mod").read_text(encoding="utf-8") if (pasta / "czm.mod").is_file() else ""
         # Q10: com o nome do projeto (o da pasta) e a versão da linguagem
-        r.append(("projeto/cinza init cria o czm.mod", rc == 0 and f"projeto {pasta.name}" in mod and "cinza 0.6" in mod,
+        r.append(("projeto/cinza init cria o czm.mod", rc == 0 and f"projeto {pasta.name}" in mod and "cinza 0.9" in mod,
                   f"código {rc}, {out!r} {err!r}, czm.mod {mod!r}"))
         rc, out, err = roda("main.cinza")
         r.append(("projeto/com czm.mod, o import vale", rc == 0 and out == "42 1\n", f"código {rc}, saída {out!r} {err.strip()!r}"))
@@ -1066,6 +1086,8 @@ def main():
     if not CINZAC and "pacote" in (filtro or "pacote"):
         extras_lista += testes_de_pacotes(binario)
         extras_lista += testes_de_pacotes_git(binario)
+    if CINZAC and "tamanho" in (filtro or "tamanho"):
+        extras_lista += teste_do_tamanho(binario)
     if extras_lista:
         for nome, passou, motivo in extras_lista:
             extras += 1

@@ -60,9 +60,9 @@ $ make test       # a suíte de testes, pela CVM
 
 ```console
 $ cinza --version
-cinza 0.6.0 (a CVM, a máquina virtual da Cinza)
+cinza 0.9.0 (a CVM, a máquina virtual da Cinza)
 $ cinzac --version
-cinzac 0.6.0 (LLVM 20.1.8, alvo x86_64-w64-windows-gnu)
+cinzac 0.9.0 (LLVM 20.1.8, alvo x86_64-w64-windows-gnu)
 ```
 
 O passo a passo de cada sistema (o `PATH` no Windows e no Linux), todas as opções dos dois

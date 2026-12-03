@@ -186,7 +186,7 @@ bool leManifesto(const std::string& texto, Manifesto& m, std::string& erro, int&
             m.nome = w[1];
         } else if (w[0] == "cinza") {
             int pedida[3], atual[3];
-            if (w.size() != 2 || !lerNumeros(w[1], pedida, 2)) return falha("'cinza' leva a versão mínima da linguagem: cinza 0.6");
+            if (w.size() != 2 || !lerNumeros(w[1], pedida, 2)) return falha("'cinza' leva a versão mínima da linguagem: cinza 0.9");
             if (tem_cinza) return falha("'cinza' repetido no czm.mod");
             tem_cinza = true;
             lerNumeros(CINZA_VERSAO, atual, 3);

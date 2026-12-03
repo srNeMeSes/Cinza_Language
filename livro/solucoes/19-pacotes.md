@@ -48,7 +48,7 @@ Os dois pacotes se chamam `util` no `czm.mod` deles; o `as` dá a cada um um nom
 ```text
 // czm.mod: esta pasta é a raiz de um projeto Cinza (os imports partem dela)
 projeto app
-cinza 0.6
+cinza 0.9
 requer ../medidas as medidas
 requer ../textos as textos
 ```

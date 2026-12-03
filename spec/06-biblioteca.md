@@ -726,8 +726,9 @@ Ler e gravar JSON ([RFC 8259](https://www.rfc-editor.org/rfc/rfc8259)). Um valor
 O `null` do JSON é um dado como os outros, um `Json.Value` de tipo `Kind.Null` (diferente do `null`
 de um opcional, que diz que nem há valor); ler um valor como o tipo errado (`as_text` de um
 número) lança `ValueError`. `Json` é um módulo da
-biblioteca escrito na própria Cinza (vem embutido no `cinza` e no `cinzac`; nas mensagens e nos
-traces aparece como `<biblioteca>/Json.cinza`), e é usado como qualquer módulo: `Json.Value`,
+biblioteca escrito na própria Cinza (vem embutido no `cinza` e no `cinzac`; nos stack traces
+aparece como `<biblioteca>/Json.cinza`, e um erro dentro dele aponta a chamada no programa, seção
+7.3), e é usado como qualquer módulo: `Json.Value`,
 `Json.Kind.Text`, `Json.parse(...)`.
 
 **Criar e ler**
@@ -821,7 +822,9 @@ verão); as variantes terminadas em `_utc` usam o UTC.
 | `make_utc(...)`, `year_utc(i64 t)`, `month_utc`, ..., `day_of_year_utc` | as mesmas, em UTC |
 
 **Texto** — campos do padrão: `yyyy` (ano, 4 dígitos), `MM` (mês), `dd` (dia), `HH` (hora, 0 a
-23), `mm` (minuto), `ss` (segundo), todos com 2 dígitos; o resto do padrão é texto literal
+23), `mm` (minuto), `ss` (segundo), todos com 2 dígitos; o resto do padrão é texto literal. Um `%`
+seguido de uma letra (os campos do `strftime` do C e do Python, `"%d/%m/%Y"`) lança `ValueError`,
+com o padrão da Cinza quando cada campo tem um (`dd/MM/yyyy`)
 
 | Função | Descrição |
 |--------|-----------|

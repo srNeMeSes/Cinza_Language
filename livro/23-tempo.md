@@ -146,12 +146,23 @@ fn main() {
 leitura.cinza:4:9: ValueError: '5/12/2026' não corresponde ao padrão 'dd/MM/yyyy'
 ```
 
-> **Cuidado.** Dois enganos comuns não dão erro:
->
-> - `MM` é o mês e `mm` é o minuto: `Time.format(t, "dd/mm/yyyy")` mostra o **minuto** no lugar do
->   mês.
-> - Os campos do `strftime` de C e de Python (`"%d/%m/%Y"`) não existem na Cinza: o padrão sai como
->   texto, literalmente `%d/%m/%Y`.
+Os campos do `strftime` de C e de Python (`"%d/%m/%Y"`) não existem na Cinza. Um `%` seguido de uma
+letra é recusado, e a mensagem diz o padrão da Cinza:
+
+```cinza data.cinza
+import Time;
+
+fn main() {
+  print(Time.format(Time.make(2026, 12, 3), "%d/%m/%Y"));
+}
+```
+
+```erro
+data.cinza:4:9: ValueError: Time.format: o padrão '%d/%m/%Y' usa os campos do strftime (%d, %m, %Y...); na Cinza os campos são yyyy, MM, dd, HH, mm e ss: 'dd/MM/yyyy'
+```
+
+> **Cuidado.** `MM` é o mês e `mm` é o minuto: `Time.format(t, "dd/mm/yyyy")` mostra o **minuto** no
+> lugar do mês, sem erro — o padrão é válido (um padrão só com minutos, `"mm:ss"`, faz sentido).
 
 ## 23.5 Contas com datas
 

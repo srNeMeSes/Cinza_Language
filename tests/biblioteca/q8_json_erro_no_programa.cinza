@@ -1,0 +1,12 @@
+// Q8: um erro dentro de um módulo da biblioteca escrito em Cinza (o Json) aponta a chamada do
+// programa (aqui, a linha 7); as linhas da biblioteca ficam no stack trace
+import Json;
+
+fn main() {
+  Json.Value v = Json.parse("{\"idade\": 30}");
+  print(v.field("idade").as_text());
+}
+// expect-error: q8_json_erro_no_programa.cinza:7:
+// expect-error: ValueError: Json: 'as_text' de um valor número
+// expect-error: (<biblioteca>/Json.cinza:
+// expect-error:     em main (

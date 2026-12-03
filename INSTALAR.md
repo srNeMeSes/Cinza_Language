@@ -59,9 +59,9 @@ $ source ~/.bashrc
 
 ```console
 $ cinza --version
-cinza 0.6.0 (a CVM, a máquina virtual da Cinza)
+cinza 0.9.0 (a CVM, a máquina virtual da Cinza)
 $ cinzac --version
-cinzac 0.6.0 (LLVM 20.1.8, alvo x86_64-w64-windows-gnu)
+cinzac 0.9.0 (LLVM 20.1.8, alvo x86_64-w64-windows-gnu)
 ```
 
 E um primeiro programa, `ola.cinza`:
@@ -129,6 +129,7 @@ instalada: é o que se entrega.
 | `--emit-cir` | mostra a representação intermediária da Cinza e para |
 | `--emit-llvm` | grava o IR do LLVM e para |
 | `--manter-objeto` | não apaga o `.o` depois de ligar |
+| `--depuracao` | mantém os símbolos e a informação de depuração (para um depurador; o executável fica maior) |
 
 Os dois comandos aceitam o mesmo programa e dão a mesma saída, os mesmos erros e o mesmo código de
 saída (`0` deu certo; `1` um erro de compilação ou um erro não capturado; o que o programa pedir

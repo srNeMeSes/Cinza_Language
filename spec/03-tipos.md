@@ -299,9 +299,11 @@ argumento (seção 3.3), então um valor que vem de um const e **guarda uma list
 próprio const, uma parte dele, ou um valor montado com ele (`[a]`, `{x, a}`, `new Turma("A", a)`) —
 só pode ir para outro lugar const:
 
-- uma variável const (local ou o iterador já ligado ao mesmo const) ou um parâmetro const;
-- nunca para uma variável alterável, uma atribuição, um parâmetro sem `const`, um `return`, um
-  `.add` ou uma nativa que guarda o argumento (`Lists.insert`, `Lists.extend` de listas de listas).
+- uma variável const (local ou o iterador já ligado ao mesmo const), um parâmetro const, ou o
+  `return` de uma função `-> const T` (abaixo);
+- nunca para uma variável alterável, uma atribuição, um parâmetro sem `const`, o `return` de uma
+  função sem `-> const`, um `.add` ou uma nativa que guarda o argumento (`Lists.insert`,
+  `Lists.extend` de listas de listas).
 
 Para ter uma versão alterável, copie explicitamente: `Lists.copy(a)`, `Dicts.copy(d)`. A cópia é
 rasa: numa lista de listas, as de dentro continuam do const, e é preciso copiar cada uma. Números,
@@ -357,6 +359,41 @@ fn main() {
   print(a, b, c);
 }
 // expect: [1, 2] [1, 2] [1, 2, 3]
+```
+
+**O retorno const.** `fn f(...) -> const T` devolve o valor **como const**: o `return` aceita um
+valor que vem de um const (um parâmetro const, um campo, uma parte deles) sem copiar, e quem chama
+recebe um valor que só vai para um lugar const — uma variável const, um parâmetro const, o `return`
+de outra `-> const` —, como qualquer valor de um const. É o jeito de um método mostrar uma coleção
+do objeto sem a copiar e sem deixar quem chama alterá-la (`fn titulos() -> const list<string>`); a
+classe continua alterando a coleção pelos seus métodos, e o const de quem chamou vê a mudança. O
+`-> const` faz parte da assinatura: o método que cumpre uma interface o tem exatamente como ela. Não
+vale com `void` nem com um tipo de classe (o const para no objeto). Num tipo só de valores (um
+número), o retorno é copiado e vai livre, como sempre.
+
+```cinza
+fn mesma(const list<i32> l) -> const list<i32> {
+  return l;
+}
+
+fn main() {
+  list<i32> a = [1, 2];
+  const list<i32> b = mesma(a);
+  a.add(3);
+  print(b);
+}
+// expect: [1, 2, 3]
+```
+
+```cinza
+fn mesma(const list<i32> l) -> const list<i32> {
+  return l;
+}
+
+fn main() {
+  list<i32> x = mesma([1]);
+}
+// expect-error: 'x' não pode receber o retorno de 'mesma()', que é const (-> const)
 ```
 
 As regras do `const` global (o que pode aparecer no inicializador) estão na seção 4.3.

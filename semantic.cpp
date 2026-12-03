@@ -567,9 +567,10 @@ void SemanticAnalyzer::registerInterface(const InterfaceDecl& in, bool simbolo) 
         if (info.indexOf(m.name) >= 0)
             throwError("Método '" + m.name + "' repetido na interface '" + in.name + "'", m.token);
         MethodInfo mi;
-        mi.return_type = typeOf(m.return_type.get());
-        mi.is_public   = true;
-        mi.line        = m.token.line;
+        mi.return_type  = typeOf(m.return_type.get());
+        mi.return_const = m.return_const;   // Q8
+        mi.is_public    = true;
+        mi.line         = m.token.line;
         for (const auto& p : m.parameters) {
             mi.param_types.push_back(typeOf(p.type.get()));
             mi.param_const.push_back(p.is_const);
@@ -596,7 +597,8 @@ static std::string assinatura(const std::string& nome, const MethodInfo& mi) {
     for (size_t i = 0; i < mi.param_types.size(); ++i)
         s += (i ? ", " : "") + stripModulePrefixes(mi.param_types[i]->str());
     s += ")";
-    if (!mi.return_type->is(TK::Void)) s += " -> " + stripModulePrefixes(mi.return_type->str());
+    if (!mi.return_type->is(TK::Void))
+        s += std::string(" -> ") + (mi.return_const ? "const " : "") + stripModulePrefixes(mi.return_type->str());
     return s;
 }
 
@@ -628,7 +630,9 @@ void SemanticAnalyzer::checkInterfaces(ClassDecl* cls) {
                            "método " + assinatura(nome, exigido) + ".", tok);
             }
             const MethodInfo& tem = ci.methods.at(nome);
-            bool igual = tem.return_type == exigido.return_type &&
+            // Q8: o -> const também é da assinatura (um método -> const chamado por uma interface sem
+            // ele daria a quem chama o que a classe só deixa ler)
+            bool igual = tem.return_type == exigido.return_type && tem.return_const == exigido.return_const &&
                          tem.param_types.size() == exigido.param_types.size();
             for (size_t p = 0; igual && p < tem.param_types.size(); ++p)
                 igual = tem.param_types[p] == exigido.param_types[p];
@@ -876,10 +880,11 @@ void SemanticAnalyzer::registerClass(const ClassDecl& cls, bool simbolo) {
             if (mptr->node_kind != NodeKind::FunctionDecl) continue;
             const auto* fn = static_cast<const FunctionDecl*>(mptr.get());
             MethodInfo mi;
-            mi.return_type = typeOf(fn->return_type.get());
-            mi.is_public   = is_public;
-            mi.line        = fn->token.line;
-            mi.decl        = fn;
+            mi.return_type  = typeOf(fn->return_type.get());
+            mi.return_const = fn->return_const;   // Q8
+            mi.is_public    = is_public;
+            mi.line         = fn->token.line;
+            mi.decl         = fn;
             for (const auto& p : fn->parameters) {
                 mi.param_types.push_back(typeOf(p.type.get()));
                 mi.param_const.push_back(p.is_const);
@@ -2100,7 +2105,11 @@ const Symbol* SemanticAnalyzer::constRoot(const Expr* container, bool conteudo) 
         }
         case NodeKind::Call: {   // nativa: o resultado guarda parte de um argumento const?
             const auto* c = static_cast<const CallExpr*>(container);
-            if (!c->native) return nullptr;   // função do usuário: o return não devolve const
+            if (!c->native) {   // função do usuário: só a -> const T devolve um const (Q8)
+                if (c->target && c->target->return_const)
+                    return origemDoRetorno(container, stripModulePrefixes(c->function_name) + "()");
+                return nullptr;
+            }
             for (const auto& a : c->arguments) {
                 const Symbol* r = origemConst(a.get());
                 if (r && compartilhaCom(container->resolved_type, a->resolved_type,
@@ -2112,6 +2121,12 @@ const Symbol* SemanticAnalyzer::constRoot(const Expr* container, bool conteudo) 
         }
         case NodeKind::MethodCall: {   // d.values() de um dict const de listas
             const auto* mc = static_cast<const MethodCallExpr*>(container);
+            // Q8: um método -> const T, da classe ou pela interface
+            const bool retorno_const =
+                (mc->target && mc->target->return_const) ||
+                (mc->iface && mc->iface_method >= 0 &&
+                 mc->iface->methods[static_cast<size_t>(mc->iface_method)].return_const);
+            if (retorno_const) return origemDoRetorno(container, mc->method_name + "()");
             const TypeRef ot = mc->object->resolved_type;
             if (!ot || !(ot->is(TK::List) || ot->is(TK::Dict))) return nullptr;   // método de classe
             const Symbol* r = origemConst(mc->object.get());
@@ -2180,6 +2195,13 @@ const Symbol* SemanticAnalyzer::origemConst(const Expr* e) const {
     return constRoot(e, true);
 }
 
+const Symbol* SemanticAnalyzer::origemDoRetorno(const Expr* chamada, const std::string& nome) const {
+    Symbol& s = origem_retorno[chamada];   // um nó do mapa não muda de lugar
+    s.name     = nome;
+    s.is_const = true;
+    return &s;
+}
+
 const Symbol* SemanticAnalyzer::guardaOrigem(const Symbol* s) {
     if (!s) return nullptr;
     origens_guardadas.push_back(*s);
@@ -2206,7 +2228,11 @@ void SemanticAnalyzer::exigeAlteravel(const Expr* e, Destino d, const std::strin
             break;
         default: break;
     }
-    const std::string desc = fonte == raiz      ? "'" + raiz + "', que é const"
+    // Q8: a própria chamada de uma função -> const T
+    const auto chamada = origem_retorno.find(e);
+    const bool do_retorno = chamada != origem_retorno.end() && &chamada->second == root;
+    const std::string desc = do_retorno         ? "o retorno de '" + raiz + "', que é const (-> const)"
+                           : fonte == raiz      ? "'" + raiz + "', que é const"
                            : !fonte.empty()     ? "'" + fonte + "', que é parte de '" + raiz + "' (const)"
                                                 : "um valor que guarda parte de '" + raiz + "' (const)";
 
@@ -2615,7 +2641,10 @@ void SemanticAnalyzer::analyzeReturn(ReturnStmt* stmt) {
             dicaCast(current_function_return_type, ret_type), stmt->token);
     }
     coerceInPlace(stmt->value, current_function_return_type);
-    exigeAlteravel(stmt->value.get(), Destino::Retorno, "", stmt->token);   // Q7
+    // Q7: o return não devolve um const a quem chamou — a menos que a função seja -> const T (Q8):
+    // então quem chama recebe o valor como const, e ele só vai para um const
+    if (!current_function_return_const)
+        exigeAlteravel(stmt->value.get(), Destino::Retorno, "", stmt->token);
 }
 
 // C4: try { } except (Tipo e) { } ... finally { }
@@ -2727,11 +2756,24 @@ void SemanticAnalyzer::analyzeFunctionDecl(FunctionDecl* stmt) {
         throwError(dictKeyMessage(bad), stmt->return_type && stmt->return_type->token.line > 0
                                             ? stmt->return_type->token : stmt->token);
 
+    // Q8: -> const T: um tipo que tem valor, e que não é objeto de classe (o const para no objeto)
+    if (stmt->return_const) {
+        const Token& onde = stmt->return_type && stmt->return_type->token.line > 0 ? stmt->return_type->token
+                                                                                   : stmt->token;
+        if (ret_type->is(TK::Void))
+            throwError("'-> const' precisa de um tipo de retorno: ele diz que o valor devolvido é só para ler",
+                       onde);
+        if (isClassLike(ret_type))
+            throwError(constClassMessage(ret_type), onde);
+    }
+
     TypeRef saved_ret    = current_function_return_type;
+    bool    saved_rc     = current_function_return_const;
     bool    saved_inside = inside_function;
     int     saved_loops  = loop_depth;
 
-    current_function_return_type = ret_type;
+    current_function_return_type  = ret_type;
+    current_function_return_const = stmt->return_const;
     inside_function              = true;
     loop_depth                   = 0;   // C2: o laço de quem chama não vale aqui
     const std::uint32_t saved_slot = next_slot;
@@ -2790,11 +2832,12 @@ void SemanticAnalyzer::analyzeFunctionDecl(FunctionDecl* stmt) {
 
     symbol_table.popScope();
 
-    stmt->num_slots              = next_slot;   // B2
-    next_slot                    = saved_slot;
-    current_function_return_type = saved_ret;
-    inside_function              = saved_inside;
-    loop_depth                   = saved_loops;
+    stmt->num_slots               = next_slot;   // B2
+    next_slot                     = saved_slot;
+    current_function_return_type  = saved_ret;
+    current_function_return_const = saved_rc;
+    inside_function               = saved_inside;
+    loop_depth                    = saved_loops;
 }
 
 // C3: struct Nome { campos }  — tipos e inicializadores dos campos. Os
@@ -2983,9 +3026,11 @@ void SemanticAnalyzer::analisaConstrutor(ClassDecl* stmt) {
     auto& ctor = *stmt->constructor;
 
     TypeRef saved_ret    = current_function_return_type;
+    bool    saved_rc     = current_function_return_const;
     bool    saved_inside = inside_function;
-    current_function_return_type = types.voidType();
-    inside_function              = true;
+    current_function_return_type  = types.voidType();
+    current_function_return_const = false;
+    inside_function               = true;
     const std::uint32_t saved_slot = next_slot;
     next_slot                    = 0;   // B2
     ctor.trace_name = "new " + stripModulePrefixes(stmt->class_name);
@@ -3028,10 +3073,11 @@ void SemanticAnalyzer::analisaConstrutor(ClassDecl* stmt) {
 
     symbol_table.popScope();
 
-    ctor.num_slots               = next_slot;   // B2
-    next_slot                    = saved_slot;
-    current_function_return_type = saved_ret;
-    inside_function              = saved_inside;
+    ctor.num_slots                = next_slot;   // B2
+    next_slot                     = saved_slot;
+    current_function_return_type  = saved_ret;
+    current_function_return_const = saved_rc;
+    inside_function               = saved_inside;
 }
 
 void SemanticAnalyzer::analyzeClassDecl(ClassDecl* stmt) {

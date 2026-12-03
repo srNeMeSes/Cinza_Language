@@ -29,7 +29,7 @@ projeto criado: loja/czm.mod
 ```text
 // czm.mod: esta pasta é a raiz de um projeto Cinza (os imports partem dela)
 projeto loja
-cinza 0.6
+cinza 0.9
 ```
 
 O `czm.mod` diz o nome do projeto e a versão mínima da linguagem (o capítulo 19 acrescenta as

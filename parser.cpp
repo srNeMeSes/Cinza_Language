@@ -1748,13 +1748,10 @@ StmtPtr Parser::parseFunctionDeclaration(bool metodo) {
     
     // Tipo de retorno (opcional, default é void)
     TypePtr return_type = std::make_unique<Type>(Type::Kind::VOID);
+    bool return_const = false;
     if (match(TokenType::OP_ARROW)) {
-        // const em tipo de retorno é proibido
-        if (check(TokenType::KW_CONST)) {
-            error("'const' não é válido como tipo de retorno de função. "
-                  "Remova o 'const' do retorno.", peek());
-            throw ParseError("'const' inválido em retorno", peek());
-        }
+        // Q8: -> const T, o retorno só para ler (o semântico confere o resto)
+        return_const = match(TokenType::KW_CONST);
         Token type_token = peek();
         return_type = parseType();
         // A7: sem 'var' no retorno
@@ -1770,6 +1767,7 @@ StmtPtr Parser::parseFunctionDeclaration(bool metodo) {
 
     auto fn = std::make_unique<FunctionDecl>(fn_token, func_name, std::move(parameters),
                                              std::move(return_type), std::move(body));
+    fn->return_const = return_const;
     if (!type_params.empty()) {
         fn->type_params = std::move(type_params);
         fn->fonte.assign(tokens.begin() + static_cast<std::ptrdiff_t>(inicio),
@@ -2169,7 +2167,10 @@ StmtPtr Parser::parseInterfaceDeclaration() {
         m.parameters = parseParameterList();
         consume(TokenType::RPAREN, "Esperado ')' após os parâmetros");
         m.return_type = std::make_unique<Type>(Type::Kind::VOID);
-        if (match(TokenType::OP_ARROW)) m.return_type = parseType();
+        if (match(TokenType::OP_ARROW)) {
+            m.return_const = match(TokenType::KW_CONST);   // Q8: -> const T
+            m.return_type = parseType();
+        }
         if (check(TokenType::LBRACE)) {   // Q7: o corpo é relatado e pulado, sem erros em cascata
             error("Esperado ';' após a assinatura: na interface o método não tem corpo", peek());
             pulaBloco();

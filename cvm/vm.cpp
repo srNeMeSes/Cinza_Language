@@ -51,6 +51,19 @@ void VM::fail(const RuntimeError& err, const Frame& f) const {
         e = RuntimeError(err.kind, err.message, loc.line, loc.column, loc.file_id);
     }
     if (e.trace.empty()) e.trace = trace(e.line);
+    // Q8: um erro que surge dentro de um módulo da biblioteca escrito em Cinza (o Json) aponta a
+    // chamada do programa que entrou na biblioteca; as linhas da biblioteca ficam no trace, já montado
+    if (daBiblioteca(e.file_id)) {
+        for (std::size_t i = frames.size(); i-- > 0;) {
+            const Frame& q = frames[i];
+            if (q.proto->hidden() || daBiblioteca(q.proto->decl.file_id) || q.pc == 0) continue;
+            const SourceLocation& loc = q.proto->lines[q.pc - 1];   // a chamada em andamento nele
+            e.line    = loc.line;
+            e.column  = loc.column;
+            e.file_id = loc.file_id;
+            break;
+        }
+    }
     throw e;
 }
 

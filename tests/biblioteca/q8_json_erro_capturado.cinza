@@ -1,0 +1,18 @@
+// Q8: capturado, o erro do Json também tem a linha do programa (e.line), não a da biblioteca
+import Json;
+
+fn main() {
+  Json.Value v = Json.parse("{\"a\": 1}");
+  try {
+    print(v.field("b").as_i64());
+  } except (Error e) {
+    print(e.kind, e.line);
+  }
+  try {
+    Json.parse("{\"a\": ");
+  } except (ValueError e) {
+    print(e.kind, e.line);
+  }
+}
+// expect: KeyError 7
+// expect: ValueError 12

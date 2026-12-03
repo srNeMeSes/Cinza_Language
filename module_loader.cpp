@@ -71,7 +71,7 @@ bool ModuleLoader::load(const std::string& main_path, const std::string& main_co
     return visit(main_path, main_path, &main_code, "", nullptr, projeto, "") >= 0;
 }
 
-// Q10: o czm.mod — uma declaração por linha, com comentários //: projeto nome, cinza 0.6,
+// Q10: o czm.mod — uma declaração por linha, com comentários //: projeto nome, cinza 0.9,
 // requer ../caminho [as nome], requer url v1.2.0 [as nome] (o leitor é o de pacotes.cpp)
 long ModuleLoader::carregaProjeto(const std::string& raiz_projeto, bool do_cache) {
     const fs::path pasta = caminhoUtf8(raiz_projeto.empty() ? "." : raiz_projeto);

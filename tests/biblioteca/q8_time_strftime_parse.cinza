@@ -1,0 +1,20 @@
+// Q8: também no parse (e nas variantes _utc); um campo sem equivalente fica sem a sugestão
+import Time;
+
+fn main() {
+  try {
+    Time.parse_utc("03/12/2026 14:30", "%d/%m/%Y %H:%M");
+  } except (ValueError e) {
+    print(e.message);
+  }
+  try {
+    Time.format_utc(0, "%A, %d");
+  } except (ValueError e) {
+    print(e.message);
+  }
+  // um % que não é seguido de letra é texto, como sempre
+  print(Time.format_utc(Time.make_utc(2026, 12, 3), "dd/MM: 100%"));
+}
+// expect: Time.parse_utc: o padrão '%d/%m/%Y %H:%M' usa os campos do strftime (%d, %m, %Y...); na Cinza os campos são yyyy, MM, dd, HH, mm e ss: 'dd/MM/yyyy HH:mm'
+// expect: Time.format_utc: o padrão '%A, %d' usa os campos do strftime (%d, %m, %Y...); na Cinza os campos são yyyy, MM, dd, HH, mm e ss
+// expect: 03/12: 100%

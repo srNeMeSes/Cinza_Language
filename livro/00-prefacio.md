@@ -100,5 +100,5 @@ O livro ensina; a [especificação](../spec/README.md) define. Quando um capítu
 não cabe é erro", a spec diz exatamente quais contas, com quais mensagens. Os dois são mantidos
 juntos, e os exemplos de ambos rodam na mesma suíte.
 
-Este livro cobre a versão **0.6** da linguagem. Como instalar está no capítulo 1 e no
+Este livro cobre a versão **0.9** da linguagem. Como instalar está no capítulo 1 e no
 [guia de instalação](../INSTALAR.md).

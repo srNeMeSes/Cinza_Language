@@ -1,0 +1,9 @@
+// Q8: o retorno const não vai para uma variável comum
+fn mesma(const list<i32> l) -> const list<i32> {
+  return l;
+}
+
+fn main() {
+  list<i32> x = mesma([1, 2]);
+}
+// expect-error: 'x' não pode receber o retorno de 'mesma()', que é const (-> const)

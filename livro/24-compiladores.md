@@ -78,8 +78,9 @@ a velocidade.
 
 **O executável não depende de nada.** O `cinzac` liga a runtime e as bibliotecas dentro do
 arquivo: o `.exe` do Windows roda em qualquer Windows de 64 bits, e o do Linux, em qualquer Linux
-x86-64, sem DLL, sem instalar a Cinza. (O preço é um tamanho mínimo de uns 2 MB, mesmo para um
-"olá, mundo".)
+x86-64, sem DLL, sem instalar a Cinza. (O preço é um tamanho mínimo de pouco mais de 1 MB, mesmo
+para um "olá, mundo": a runtime e a biblioteca do C++ vão em todo executável. `--depuracao`
+mantém os símbolos para um depurador, e o executável cresce.)
 
 **`-O2`** liga o otimizador do LLVM: o programa compila um pouco mais devagar e roda mais rápido —
 para entregar, use. Sem ele, compila depressa e roda sem as otimizações.

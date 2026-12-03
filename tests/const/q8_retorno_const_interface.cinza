@@ -1,0 +1,17 @@
+// Q8: o -> const é da assinatura: a classe precisa dele exatamente como a interface
+interface Fonte {
+  fn itens() -> list<i32>;
+}
+
+class Lista : Fonte {
+  list<i32> l;
+
+  pub {
+    fn itens() -> const list<i32> {
+      return l;
+    }
+  }
+}
+
+fn main() {}
+// expect-error: O método itens() -> const list<i32> da classe 'Lista' não tem a assinatura exigida por 'Fonte': itens() -> list<i32>.

@@ -1,0 +1,22 @@
+// Q8: chamado pela interface, o retorno const continua const
+interface Fonte {
+  fn itens() -> const list<i32>;
+}
+
+class Lista : Fonte {
+  list<i32> l = [4, 5];
+
+  pub {
+    fn itens() -> const list<i32> {
+      return l;
+    }
+  }
+}
+
+fn main() {
+  Fonte f = new Lista();
+  const list<i32> x = f.itens();
+  print(x);
+  list<i32> y = f.itens();
+}
+// expect-error: 'y' não pode receber o retorno de 'itens()', que é const (-> const)

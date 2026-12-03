@@ -1679,8 +1679,36 @@ std::string formata(const Partes& t, const std::string& padrao) {
     return out;
 }
 
-Value timeFormat(Args a)    { return Value(formata(partesLocal(a[0].asInt()), a[1].asString())); }
-Value timeFormatUtc(Args a) { return Value(formata(partesUtc(a[0].asInt()), a[1].asString())); }
+// Q8: os campos do strftime de C e de Python (%d, %m, %Y...) não existem na Cinza, e sairiam como
+// texto, sem erro; um '%' seguido de uma letra é recusado, com o padrão da Cinza quando dá para dizer
+const std::string& semStrftime(const std::string& padrao, const char* fn) {
+    std::string traduzido;
+    bool tem = false, traduz = true;
+    for (size_t i = 0; i < padrao.size(); ++i) {
+        const char c = padrao[i];
+        const char d = i + 1 < padrao.size() ? padrao[i + 1] : '\0';
+        if (c != '%' || !std::isalpha(static_cast<unsigned char>(d))) { traduzido += c; continue; }
+        tem = true;
+        switch (d) {
+            case 'Y': traduzido += "yyyy"; break;
+            case 'm': traduzido += "MM"; break;
+            case 'd': traduzido += "dd"; break;
+            case 'H': traduzido += "HH"; break;
+            case 'M': traduzido += "mm"; break;
+            case 'S': traduzido += "ss"; break;
+            default:  traduz = false; break;
+        }
+        ++i;
+    }
+    if (tem)
+        falha(std::string("ValueError: Time.") + fn + ": o padrão '" + padrao + "' usa os campos do strftime (%d, "
+              "%m, %Y...); na Cinza os campos são yyyy, MM, dd, HH, mm e ss" +
+              (traduz ? ": '" + traduzido + "'" : std::string()));
+    return padrao;
+}
+
+Value timeFormat(Args a)    { return Value(formata(partesLocal(a[0].asInt()), semStrftime(a[1].asString(), "format"))); }
+Value timeFormatUtc(Args a) { return Value(formata(partesUtc(a[0].asInt()), semStrftime(a[1].asString(), "format_utc"))); }
 
 // parse(texto, padrao): o texto precisa casar exatamente com o padrão (campos com
 // o número exato de dígitos); o que o padrão não traz vale 1970, mês 1, dia 1, 0 h
@@ -1707,8 +1735,8 @@ std::int64_t interpreta(const std::string& texto, const std::string& padrao) {
     return instanteUtc(v[0], v[1], v[2], v[3], v[4], v[5]);
 }
 
-Value timeParse(Args a)    { return Value(deLocal(interpreta(a[0].asString(), a[1].asString()))); }
-Value timeParseUtc(Args a) { return Value(interpreta(a[0].asString(), a[1].asString())); }
+Value timeParse(Args a)    { return Value(deLocal(interpreta(a[0].asString(), semStrftime(a[1].asString(), "parse")))); }
+Value timeParseUtc(Args a) { return Value(interpreta(a[0].asString(), semStrftime(a[1].asString(), "parse_utc"))); }
 
 Value somaTempo(Args a, std::int64_t unidade, const char* fn) {
     std::int64_t r;

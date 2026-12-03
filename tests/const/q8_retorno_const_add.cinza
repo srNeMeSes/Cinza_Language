@@ -1,0 +1,16 @@
+// Q8: nem se altera pelo retorno
+class Agenda {
+  list<string> titulos;
+
+  pub {
+    fn todos() -> const list<string> {
+      return titulos;
+    }
+  }
+}
+
+fn main() {
+  Agenda a = new Agenda();
+  a.todos().add("x");
+}
+// expect-error: Não é possível chamar '.add()' em 'a.todos()': a lista é parte de 'todos()', que é const

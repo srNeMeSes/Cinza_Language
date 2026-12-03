@@ -628,6 +628,8 @@ public:
     std::string name;
     std::vector<Parameter> parameters;
     TypePtr return_type;
+    // Q8: fn f(...) -> const T — o valor devolvido é só para ler (const só vai para const)
+    bool return_const = false;
     StmtPtr body; // sempre um BlockStmt
     std::uint32_t num_slots = 0;   // B2: parâmetros (slots 0..n-1) + locais
     std::string trace_name;        // nome no stack trace ("f", "Classe.metodo"), montado uma vez
@@ -792,6 +794,7 @@ public:
         std::vector<Parameter> parameters;
         TypePtr                return_type;
         Token                  token;
+        bool                   return_const = false;   // Q8: -> const T
     };
     std::string         name;
     std::vector<Method> methods;

@@ -36,6 +36,11 @@ inline const std::string& fileName(int file_id) {
     return sourceFiles()[static_cast<size_t>(file_id)];
 }
 
+// Q8: o arquivo é de um módulo da biblioteca escrito em Cinza ("<biblioteca>/Json.cinza")
+inline bool daBiblioteca(int file_id) {
+    return fileName(file_id).rfind("<biblioteca>/", 0) == 0;
+}
+
 // Tira todos os prefixos de módulo de um texto gerado pelo compilador
 // ("esperado 'list<modulos.geom::Ponto>'" → "esperado 'list<Ponto>'")
 inline std::string stripModulePrefixes(const std::string& text) {

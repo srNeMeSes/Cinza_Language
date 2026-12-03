@@ -346,13 +346,15 @@ fn main() {
 ```
 
 ```erro
-ValueError: Json: 'as_text' de um valor número (é para texto)
+idade.cinza:5:25: ValueError: Json: 'as_text' de um valor número (é para texto)
+    em Value.confere (<biblioteca>/Json.cinza:65)
+    em Value.as_text (<biblioteca>/Json.cinza:141)
     em main (idade.cinza:5)
 ```
 
-O `Json` é escrito na própria Cinza, como um módulo comum: a primeira linha do erro aponta o lugar
-dentro dele (`<biblioteca>/Json.cinza`), e a linha do seu programa vem no rastro, na última linha
-(`em main (idade.cinza:5)`).
+O `Json` é escrito na própria Cinza, como um módulo comum. Um erro que surge dentro dele aponta a
+linha do **seu** programa (`idade.cinza:5:25`, a chamada do `as_text`), e as linhas de dentro do
+`Json` (`<biblioteca>/Json.cinza`) ficam no stack trace, para quem quiser ver o caminho todo.
 
 Um programa que lê um arquivo JSON de fora trata esses erros com `try`: o `ValueError` do texto
 mal formado e o `KeyError` do campo que falta — o programa do capítulo faz isso.

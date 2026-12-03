@@ -6,6 +6,7 @@
 - prever o que o `const` fecha (o recipiente inteiro, em qualquer profundidade) e onde ele para (no
   objeto de classe);
 - passar um valor `const` adiante sem abrir uma brecha nele: const só vai para const;
+- devolver um valor como const, sem copiar, com `-> const T`;
 - distinguir somente leitura de imutável: o que o `const` garante, e o que só a cópia garante;
 - escrever constantes globais, calculadas na compilação.
 
@@ -221,7 +222,8 @@ fn main() {
 ```
 
 A mesma regra vale para os outros caminhos por onde a lista sairia: o argumento de um parâmetro que
-não é const, o `return`, o `.add` numa lista comum.
+não é const, o `return` (de uma função comum; o retorno const vem logo adiante), o `.add` numa
+lista comum.
 
 ```cinza repassa.cinza
 fn altera(list<i32> l) {
@@ -318,6 +320,69 @@ dele, então também só vai para um const.
 > `const` de um parâmetro seria só um aviso: bastaria repassar a lista para uma função sem `const`.
 > O preço é escrever a cópia quando você quer uma versão alterável — e a cópia, escrita, fica
 > visível no código.
+
+### O retorno const
+
+Um método que quer mostrar uma lista do objeto — ou uma função que recebe um const e quer devolvê-lo
+— tem dois caminhos: devolver uma cópia, ou declarar o retorno const, **`-> const T`**. Com ele, o
+`return` aceita o valor sem copiar, e quem chama o recebe **como const**: ele só vai para uma
+variável const, um parâmetro const ou o `return` de outra `-> const`.
+
+```cinza agenda.cinza
+class Agenda {
+  list<string> titulos;
+
+  pub {
+    fn poe(string t) {
+      titulos.add(t);
+    }
+
+    fn todos() -> const list<string> {
+      return titulos;
+    }
+  }
+}
+
+fn main() {
+  Agenda a = new Agenda();
+  a.poe("pagar a luz");
+  const list<string> t = a.todos();
+  a.poe("estudar");
+  print(t);
+}
+```
+
+```saida
+["pagar a luz", "estudar"]
+```
+
+`todos` não copia nada: `t` é a própria lista da agenda, só para ler. A agenda continua mudando-a
+pelos seus métodos, e `t` vê a mudança — o "somente leitura" da seção 15.5. Por quem recebe o
+retorno, a lista não muda:
+
+```cinza retorno.cinza
+fn mesma(const list<i32> l) -> const list<i32> {
+  return l;
+}
+
+fn main() {
+  list<i32> x = mesma([1, 2]);
+}
+```
+
+```erro
+retorno.cinza:6:13: SemanticError: 'x' não pode receber o retorno de 'mesma()', que é const (-> const): as duas variáveis ficariam com a mesma lista, e uma alteração por 'x' mudaria 'mesma()'. Declare 'x' const, ou guarde uma cópia: passe o valor por Lists.copy
+```
+
+Qual escolher? A **cópia** dá a quem chama uma lista dele, que ele pode alterar à vontade, sem
+mexer no objeto. O **`-> const`** dá uma janela só de leitura para a mesma lista, sem o custo de
+copiar — e diz, na assinatura, que é só para ler. Duas regras completam o recurso:
+
+- o `-> const` faz parte da assinatura: o método que cumpre uma interface o repete exatamente como
+  ela (um método `-> const` chamado por uma interface sem ele daria a quem chama o que a classe só
+  deixa ler);
+- não vale com `void` (não há o que ler) nem com um objeto de classe (o `const` para no objeto,
+  seção 15.6). Num número ou num texto, que são copiados, o retorno vai livre, como sempre.
 
 ## 15.5 Somente leitura não é imutável
 
@@ -555,6 +620,7 @@ const i64 A = 21;
 | `let mut x` (Rust) | a variável comum: alterável é o padrão |
 | `const l = [1]` em JavaScript (`l.push` vale) | `const list<i32> l = [1];` (nada muda) |
 | `const std::vector<int>& v` (C++) | `const list<i32> v` no parâmetro |
+| `const std::vector<int>& itens() const` (C++), um getter só de leitura | `fn itens() -> const list<i32>` |
 | `readonly` (C#), `ReadonlyArray` (TypeScript) | `const`: somente leitura, em qualquer profundidade |
 | `Object.freeze` (JavaScript), um valor imutável | uma lista criada no const, ou a cópia guardada nele |
 | `static final` / `#define` / `constexpr` | `const` global, calculado na compilação |
@@ -720,6 +786,8 @@ Repare em:
 - **Const só vai para const**: um valor de um const que guarda lista ou dicionário só vai para uma
   variável ou um parâmetro const. A versão alterável é a cópia explícita (`Lists.copy`,
   `Dicts.copy`), que é rasa. Números, textos e structs só de valores copiam livres.
+- `-> const T` devolve o valor como const, sem copiar: quem chama o guarda num const. É o jeito de
+  um método mostrar uma coleção do objeto só para ler.
 - O `const` é **somente leitura**, não imutável: outro nome alterável da mesma lista ainda a muda.
   Para um valor que ninguém altera, crie a lista no const, ou guarde nele uma cópia.
 - O `const` para no objeto de classe: `const Conta c` é erro, e os objetos de uma lista const

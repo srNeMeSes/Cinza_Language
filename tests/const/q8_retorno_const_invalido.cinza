@@ -1,0 +1,6 @@
+// Q8: -> const precisa de um tipo com valor, e não vale para objeto de classe
+fn f() -> const void {
+}
+
+fn main() {}
+// expect-error: '-> const' precisa de um tipo de retorno

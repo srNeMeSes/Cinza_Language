@@ -40,6 +40,8 @@ void ajuda() {
                  "  --emit-cir        mostra a CIR e para\n"
                  "  --emit-llvm       grava o IR do LLVM (em -o, ou na saída) e para\n"
                  "  --manter-objeto   não apaga o .o depois de ligar\n"
+                 "  --depuracao       mantém os símbolos e a informação de depuração no executável\n"
+                 "                    (para um depurador; o executável fica maior)\n"
                  "  --asan            o código gerado com o AddressSanitizer (ligar com o runtime\n"
                  "                    dele: CINZA_GXX=clang++ CINZA_LIGACAO=-fsanitize=address)\n"
                  "  --confere-layout  confere as estruturas da interface com o runtime\n"
@@ -68,7 +70,8 @@ static int principal(int argc, char* argv[]) {
     const std::vector<std::string> args = argumentosUtf8(argc, argv);
 
     std::string arquivo, saida;
-    bool otimiza = false, emit_cir = false, emit_llvm = false, manter_objeto = false, asan = false;
+    bool otimiza = false, emit_cir = false, emit_llvm = false, manter_objeto = false, asan = false,
+         depuracao = false;
     for (std::size_t i = 1; i < args.size(); ++i) {
         const std::string& a = args[i];
         if (a == "-h" || a == "--help") { ajuda(); return 0; }
@@ -90,6 +93,7 @@ static int principal(int argc, char* argv[]) {
         if (a == "--emit-llvm") { emit_llvm = true; continue; }
         if (a == "--manter-objeto") { manter_objeto = true; continue; }
         if (a == "--asan") { asan = true; continue; }
+        if (a == "--depuracao") { depuracao = true; continue; }
         if (!a.empty() && a[0] == '-') {
             std::cerr << "Erro: opção desconhecida '" << a << "'.\n";
             ajuda();
@@ -226,6 +230,11 @@ static int principal(int argc, char* argv[]) {
         a.push_back("--end-group");
         for (const char* f : {"crtend.o", "crtn.o"}) a.push_back(rt(f));
 #endif
+        // Q12: sem o código que o programa não usa (a runtime é compilada com uma seção por função) e,
+        // a menos que se peça --depuracao, sem os símbolos e a depuração: o stack trace da Cinza não
+        // depende deles (vem das posições que o próprio código gerado guarda)
+        a.push_back("--gc-sections");
+        if (!depuracao) a.push_back("-s");
         a.insert(a.end(), extras.begin(), extras.end());
         ligou = llvm::liga(a, relato);
         if (!ligou) relato = "Erro: a ligação falhou:\n" + relato;

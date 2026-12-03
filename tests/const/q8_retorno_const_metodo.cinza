@@ -1,0 +1,28 @@
+// Q8: um método expõe o próprio campo como só leitura, sem copiar; a classe continua alterando
+class Agenda {
+  list<string> titulos;
+
+  pub {
+    fn poe(string t) {
+      titulos.add(t);
+    }
+
+    fn todos() -> const list<string> {
+      return titulos;
+    }
+  }
+}
+
+fn main() {
+  Agenda a = new Agenda();
+  a.poe("pagar a luz");
+  const list<string> t = a.todos();
+  a.poe("estudar");
+  for (string s in a.todos()) {
+    print(s);
+  }
+  print(t.size());
+}
+// expect: pagar a luz
+// expect: estudar
+// expect: 2

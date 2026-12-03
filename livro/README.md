@@ -1,7 +1,7 @@
 # A linguagem Cinza
 
 Um livro para quem já programa e quer aprender a Cinza a fundo: a linguagem, a biblioteca, os
-dois compiladores e o porquê de cada decisão. Cobre a versão 0.6 da linguagem.
+dois compiladores e o porquê de cada decisão. Cobre a versão 0.9 da linguagem.
 
 Todo programa com saída mostrada neste livro roda na suíte de testes do compilador, na máquina
 virtual (`cinza`) e no compilador nativo (`cinzac`): se a linguagem mudar e um exemplo deixar de

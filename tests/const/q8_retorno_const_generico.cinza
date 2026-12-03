@@ -1,0 +1,15 @@
+// Q8: numa genérica, com o tipo concreto da cópia
+import Lists;
+
+fn primeira[T](const list<list<T>> l) -> const list<T> {
+  return l[0];
+}
+
+fn main() {
+  const list<list<i32>> m = [[1, 2], [3]];
+  const list<i32> p = primeira(m);
+  list<i32> copia = Lists.copy(p);
+  copia.add(9);
+  print(p, copia);
+}
+// expect: [1, 2] [1, 2, 9]

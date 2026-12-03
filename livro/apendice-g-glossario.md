@@ -52,7 +52,7 @@ dicionários e objetos. Mudar por um nome muda o que todos os nomes veem. Compar
 
 **`const`.** Uma variável que não muda depois de criada; no nível de cima, a única forma de um valor
 global. Uma lista `const` é **somente leitura** por esse nome — não imutável: quem a tiver por outro
-nome pode mudá-la. (Capítulo 15.)
+nome pode mudá-la. Uma função `-> const T` devolve o valor como const. (Capítulo 15.)
 
 **Construtor.** O bloco que roda ao criar um objeto (`new Conta(...)`), com o nome da classe,
 dentro do `pub { }`; atribui os campos obrigatórios. (Capítulo 12.)

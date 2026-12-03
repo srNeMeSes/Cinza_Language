@@ -86,6 +86,18 @@ void defineErro(const RuntimeError& e, const CzPos* p) {
         ev->file_id = p->arquivo;
     }
     ev->trace = e.trace.empty() ? traceAtual(static_cast<int>(ev->line)) : e.trace;
+    // Q8: como o VM::fail — um erro dentro de um módulo da biblioteca escrito em Cinza (o Json)
+    // aponta a chamada do programa que entrou na biblioteca; as linhas dela ficam no trace
+    if (daBiblioteca(ev->file_id)) {
+        for (std::int32_t k = cz_exec.prof; k-- > 0;) {
+            const CzQuadro& q = cz_exec.quadros[k];
+            if (daBiblioteca(q.f->arquivo) || !q.pos) continue;
+            ev->line    = q.pos->linha;
+            ev->column  = q.pos->coluna;
+            ev->file_id = q.pos->arquivo;
+            break;
+        }
+    }
     if (cz_exec.erro) czRelease(cz_exec.erro);
     cz_exec.erro = ev.solta();
 }

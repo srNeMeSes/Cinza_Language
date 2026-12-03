@@ -1,0 +1,8 @@
+// Q8: os campos do strftime (%d, %m, %Y) não existem na Cinza: o padrão é recusado, com o da Cinza
+import Time;
+
+fn main() {
+  print(Time.format(Time.make_utc(2026, 12, 3), "%d/%m/%Y"));
+}
+// expect-error: ValueError: Time.format: o padrão '%d/%m/%Y' usa os campos do strftime
+// expect-error: na Cinza os campos são yyyy, MM, dd, HH, mm e ss: 'dd/MM/yyyy'

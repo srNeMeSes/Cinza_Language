@@ -29,15 +29,17 @@ std::string escrito(const std::string& nome) {
 }
 std::string mostra(const TypePtr& t) { return t ? displayName(t->toString()) : std::string(); }
 
-std::string assinatura(const std::string& nome, const std::vector<Parameter>& ps, const TypePtr& ret) {
+// (com o const dos parâmetros e o -> const do retorno, Q8)
+std::string assinatura(const std::string& nome, const std::vector<Parameter>& ps, const TypePtr& ret,
+                       bool ret_const = false) {
     std::string s = "fn " + nome + "(";
     for (std::size_t i = 0; i < ps.size(); ++i) {
         if (i) s += ", ";
-        s += mostra(ps[i].type) + " " + ps[i].name;
+        s += std::string(ps[i].is_const ? "const " : "") + mostra(ps[i].type) + " " + ps[i].name;
     }
     s += ")";
     const std::string r = mostra(ret);
-    if (!r.empty() && r != "void") s += " -> " + r;
+    if (!r.empty() && r != "void") s += std::string(" -> ") + (ret_const ? "const " : "") + r;
     return s;
 }
 
@@ -103,7 +105,7 @@ public:
                     const std::string n = displayName(c->class_name);
                     for (auto& m : c->pub_methods) {
                         auto* f = static_cast<FunctionDecl*>(m.get());
-                        add(n, {f->name, K_METODO, assinatura(f->name, f->parameters, f->return_type)});
+                        add(n, {f->name, K_METODO, assinatura(f->name, f->parameters, f->return_type, f->return_const)});
                     }
                 } else if (s->node_kind == NodeKind::StructDecl) {
                     auto* st = static_cast<StructDecl*>(s.get());
@@ -111,7 +113,7 @@ public:
                 } else if (s->node_kind == NodeKind::InterfaceDecl) {
                     auto* i = static_cast<InterfaceDecl*>(s.get());
                     for (auto& m : i->methods)
-                        add(displayName(i->name), {m.name, K_METODO, assinatura(m.name, m.parameters, m.return_type)});
+                        add(displayName(i->name), {m.name, K_METODO, assinatura(m.name, m.parameters, m.return_type, m.return_const)});
                 } else if (s->node_kind == NodeKind::EnumDecl) {
                     auto* e = static_cast<EnumDecl*>(s.get());
                     for (auto& v : e->members) add(displayName(e->name), {v, K_ENUM_VALOR, displayName(e->name) + "." + v});
@@ -235,7 +237,7 @@ private:
         const std::string nome_visto = dono.empty() ? displayName(f->name) : dono + "." + f->name;
         // uma cópia de genérico (maior[i32]) tem os tokens da original: a declaração já foi indexada
         if (f->name.find('[') == std::string::npos)
-            ocorre(f->token, escrito(f->name), assinatura(nome_visto, f->parameters, f->return_type), "", &f->token,
+            ocorre(f->token, escrito(f->name), assinatura(nome_visto, f->parameters, f->return_type, f->return_const), "", &f->token,
                    escrito(f->name));
         if (!f->type_params.empty() || !f->body) return;   // a original de um genérico: o corpo só nas cópias
         escopos_.emplace_back();
@@ -437,7 +439,7 @@ private:
                 const std::string so_nome = visto.substr(visto.rfind('.') == std::string::npos ? 0 : visto.rfind('.') + 1);
                 if (c->target) {
                     const FunctionDecl* f = c->target;
-                    ocorre(c->token, escrito(so_nome), assinatura(visto, f->parameters, f->return_type),
+                    ocorre(c->token, escrito(so_nome), assinatura(visto, f->parameters, f->return_type, f->return_const),
                            mostra(e->resolved_type), &f->token, escrito(f->name));
                 } else if (c->native) {
                     ocorre(c->token, escrito(so_nome), assinaturaNativa(visto, *c->native), mostra(e->resolved_type), nullptr, "");
@@ -474,11 +476,11 @@ private:
                 expr(m->object.get());
                 const std::string dono = m->object ? mostra(m->object->resolved_type) : "";
                 if (m->target) {
-                    ocorre(m->token, m->method_name, assinatura(dono + "." + m->method_name, m->target->parameters, m->target->return_type),
+                    ocorre(m->token, m->method_name, assinatura(dono + "." + m->method_name, m->target->parameters, m->target->return_type, m->target->return_const),
                            mostra(e->resolved_type), &m->target->token, m->method_name);
                 } else if (m->iface && m->iface_method >= 0 && m->iface_method < static_cast<int>(m->iface->methods.size())) {
                     const auto& mt = m->iface->methods[static_cast<std::size_t>(m->iface_method)];
-                    ocorre(m->token, m->method_name, assinatura(dono + "." + m->method_name, mt.parameters, mt.return_type),
+                    ocorre(m->token, m->method_name, assinatura(dono + "." + m->method_name, mt.parameters, mt.return_type, mt.return_const),
                            mostra(e->resolved_type), &mt.token, m->method_name);
                 } else {
                     ocorre(m->token, m->method_name, "fn " + dono + "." + m->method_name + "(...) -> " + mostra(e->resolved_type),
@@ -582,7 +584,7 @@ Indice constroi(std::vector<Module>& modulos, const std::function<const std::vec
             switch (s->node_kind) {
                 case NodeKind::FunctionDecl: {
                     auto* f = static_cast<FunctionDecl*>(s.get());
-                    ix.globais.push_back({displayName(f->name), K_FUNCAO, assinatura(displayName(f->name), f->parameters, f->return_type)});
+                    ix.globais.push_back({displayName(f->name), K_FUNCAO, assinatura(displayName(f->name), f->parameters, f->return_type, f->return_const)});
                     break;
                 }
                 case NodeKind::ClassDecl: ix.globais.push_back({displayName(static_cast<ClassDecl*>(s.get())->class_name), K_CLASSE, "class"}); break;
@@ -615,7 +617,7 @@ Indice constroi(std::vector<Module>& modulos, const std::function<const std::vec
                     case NodeKind::FunctionDecl: {
                         auto* f = static_cast<FunctionDecl*>(s.get());
                         const std::string n = f->name.substr(f->name.rfind(':') == std::string::npos ? 0 : f->name.rfind(':') + 1);
-                        itens.push_back({n, K_FUNCAO, assinatura(apelido + "." + n, f->parameters, f->return_type)});
+                        itens.push_back({n, K_FUNCAO, assinatura(apelido + "." + n, f->parameters, f->return_type, f->return_const)});
                         break;
                     }
                     case NodeKind::ClassDecl: itens.push_back({displayName(static_cast<ClassDecl*>(s.get())->class_name), K_CLASSE, "class"}); break;

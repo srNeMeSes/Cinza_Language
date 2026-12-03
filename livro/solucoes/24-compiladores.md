@@ -14,9 +14,10 @@ $ diff cvm.txt nativo.txt
 (No Windows, `fc cvm.txt nativo.txt` no lugar do `diff`.) As duas saídas são iguais — se não forem,
 é um defeito da Cinza, e o programa mínimo que mostra a diferença é um ótimo relato.
 
-O "olá, mundo" e um programa seu de algumas centenas de linhas têm quase o mesmo tamanho: uns 2 MB.
-O espaço é da runtime (as listas, os textos, a biblioteca inteira), da biblioteca do C++ e das
-informações para depuração, que vão em todo executável; o código do seu programa acrescenta pouco.
+O "olá, mundo" e um programa seu de algumas centenas de linhas têm quase o mesmo tamanho: pouco
+mais de 1 MB. O espaço é da runtime (as listas, os textos, a biblioteca inteira) e da biblioteca do
+C++, que vão em todo executável; o código do seu programa acrescenta pouco. Com `--depuracao`, os
+símbolos e a informação para um depurador entram também, e o executável passa de 1,5 MB.
 
 ## Exercício 2
 

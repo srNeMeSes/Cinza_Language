@@ -38,7 +38,7 @@ O `czm.mod` do `app` ganha uma linha:
 ```text
 // czm.mod: esta pasta é a raiz de um projeto Cinza (os imports partem dela)
 projeto app
-cinza 0.6
+cinza 0.9
 requer ../saudacao
 ```
 
@@ -146,7 +146,7 @@ baixa o pacote:
 ```text
 // czm.mod: esta pasta é a raiz de um projeto Cinza (os imports partem dela)
 projeto app
-cinza 0.6
+cinza 0.9
 requer github.com/ana/saudacao v1.1.0
 ```
 
@@ -356,7 +356,7 @@ O `czm.mod` do `tarefas` ganha o `requer`:
 ```text
 // czm.mod: esta pasta é a raiz de um projeto Cinza (os imports partem dela)
 projeto tarefas
-cinza 0.6
+cinza 0.9
 requer ../colecao
 ```
 

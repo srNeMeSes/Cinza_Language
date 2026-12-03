@@ -20,8 +20,9 @@ declaracao    = [ "pub" ] ( funcao | classe | struct | enum | interface | erro |
 constGlobal   = "const" tipo nome "=" expressao ";" ;
                 (* no nível superior só há const: não existem variáveis globais mutáveis *)
 
-funcao        = "fn" nome [ paramsTipo ] "(" [ parametros ] ")" [ "->" tipo ] bloco ;
+funcao        = "fn" nome [ paramsTipo ] "(" [ parametros ] ")" [ retorno ] bloco ;
                 (* paramsTipo só em função do nível superior: capítulo 8 *)
+retorno       = "->" [ "const" ] tipo ;     (* -> const T: o valor devolvido, só para ler; 3.9 *)
 paramsTipo    = "[" nome { "," nome } "]" ;
 parametros    = parametro { "," parametro } ;
 parametro     = [ "const" ] tipo nome ;
@@ -43,7 +44,7 @@ struct        = "struct" nome [ paramsTipo ] "{" { campo } "}" ;   (* só campos
 enum          = "enum" nome "{" nome { "," nome } "}" ;
 
 interface     = "interface" nome [ paramsTipo ] "{" assinatura { assinatura } "}" ;
-assinatura    = "fn" nome "(" [ parametros ] ")" [ "->" tipo ] ";" ;
+assinatura    = "fn" nome "(" [ parametros ] ")" [ retorno ] ";" ;
 
 erro          = "error" nome ";" ;
 ```

@@ -1,6 +1,6 @@
 # Especificação da linguagem Cinza
 
-Versão 0.6.0 · novembro de 2026 (o opcional: `T?`, `null`, `else` e `yield`)
+Versão 0.9.0 · dezembro de 2026 (a prévia pública)
 
 Este documento define a linguagem Cinza: o que é um programa válido e o que ele faz ao
 executar. É a referência para quem implementa a linguagem — a máquina virtual (CVM) e o

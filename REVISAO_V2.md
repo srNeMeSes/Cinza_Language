@@ -2685,11 +2685,31 @@ linguagem muda. Os pontos **[decidir]** são do autor e vêm antes do código.
   > suíte nos dois backends; o livro em HTML e PDF (`make livro`, `distribuicao/livro.py`; o PDF no
   > release); o `INSTALAR.md`; o `README.md` em português e o `README.en.md`; e uma releitura de
   > ponta a ponta.
-- [ ] Q8. Prévia pública (0.9). Divulgar como prévia: o que funciona e por que é interessante,
+  > **As melhorias possíveis registradas acima, decididas pelo autor em 2026-12-03:** o retorno
+  > `-> const T` — adiado de início e, no mesmo dia, **feito** a pedido do autor, por ser seguro (o
+  > problema é de tipo, da regra "const só vai para const", não de memória: a contagem de
+  > referências já mantém vivo o que alguém usa). `fn f() -> const T` devolve o valor como const,
+  > sem copiar; quem chama o guarda num const; o `-> const` é da assinatura (a interface o exige
+  > exato); não vale com `void` nem com classe (spec 2.1 e 3.9, livro 15.4, `tests/const/q8_*`). A dedução pela interface genérica **não haverá** — a Cinza é disciplinada e
+  > explícita: os tipos de uma genérica se deduzem só da forma direta dos argumentos, e o que passa
+  > por uma interface se escreve (`mapeia[string, i32](...)`). **Aprovados, antes da prévia (Q8):**
+  > o erro lançado dentro de um módulo da biblioteca escrito em Cinza (o `Json`) aponta primeiro a
+  > chamada no programa, com a linha da biblioteca no rastro; e o `Time.format`/`Time.parse` recusa
+  > um padrão com os campos do `strftime` (`%` seguido de uma letra), com um `ValueError` que
+  > aponta `dd/MM/yyyy`. O `"dd/mm/yyyy"` (o minuto no lugar do mês) continua válido: é um padrão
+  > legítimo, e o livro avisa.
+- [ ] Q8. Prévia pública (0.9). **Decidido em 2026-12-03:** a versão sobe para 0.9.0; antes, o
+  passo 1 do Q12 e as duas melhorias aprovadas do Q7. **Feito (2026-12-03):** o passo 1 do Q12; o
+  erro dentro do `Json` aponta a chamada do programa (`VM::fail` e o `defineErro` da runtime nativa;
+  spec 7.3; `tests/biblioteca/q8_json_*`); o `Time.format`/`parse` recusa os campos do `strftime`
+  (spec 6.2; `tests/biblioteca/q8_time_*`); a versão 0.9.0 (`versao.h`, a spec, o livro, o guia e
+  os `czm.mod` de exemplo, que o `cinza init` agora escreve com `cinza 0.9`).
+  Divulgar como prévia: o que funciona e por que é interessante,
   que mudanças incompatíveis ainda podem acontecer, o que falta. Um canal de retorno (issues do
   GitHub). Pelo menos alguns programas reais escritos por outras pessoas; os defeitos e as
   lacunas que eles mostrarem entram como itens desta seção.
-- [ ] Q9. Congelamento e 1.0. **Decisão do autor (2026-11-19): o congelamento só acontece
+- [ ] Q9. Congelamento e 1.0. **Decisão do autor (2026-12-03): antes do congelamento, uma revisão
+  completa e bruta da linguagem inteira.** **Decisão do autor (2026-11-19): o congelamento só acontece
   depois de as classes genéricas (Q1a) estarem implementadas de forma segura e consistente.**
   Depois disso: um período sem mudança incompatível (a candidata a 1.0); a política de compatibilidade da 1.x escrita na spec — o que é estável (sintaxe, tipos,
   semântica, biblioteca) e o que não é (o texto das mensagens, o desempenho, o bytecode da CVM, a
@@ -2719,13 +2739,21 @@ linguagem muda. Os pontos **[decidir]** são do autor e vêm antes do código.
   > cada binário (o "olá, mundo" fica na faixa de 1,5 a 2 MB); o C++ estático com `iostream` no
   > MinGW costuma passar de 1 MB; o Rust em release, algumas centenas de KB; o C com a runtime do
   > sistema, dezenas de KB; C#, Java e Python empacotado, dezenas de MB (ou a runtime instalada).
-  - [ ] **1. (Prioridade)** `-s` e `--gc-sections` na ligação padrão do `cinzac`, nos dois sistemas
+  - [x] **1. (Prioridade)** `-s` e `--gc-sections` na ligação padrão do `cinzac`, nos dois sistemas
     (no Linux, conferir se a runtime precisa de `-ffunction-sections -fdata-sections` para o
     `--gc-sections` valer), com uma opção para manter a depuração (`-g`, ou `--depuracao`) e sem
     mudar o `--asan`. Só o `cinzac` muda, não a linguagem. Conferir: a suíte inteira pelo cinzac em
     `-O0` e `-O2`, nos dois sistemas e no CI (a coleta de lixo, as exceções e os construtores
     estáticos da runtime são o risco do `--gc-sections`); o tamanho do "olá, mundo" num teste, para
     não voltar a crescer sem ninguém ver.
+    > **Feito em 2026-12-03:** a ligação embutida (lld) passa `--gc-sections` e, a menos que se peça
+    > `--depuracao` (a opção nova, que mantém os símbolos para um depurador), `-s`; a runtime é
+    > compilada com `-ffunction-sections -fdata-sections` (o `RT_SECOES` do Makefile). A ligação
+    > externa (`CINZA_GXX`, a do `--asan`) não muda. O "olá, mundo" no Windows: 2.353.664 →
+    > 1.162.240 bytes (com `--depuracao`, 1.786.880); as seções por função tiram só ~5 KB a mais no
+    > Windows, porque a tabela das nativas segura a runtime inteira — o passo 2. A suíte inteira pelo
+    > cinzac passa em `-O0` e em `-O2`; o teste `tamanho/olá, mundo` (no `--cinzac`) falha acima de
+    > 1,5 MB e mostra o tamanho no nome, no Windows e no Linux do CI.
   - [ ] 2. Ligar só as funções nativas que o programa usa: o semântico já sabe quais são
     (`CallExpr::native`); o código gerado as referenciaria direto (em vez de procurar pelo nome), e o
     `--gc-sections` tiraria o resto da biblioteca. Mexe em como o executável chama as nativas

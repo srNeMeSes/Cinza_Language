@@ -479,7 +479,7 @@ Uma declaração por linha; `//` no começo da linha ou depois de um espaço com
 
 ```
 projeto loja                              // o nome do projeto (o de um pacote, para quem o usa)
-cinza 0.6                                 // a versão mínima da linguagem
+cinza 0.9                                 // a versão mínima da linguagem
 requer github.com/ana/json v1.2.0         // um pacote git: o repositório e uma tag
 requer github.com/bia/http v0.3.1 as web  // com outro nome
 requer ../utilidades                      // uma dependência local: uma pasta com czm.mod
@@ -540,6 +540,6 @@ dois pacotes do mesmo `czm.mod` não podem ter o mesmo nome (`as` resolve) — t
 são módulos da biblioteca padrão, importados como qualquer outro (`import Math;`, `import Strings as
 st;`) e descritos no capítulo 6. `Json` também, mas escrito na própria Cinza: vem embutido no
 compilador e é um módulo comum (com `pub class Value` e `pub enum Kind`), que aparece como
-`<biblioteca>/Json.cinza` nas mensagens. Esses nomes são reservados: um arquivo do programa com o
+`<biblioteca>/Json.cinza` nos stack traces. Esses nomes são reservados: um arquivo do programa com o
 nome de um deles (`Math.cinza`, `Json.cinza`...) é erro, inclusive se estiver no caminho de busca
 de um `import Math;`.

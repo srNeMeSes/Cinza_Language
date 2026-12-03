@@ -193,9 +193,12 @@ RUNTIME_ARQ = $(addprefix $(RUNTIME_DIR)/,$(RUNTIME_LIBS) $(notdir $(RUNTIME_RT)
 cinzac: $(CINZAC_BIN) $(LIBCINZART) $(RUNTIME_ARQ)
 	@echo "$(GREEN)✓ cinzac pronto em $(CINZAC_BIN)$(NC)"
 
+# Q12: uma seção por função e por dado, para o --gc-sections do cinzac tirar do executável o que o
+# programa não usa
+RT_SECOES   = -ffunction-sections -fdata-sections
 $(RT_DIR)/%.o: %.cpp
 	@$(call mkdirp,$(patsubst %/,%,$(dir $@)))
-	$(CINZAC_CXX) $(CXXFLAGS) $(RUNTIME_STDLIB) $(DEPFLAGS) -c $< -o $@
+	$(CINZAC_CXX) $(CXXFLAGS) $(RT_SECOES) $(RUNTIME_STDLIB) $(DEPFLAGS) -c $< -o $@
 
 $(CZ_DIR)/%.o: %.cpp
 	@$(call mkdirp,$(patsubst %/,%,$(dir $@)))

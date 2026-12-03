@@ -1,0 +1,13 @@
+// Q8: nem vai para um parâmetro que não é const
+fn mesma(const list<i32> l) -> const list<i32> {
+  return l;
+}
+
+fn limpa(list<i32> l) {
+  l.remove(0);
+}
+
+fn main() {
+  limpa(mesma([1]));
+}
+// expect-error: Argumento 1 de 'limpa': o retorno de 'mesma()', que é const (-> const)

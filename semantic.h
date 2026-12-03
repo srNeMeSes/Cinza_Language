@@ -134,6 +134,7 @@ struct MethodInfo { // informações de metodos de classes
     int                  line        = 0;
     const FunctionDecl*  decl        = nullptr;   // alvo das chamadas
     std::vector<bool>    param_const;             // Q7: parâmetro const (const só vai para const)
+    bool                 return_const = false;    // Q8: -> const T
 };
 
 // C3: struct — campos na ordem da declaração (a ordem define o construtor)
@@ -289,6 +290,7 @@ private:
 
     // Contexto de análise atual
     TypeRef     current_function_return_type = nullptr;  // nullptr se fora de função
+    bool        current_function_return_const = false;  // Q8: a função atual é -> const T
     std::string current_class_name;                      // "" se fora de classe
     bool        inside_function = false;
     int         loop_depth      = 0;   // C2: laços abertos na função atual
@@ -407,6 +409,10 @@ private:
     std::deque<Symbol> origens_guardadas;                       // cópias estáveis dos const de origem
     std::unordered_map<const Expr*, const Symbol*> origem_else; // o yield de um else que vem de const
     const Symbol* guardaOrigem(const Symbol* s);
+    // Q8: a chamada de uma função -> const T é a origem const do valor que devolve; o símbolo
+    // (com o nome da chamada, "f()") fica guardado aqui, um por chamada
+    mutable std::unordered_map<const Expr*, Symbol> origem_retorno;
+    const Symbol* origemDoRetorno(const Expr* chamada, const std::string& nome) const;
 
     // ── Fase 2.5: main e nível superior ───────────────────────────────────
     // Valida a assinatura de main (void; sem parâmetros ou só list<string>)
