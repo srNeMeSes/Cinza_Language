@@ -267,6 +267,7 @@ struct DescClasse {
     std::string   nome;
     std::uint32_t campos = 0;
     bool          rastreia = true;   // Q11
+    bool          externa = false;   // Q15: extern class (os campos: o dado C++ e a função que o destrói)
 };
 struct DescEnum {
     std::string              nome;

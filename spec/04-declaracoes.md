@@ -559,6 +559,15 @@ pub error ForaDoMapa;
 
 pub extern fn distancia(f64 x1, f64 y1, f64 x2, f64 y2) -> f64;
 pub extern fn saudacao(string nome) -> string;
+pub extern fn soma(const list<f64> l) -> f64;
+
+pub extern class Indice {          // um objeto C++: a runtime cuida da vida dele
+  pub {
+    Indice(i32 capacidade);
+    fn insere(string id, f64 lat, f64 lon);
+    fn proximos(f64 lat, f64 lon, i32 n) -> list<string>;
+  }
+}
 ```
 
 O desenho completo — a ABI em C, a distribuição, os pacotes — está em `extensoes/DESENHO.md`; as
@@ -567,9 +576,17 @@ regras que valem para o programa são estas:
 - **O projeto.** `extern fn` só existe num projeto cujo `czm.mod` declara a extensão (`nativo
   geo`): a biblioteca compilada fica em `nativo/geo.dll` (Windows) ou `nativo/geo.so` (Linux), na
   raiz do projeto. Fora disso, é `SemanticError`.
-- **A assinatura.** Sem corpo (termina em `;`), sem parâmetros de tipo, sem `-> const`. Nesta
-  versão, os parâmetros e o retorno são `i32`, `i64`, `f32`, `f64`, `bool` e `string` (e o retorno
-  pode faltar, `void`); outro tipo é `SemanticError` no contrato. `extern` só vale no nível superior.
+- **A assinatura.** Sem corpo (termina em `;`), sem parâmetros de tipo, sem `-> const`. Os
+  parâmetros e o retorno são `i32`, `i64`, `f32`, `f64`, `bool`, `string`, `T?` de um deles, `list`
+  e `dict` deles (a chave do dict: `i32`, `i64`, `string` ou `bool`) e os objetos de uma `extern
+  class` (e o retorno pode faltar, `void`); struct, pair, enum, classe da Cinza e interface não
+  atravessam — é `SemanticError` no contrato. `extern` só vale no nível superior.
+- **A `extern class`.** Sem campos e sem métodos privados: o construtor e os métodos ficam no
+  `pub { }`, sem corpo (o estado do objeto fica no C++). Não é genérica; pode cumprir interfaces,
+  conferidas como numa classe comum. Um objeto dela é um objeto de classe como os outros:
+  compartilhado, `==` pela identidade, o `print` e o `type` como os de uma classe. Sem construtor,
+  `new` é `SemanticError`: os objetos vêm das funções da extensão. A runtime destrói o objeto C++
+  quando a última referência some (no fim do programa, os que restarem).
 - **Quem usa.** Uma extern fn se chama como qualquer função do módulo (`geo.distancia(...)`).
   Um pacote com extensão só entra com a palavra `nativo` no fim da linha do `requer`
   (`requer ../geo nativo`): o código nativo roda com todos os privilégios do programa, e a marca
@@ -583,8 +600,12 @@ regras que valem para o programa são estas:
   `ExtensionError` (a falha sem motivo, o nome de erro que o contrato não declara, o tipo de
   retorno errado, um número não finito, um texto que não é UTF-8). Como em toda função, os erros
   não fazem parte da assinatura.
-- **Os valores.** Os números, o `bool` e o `string` passam como valores; um `string` recebido pela
-  extensão vale só durante a chamada.
+- **Os valores.** Os números e o `bool` passam como valores. Um texto, uma lista, um dict ou um
+  objeto passam emprestados: valem para a extensão só durante a chamada. Uma lista ou um dict sem
+  `const` é compartilhado, como numa função da Cinza — o que a extensão muda, quem chamou vê; com
+  `const`, a extensão não consegue mudá-lo (`ExtensionError`). O que a extensão põe numa coleção ou
+  devolve é conferido contra o tipo do contrato. Um índice fora de uma lista, lido pela extensão, é
+  o `IndexError` de sempre.
 
 ```cinza
 extern fn f() -> i32;

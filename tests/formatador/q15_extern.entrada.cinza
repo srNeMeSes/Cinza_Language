@@ -1,0 +1,13 @@
+// Q15: o contrato de uma extensão formatado: extern fn e extern class (o : do cabeçalho com espaços)
+module geo;
+
+pub extern fn soma(const list<f64> l)->f64;
+pub extern fn busca(const dict<string,i32> d,string k)->i32?;
+
+pub extern class Contador:Valor{
+  pub{
+    Contador(string nome);
+    fn soma(i32 n);
+    fn valor()->i32;
+  }
+}

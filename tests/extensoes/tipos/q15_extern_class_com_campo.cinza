@@ -1,0 +1,11 @@
+// Q15: uma extern class não tem campos nem métodos privados: o estado fica no C++
+extern class Caixa {
+  i32 x = 0;
+  pub {
+    Caixa();
+  }
+}
+
+fn main() {
+}
+// expect-error: 3:3: SyntaxError: Uma extern class não tem campos nem métodos privados

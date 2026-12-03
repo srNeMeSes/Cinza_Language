@@ -1,0 +1,37 @@
+// Q15, fase 3: uma extern class — o new chama o construtor da extensão; os métodos, as interfaces,
+// o print e o type são os de uma classe; a runtime destrói o objeto C++ quando o último uso some
+import geo;
+
+fn mostra(geo.Valor v) -> i32 {
+  return v.valor();
+}
+
+fn cria(i32 n) {
+  for (i32 i in range(0, n)) {
+    geo.Contador t = new geo.Contador("temporário");
+    t.soma(i);
+  }
+}
+
+fn main() {
+  geo.Contador c = new geo.Contador("passos");
+  c.soma(3);
+  c.soma(4);
+  print(c.nome(), c.valor(), mostra(c), c, type(c));
+  geo.Contador f = geo.novo_contador("fábrica");
+  f.soma(1);
+  print(f.nome(), f.valor(), geo.total([c, f]));
+  geo.SemNew s = geo.cria_sem_new();
+  print(s.x());
+  i32 antes = geo.destruidos();
+  cria(5);
+  print(geo.destruidos() - antes);
+  geo.Contador outro = c;
+  outro.soma(10);
+  print(c.valor(), outro == c);
+}
+// expect: passos 7 7 <Contador object> Contador
+// expect: fábrica 101 108
+// expect: 7
+// expect: 5
+// expect: 17 true

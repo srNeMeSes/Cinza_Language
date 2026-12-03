@@ -516,6 +516,16 @@ o compilador de C do sistema, nos dois modos). No Linux, a runtime para a glibc 
 dinamicamente à glibc. O CI confere tudo no Windows, nos builds do Linux com a glibc e no pacote do
 Linux rodando num AlmaLinux 8 (glibc 2.28).
 
+**Situação (2026-12-03): a fase 3 está completa.** `T?`, listas, dicts (as chaves: `i32`, `i64`,
+`string`, `bool`), `const` e as `extern class` (o construtor recebe o objeto novo e põe nele o dado
+C++ com `objeto_inicia`; uma fábrica o cria com `objeto_novo`; os métodos e o construtor viram, no
+gerador, funções da classe que chamam a extensão, então as interfaces, o `print` e o `type`
+funcionam como numa classe comum; a runtime chama `destroi` quando o objeto é liberado). O `CzHost`
+ganhou as funções de lista, de dict e de objeto da seção 4.6; o host confere o tipo de cada valor
+que a extensão põe numa coleção ou devolve, recusa alterar um `const`, e segura até o fim da
+chamada o que ela leu de dentro de uma coleção. Uma extern class sem construtor só tem os objetos
+das fábricas (`new` é erro).
+
 ## 12. As decisões da revisão 2
 
 Decididas pelo autor em 2026-12-03, todas como recomendado na revisão 1:

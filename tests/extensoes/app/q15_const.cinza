@@ -1,0 +1,14 @@
+// Q15: um parâmetro const chega somente leitura: a extensão não consegue mudá-lo
+import geo;
+
+fn main() {
+  list<i32> l = [1, 2];
+  try {
+    geo.mexe_const(l);
+  } except (ExtensionError e) {
+    print(e.message);
+  }
+  print(l);
+}
+// expect: geo.mexe_const: lista_poe: o valor é const (somente leitura); a extensão não pode alterá-lo
+// expect: [1, 2]

@@ -1,7 +1,7 @@
-// Q15: nesta fase, uma extern fn só leva números, bool e string
-extern fn soma(list<i32> l) -> i32;
+// Q15: struct, pair, enum, classe da Cinza e interface não atravessam a fronteira de uma extensão
+extern fn soma(pair<i32, i32> p) -> i32;
 
 fn main() {
-  print(soma([1, 2]));
+  print(soma({1, 2}));
 }
-// expect-error: 2:26: SemanticError: O parâmetro 'l' de 'extern fn soma' tem o tipo 'list<i32>'
+// expect-error: 2:31: SemanticError: O parâmetro 'p' de 'extern fn soma' tem o tipo 'pair<i32, i32>', que não atravessa a fronteira de uma extensão

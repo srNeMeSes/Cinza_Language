@@ -755,6 +755,10 @@ public:
     // Q11, preenchido pelo semântico: o tipo não alcança a si mesmo pelos campos — um objeto dele
     // nunca está num ciclo, e o runtime não o registra na coleta de ciclos
     bool                               aciclico = false;
+    // Q15: extern class — sem campos; o construtor e os métodos, sem corpo, implementados pela
+    // extensão em C++ `biblioteca` (o nativo do czm.mod do projeto, posto pelo ModuleLoader)
+    bool                               is_extern = false;
+    std::string                        biblioteca;
 
     ClassDecl(const Token& tok,
               const std::string& name,

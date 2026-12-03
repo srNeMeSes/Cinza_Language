@@ -172,7 +172,10 @@ public:
     }
     void registraClasse(const ClassDecl& c) {
         classe_de[c.class_name] = static_cast<std::uint32_t>(m.classes.size());
-        m.classes.push_back({c.class_name, static_cast<std::uint32_t>(c.fields.size()), !c.aciclico});   // Q11
+        // Q15: o objeto de uma extern class guarda dois "campos" da runtime: o dado C++ e a função que
+        // o destrói (postos pelo construtor da extensão); fora da coleta de ciclos (não guarda Cinza)
+        if (c.is_extern) m.classes.push_back({c.class_name, 2, false, true});
+        else m.classes.push_back({c.class_name, static_cast<std::uint32_t>(c.fields.size()), !c.aciclico});   // Q11
         classe_decl.push_back(&c);
     }
     void registraEnum(const EnumDecl& e) {
@@ -227,6 +230,14 @@ public:
     // 2ª passada: o corpo
     void corpo(const FunctionDecl& fn) { corpoDe(funcao_de.at(&fn), fn.parameters, *fn.body, fn.token); }
     void corpoClasse(const ClassDecl& c) {
+        if (c.is_extern) {   // Q15: cada método e o construtor chamam a extensão
+            for (const FunctionDecl* mt : metodos(c))
+                corpoExterno(funcao_de.at(mt), mt->parameters, registraExterna(*mt, &c), mt->token);
+            if (c.constructor)
+                corpoExterno(funcao_de.at(c.constructor.get()), c.constructor->parameters,
+                             registraConstrutorExterno(c), c.constructor->token);
+            return;
+        }
         for (const FunctionDecl* mt : metodos(c)) corpo(*mt);
         if (c.constructor && c.constructor->corpo_analisado)
             corpoDe(funcao_de.at(c.constructor.get()), c.constructor->parameters, *c.constructor->body,
@@ -280,6 +291,32 @@ public:
         for (std::uint32_t s = 0; s < f->slots.size(); ++s)
             if (temPosse(f->slots[s]) && !emprestados.count(s)) limpa(s, tok);
         poe(Op::RetErro, tok);
+    }
+
+    // Q15: o corpo de um método (ou do construtor) de uma extern class: os parâmetros (o self
+    // primeiro) vão à extensão pela ponte, e o resultado volta. Os parâmetros ficam emprestados
+    void corpoExterno(std::uint32_t fi, const std::vector<Parameter>& parametros, std::uint32_t nativa,
+                      const Token& tok) {
+        comeca(fi);
+        const std::size_t off = f->params.size() - parametros.size();
+        for (std::size_t i = 0; i < f->params.size(); ++i) f->novoSlot(f->params[i]);
+        if (off) self_slot = 0;
+        for (std::uint32_t i = 0; i < f->params.size(); ++i)
+            if (temPosse(f->params[i])) emprestados.insert(i);
+        saida = f->novoBloco("saida");
+        ret_slot = f->ret != Tipo::Void ? f->novoSlot(f->ret) : UINT32_MAX;
+        std::vector<Operando> args;
+        for (std::uint32_t i = 0; i < f->params.size(); ++i) args.push_back(embrulha(carrega(i, tok), tok));
+        const std::uint32_t r = temp(Op::ChamaNativa, Tipo::Valor, std::move(args), tok, nativa);
+        const Val v = desembrulha(Operando::temp(r), f->ret, tok);
+        if (f->ret != Tipo::Void) retorna(true, comPosse(v, tok), tok);
+        else retorna(false, Operando::boolean(false), tok);
+        entra(saida);
+        for (std::uint32_t s = 0; s < f->slots.size(); ++s)
+            if (temPosse(f->slots[s]) && s != ret_slot && !slots_temp.count(s) && !emprestados.count(s)) limpa(s, tok);
+        if (ret_slot != UINT32_MAX) poe(Op::Ret, tok).args = {carrega(ret_slot, tok)};
+        else poe(Op::Ret, tok);
+        fechaErro(tok);
     }
 
     // O inicializador dos campos de uma classe: oculto, com o self
@@ -1051,15 +1088,39 @@ public:
         const std::size_t k = nome.rfind("::");
         return k == std::string::npos ? std::string() : nome.substr(0, k);
     }
-    // a assinatura canônica (extensoes/DESENHO.md 4.2): distancia(f64,f64,f64,f64)->f64
-    std::uint32_t registraExterna(const FunctionDecl& fn) {
-        const std::size_t k = fn.name.rfind("::");
-        std::string sig = k == std::string::npos ? fn.name : fn.name.substr(k + 2);
-        sig += "(";
-        for (std::size_t i = 0; i < fn.parameters.size(); ++i)
-            sig += (i ? "," : "") + TypeChecker::fromAst(fn.parameters[i].type.get())->str();
-        sig += ")->" + TypeChecker::fromAst(fn.return_type.get())->str();
-        return m.nativa("@ext:" + fn.biblioteca + "	" + prefixoDe(fn.name), sig);
+    static std::string semPrefixo(const std::string& nome) {
+        const std::size_t k = nome.rfind("::");
+        return k == std::string::npos ? nome : nome.substr(k + 2);
+    }
+    // o tipo como na assinatura canônica: sem espaços, as classes sem o nome do módulo
+    static std::string textoAbi(TypeRef t) {
+        if (t->is(TK::Optional)) return textoAbi(t->elem()) + "?";
+        if (t->is(TK::List)) return "list<" + textoAbi(t->elem()) + ">";
+        if (t->is(TK::Dict)) return "dict<" + textoAbi(t->key()) + "," + textoAbi(t->value()) + ">";
+        if (t->is(TK::Class)) return semPrefixo(t->name);
+        return t->str();
+    }
+    static std::string parametrosAbi(const std::vector<Parameter>& ps) {
+        std::string r = "(";
+        for (std::size_t i = 0; i < ps.size(); ++i)
+            r += (i ? "," : "") + std::string(ps[i].is_const ? "const " : "") +
+                 textoAbi(TypeChecker::fromAst(ps[i].type.get()));
+        return r + ")";
+    }
+    // a assinatura canônica (extensoes/DESENHO.md 4.2): distancia(f64,f64,f64,f64)->f64; num método,
+    // com a classe: Indice.insere(string,f64,f64)->void. O "módulo" da tabela das nativas é
+    // "@ext:<biblioteca>\t<prefixo do módulo do contrato>"
+    std::uint32_t registraExterna(const FunctionDecl& fn, const ClassDecl* cls = nullptr) {
+        const std::string sig = (cls ? semPrefixo(cls->class_name) + "." : std::string()) + semPrefixo(fn.name) +
+                                parametrosAbi(fn.parameters) + "->" +
+                                textoAbi(TypeChecker::fromAst(fn.return_type.get()));
+        const std::string& bib = cls ? cls->biblioteca : fn.biblioteca;
+        return m.nativa("@ext:" + bib + "\t" + prefixoDe(cls ? cls->class_name : fn.name), sig);
+    }
+    // o construtor: Indice(i32) — sem retorno (args[0] é o objeto novo)
+    std::uint32_t registraConstrutorExterno(const ClassDecl& c) {
+        const std::string sig = semPrefixo(c.class_name) + parametrosAbi(c.constructor->parameters);
+        return m.nativa("@ext:" + c.biblioteca + "\t" + prefixoDe(c.class_name), sig);
     }
     // os error declarados no contrato: o C++ os lança pelo nome
     void registraErroExterno(const std::string& biblioteca, const std::string& tipo) {

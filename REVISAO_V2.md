@@ -2840,7 +2840,13 @@ linguagem muda. Os pontos **[decidir]** são do autor e vêm antes do código.
     > versões); o `cinzac` estático liga com ela os programas com extensão. O CI: o job linux-glibc
     > a monta, o linux-estatico a põe no pacote e confere a ligação, e o linux-extensoes roda os
     > testes de extensão pelo pacote num AlmaLinux 8 (glibc 2.28) — 14 de 14, nos dois modos.
-  - [ ] 3. `T?`, listas, dicts, `const` e as `extern class`.
+  - [x] 3. `T?`, listas, dicts, `const` e as `extern class`.
+    > **Feito em 2026-12-03:** a ABI ganhou `CzClasse`/`CzMetodo` e as funções de lista, de dict e
+    > de objeto do `CzHost`; o semântico aceita os tipos compostos e as `extern class` (sem campos,
+    > tudo no `pub { }`, sem corpo; com interfaces; `new` sem construtor é erro); o gerador faz dos
+    > métodos e do construtor funções que chamam a extensão; a runtime guarda no objeto o dado C++
+    > e a função que o destrói, e a chama ao liberá-lo. `tests/extensoes/` (22 testes, nos dois
+    > modos) e `tests/formatador/q15_extern`; a spec 4.12 e a gramática (2.4, apêndice A).
   - [ ] 4. O SDK em C++, o `cinza ext init`, o capítulo do livro e a spec.
   - [ ] 5. Os pacotes nativos (`czm.mod`, `czm.lock`, `cinza get`, `cinza add --nativo`).
 

@@ -6,3 +6,11 @@ module geo_errado;
 pub extern fn soma(i64 a, i64 b) -> i64;
 pub extern fn par(i32 n) -> bool;
 pub extern fn extra() -> i32;
+
+// e uma classe cujo construtor e um método diferem dos registrados
+pub extern class Contador {
+  pub {
+    Contador(i32 n);
+    fn soma(i64 n);
+  }
+}

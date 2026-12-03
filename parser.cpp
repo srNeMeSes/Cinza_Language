@@ -1910,7 +1910,7 @@ std::vector<Parameter> Parser::parseParameterList() {
 //   }
 // ============================================================================
 
-StmtPtr Parser::parseClassDeclaration() {
+StmtPtr Parser::parseClassDeclaration(bool externa) {
     const size_t inicio = current;   // Q1a: a classe genérica guarda os próprios tokens
     Token class_token = advance(); // consome 'class'
 
@@ -1918,7 +1918,10 @@ StmtPtr Parser::parseClassDeclaration() {
                                 "Esperado nome da classe após 'class'");
     std::string class_name = name_token.lexeme;
     std::vector<Token> type_params;   // Q1a: class Pilha[T]
-    if (check(TokenType::LBRACKET)) type_params = parseTypeParams(true);
+    if (check(TokenType::LBRACKET) && externa) {   // Q15
+        error("Uma extern class não pode ser genérica: a extensão em C++ implementa um tipo só", peek());
+        parseTypeParams(true);
+    } else if (check(TokenType::LBRACKET)) type_params = parseTypeParams(true);
     else if (check(TokenType::OP_LESS)) type_params = anguloNaDeclaracao("class", class_name, "{ ... }");
 
     // class X : Forma, Desenhavel — interfaces cumpridas
@@ -1974,7 +1977,7 @@ StmtPtr Parser::parseClassDeclaration() {
 
                 while (!check(TokenType::RBRACE) && !isAtEnd()) {
                     if (check(TokenType::KW_FN)) {
-                        pub_methods.push_back(parseFunctionDeclaration(true));
+                        pub_methods.push_back(parseFunctionDeclaration(true, externa));
 
                     // ── construtor: NomeClasse(params) { body } ──────────
                     //    IDENTIFIER seguido de '(' dentro do pub{} onde
@@ -2004,7 +2007,20 @@ StmtPtr Parser::parseClassDeclaration() {
                             consume(TokenType::RPAREN,
                                     "Esperado ')' após parâmetros do construtor");
 
-                            StmtPtr ctor_body = parseBlockStatement();   // corpo do construtor
+                            StmtPtr ctor_body;   // corpo do construtor (Q15: na extern class, nenhum)
+                            if (externa) {
+                                if (check(TokenType::LBRACE)) {
+                                    error("O construtor de uma extern class não tem corpo: a implementação é a "
+                                          "da extensão em C++. Termine-o com ';'", peek());
+                                    pulaBloco();
+                                } else {
+                                    consume(TokenType::SEMICOLON,
+                                            "Esperado ';' no fim do construtor da extern class (ele não tem corpo)");
+                                }
+                                ctor_body = std::make_unique<BlockStmt>(ctor_tok, std::vector<StmtPtr>{});
+                            } else {
+                                ctor_body = parseBlockStatement();
+                            }
 
                             ctor = std::make_unique<ClassDecl::Constructor>(
                                        std::move(ctor_params),
@@ -2032,6 +2048,11 @@ StmtPtr Parser::parseClassDeclaration() {
 
                 consume(TokenType::RBRACE, "Esperado '}' para fechar bloco pub");
 
+            // ── Q15: a extern class só tem o bloco pub (sem campos, sem métodos privados) ──
+            } else if (externa) {
+                error("Uma extern class não tem campos nem métodos privados: o construtor e os métodos vão no "
+                      "pub { }, sem corpo (o estado do objeto fica no C++)", peek());
+                synchronize();
             // ── método privado: fn fora do pub{} ─────────────────────────
             } else if (check(TokenType::KW_FN)) {
                 priv_methods.push_back(parseFunctionDeclaration(true));
@@ -2084,6 +2105,7 @@ StmtPtr Parser::parseClassDeclaration() {
                                        std::move(ctor),
                                        std::move(priv_methods),
                                        std::move(pub_methods));
+    classe->is_extern        = externa;
     classe->interfaces       = std::move(interfaces);
     classe->interface_tokens = std::move(interface_tokens);
     classe->interface_args   = std::move(interface_args);
@@ -2527,11 +2549,13 @@ Program Parser::parse() {
             // Q15: extern fn f(...) -> T; — a assinatura de uma função da extensão em C++
             if (check(TokenType::KW_EXTERN)) {
                 const Token ext = advance();
-                if (!check(TokenType::KW_FN)) {
-                    error("'extern' só vale antes de fn: extern fn nome(...) -> tipo;", ext);
+                if (!check(TokenType::KW_FN) && !check(TokenType::KW_CLASS)) {
+                    error("'extern' só vale antes de fn ou class: extern fn nome(...) -> tipo; ou extern class "
+                          "Nome { pub { ... } }", ext);
                     throw ParseError("extern sem fn", ext);
                 }
-                StmtPtr fn = parseFunctionDeclaration(false, true);
+                StmtPtr fn = check(TokenType::KW_CLASS) ? parseClassDeclaration(true)
+                                                        : parseFunctionDeclaration(false, true);
                 fn->is_pub = is_pub;
                 statements.push_back(std::move(fn));
                 continue;

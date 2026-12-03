@@ -43,6 +43,9 @@ struct CzClasseDesc {
     std::uint32_t indice = 0;   // na tabela de classes do backend (métodos, interfaces)
     std::uint32_t campos = 0;
     bool          rastreia = true;   // Q11: falso se o tipo é acíclico (fora da coleta de ciclos)
+    // Q15: extern class — o objeto guarda, nos dois "campos", o dado C++ e a função que o destrói
+    // (TYPE com o ponteiro), postos pela extensão; ao liberar o objeto, a runtime a chama
+    bool          externa = false;
 };
 struct CzStructDesc {
     std::string              nome;
@@ -1059,6 +1062,12 @@ inline void czApaga(CzObjeto* o) noexcept {
         case GcKind::Pair:     delete static_cast<CinzaPair*>(o);     break;
         case GcKind::Instance: {   // Q11: com os campos na mesma alocação (novoComCampos)
             auto* x = static_cast<ClassInstance*>(o);
+            // Q15: o objeto de uma extern class: o C++ destrói o dado dele (uma vez, aqui)
+            if (const CzClasseDesc* d = x->classe(); d && d->externa && x->fields.size() >= 2 &&
+                                                      x->fields[0].v.u.ptr && x->fields[1].v.u.ptr) {
+                auto destroi = reinterpret_cast<void (*)(void*)>(const_cast<void*>(x->fields[1].v.u.ptr));
+                destroi(const_cast<void*>(x->fields[0].v.u.ptr));
+            }
             const std::size_t t = x->tamanhoAlocado();
             x->~ClassInstance();
             aloca::solta(x, t);

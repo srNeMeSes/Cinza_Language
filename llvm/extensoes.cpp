@@ -1,19 +1,22 @@
 // Q15: as extensões em C++ na runtime (extensoes/DESENHO.md): o carregador (seção 6.3), o CzHost
-// (4.6), a conferência do contrato na partida (4.7) e a ponte das chamadas (4.2 a 4.4)
+// (4.6), a conferência do contrato na partida (4.7), a ponte das chamadas (4.2 a 4.4) e os objetos
+// das extern class (4.5)
 #include "extensoes.h"
 #include "../extensoes/include/cinza/extensao.h"
 #include "../plataforma.h"
 #include "../runtime_error.h"
 #include "../versao.h"
+#include <cctype>
 #include <cmath>
-#include <cstring>
 #include <cstdlib>
+#include <cstring>
 #include <filesystem>
 #include <iostream>
 #include <memory>
 #include <set>
 #include <string>
 #include <string_view>
+#include <unordered_map>
 #include <vector>
 #ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
@@ -28,17 +31,63 @@ namespace fs = std::filesystem;
 
 namespace cinza::ext {
 
-enum class TipoAbi { I32, I64, F32, F64, Bool, Texto, Vazio, Invalido };
+// ── os tipos da fronteira (o texto canônico da assinatura, lido de novo aqui) ──
 
-TipoAbi tipoDoTexto(std::string_view t) {
-    if (t == "i32") return TipoAbi::I32;
-    if (t == "i64") return TipoAbi::I64;
-    if (t == "f32") return TipoAbi::F32;
-    if (t == "f64") return TipoAbi::F64;
-    if (t == "bool") return TipoAbi::Bool;
-    if (t == "string") return TipoAbi::Texto;
-    if (t == "void") return TipoAbi::Vazio;
-    return TipoAbi::Invalido;
+struct TipoExt;
+using TipoP = std::shared_ptr<const TipoExt>;
+struct TipoExt {
+    enum class K { I32, I64, F32, F64, Bool, Texto, Vazio, Lista, Dict, Objeto, Opc };
+    K           k = K::Vazio;
+    TipoP       a, b;     // Lista: a = o elemento; Dict: a = a chave, b = o valor; Opc: a = o de dentro
+    std::string classe;   // Objeto: o nome no contrato (sem o módulo)
+    std::string texto;    // o texto canônico, para comparar dois tipos
+};
+
+TipoP leTipo(std::string_view& s) {
+    auto t = std::make_shared<TipoExt>();
+    std::size_t n = 0;
+    while (n < s.size() && (std::isalnum(static_cast<unsigned char>(s[n])) || s[n] == '_')) ++n;
+    const std::string nome(s.substr(0, n));
+    s.remove_prefix(n);
+    if (nome == "list" || nome == "dict") {
+        if (s.empty() || s[0] != '<') return nullptr;
+        s.remove_prefix(1);
+        t->k = nome == "list" ? TipoExt::K::Lista : TipoExt::K::Dict;
+        t->a = leTipo(s);
+        if (!t->a) return nullptr;
+        if (t->k == TipoExt::K::Dict) {
+            if (s.empty() || s[0] != ',') return nullptr;
+            s.remove_prefix(1);
+            t->b = leTipo(s);
+            if (!t->b) return nullptr;
+        }
+        if (s.empty() || s[0] != '>') return nullptr;
+        s.remove_prefix(1);
+        t->texto = nome + "<" + t->a->texto + (t->b ? "," + t->b->texto : "") + ">";
+    } else if (nome == "i32") { t->k = TipoExt::K::I32; t->texto = nome; }
+    else if (nome == "i64") { t->k = TipoExt::K::I64; t->texto = nome; }
+    else if (nome == "f32") { t->k = TipoExt::K::F32; t->texto = nome; }
+    else if (nome == "f64") { t->k = TipoExt::K::F64; t->texto = nome; }
+    else if (nome == "bool") { t->k = TipoExt::K::Bool; t->texto = nome; }
+    else if (nome == "string") { t->k = TipoExt::K::Texto; t->texto = nome; }
+    else if (nome == "void") { t->k = TipoExt::K::Vazio; t->texto = nome; }
+    else if (!nome.empty()) { t->k = TipoExt::K::Objeto; t->classe = nome; t->texto = nome; }
+    else return nullptr;
+    TipoP r = t;
+    while (!s.empty() && s[0] == '?') {
+        s.remove_prefix(1);
+        auto o = std::make_shared<TipoExt>();
+        o->k = TipoExt::K::Opc;
+        o->a = r;
+        o->texto = r->texto + "?";
+        r = o;
+    }
+    return r;
+}
+
+TipoP leTipoTodo(std::string_view s) {
+    TipoP t = leTipo(s);
+    return t && s.empty() ? t : nullptr;
 }
 
 const char* nomeAbi(std::uint32_t t) {
@@ -50,9 +99,18 @@ const char* nomeAbi(std::uint32_t t) {
         case CZ_BOOL: return "bool";
         case CZ_TEXTO: return "string";
         case CZ_VAZIO: return "void";
+        case CZ_LISTA: return "uma lista";
+        case CZ_DICT: return "um dict";
+        case CZ_OBJETO: return "um objeto";
+        case CZ_NULO: return "null";
         default: return "um tipo desconhecido";
     }
 }
+
+struct Parametro {
+    TipoP tipo;
+    bool  constante = false;
+};
 
 struct Biblioteca {
     std::string nome;
@@ -60,19 +118,39 @@ struct Biblioteca {
     std::string prefixo;                 // o do módulo do contrato ("geo"), para os nomes
     const CzExtensao* ext = nullptr;     // nulo: não carregou (o problema já anotado)
     bool tentou = false;
-    std::set<std::string> contratadas;   // os nomes das extern fn do contrato
+    std::set<std::string> contratadas;   // as funções, os construtores e os métodos do contrato
     std::set<std::string> erros;         // os error declarados no contrato (o nome completo)
+
+    const CzClasse* classe(const std::string& n) const {
+        if (!ext || !ext->classes) return nullptr;
+        for (std::uint32_t i = 0; i < ext->n_classes; ++i)
+            if (ext->classes[i].nome && n == ext->classes[i].nome) return &ext->classes[i];
+        return nullptr;
+    }
+    std::string nomeCompleto(const std::string& n) const { return prefixo.empty() ? n : prefixo + "::" + n; }
 };
 
-struct Externa {
-    Biblioteca*          bib = nullptr;
-    std::string          nome;           // "distancia"
-    std::string          assinatura;     // "distancia(f64,f64,f64,f64)->f64"
-    std::vector<TipoAbi> params;
-    TipoAbi              ret = TipoAbi::Vazio;
-    CzImpl               impl = nullptr;
+enum class Tipo { Funcao, Metodo, Construtor };
 
-    std::string mostrado() const { return (bib->prefixo.empty() ? "" : bib->prefixo + ".") + nome; }
+struct Externa {
+    Biblioteca*            bib = nullptr;
+    Tipo                   tipo = Tipo::Funcao;
+    std::string            classe;       // num método ou construtor
+    std::string            nome;         // "distancia", "insere" (no construtor, o da classe)
+    std::string            assinatura;   // a canônica
+    std::vector<Parametro> params;       // sem o self
+    TipoP                  ret;
+    CzImpl                 impl = nullptr;
+    void (*destroi)(void*) = nullptr;    // no construtor: a da classe
+
+    std::string chave() const {
+        return tipo == Tipo::Funcao ? nome : tipo == Tipo::Metodo ? classe + "." + nome : classe;
+    }
+    std::string mostrado() const {
+        const std::string m = bib->prefixo.empty() ? "" : bib->prefixo + ".";
+        if (tipo == Tipo::Construtor) return "new " + m + classe;
+        return m + (tipo == Tipo::Metodo ? classe + "." : "") + nome;
+    }
 };
 
 std::vector<std::unique_ptr<Biblioteca>>& bibliotecas() {
@@ -107,17 +185,32 @@ bool utf8Valido(const unsigned char* s, std::size_t n) {
     return true;
 }
 
+// O que a chamada sabe de cada valor da runtime que a extensão recebeu ou criou
+struct InfoRef {
+    TipoP tipo;
+    bool  leitura = false;   // de um parâmetro const (ou lido de dentro de um): não muda
+};
+
 }  // namespace cinza::ext
 
-// A chamada em curso (o tipo opaco da ABI): o erro registrado e o que a extensão criou
+// A chamada em curso (o tipo opaco da ABI): o erro registrado, o que a extensão recebeu e criou
 struct CzChamada {
     const cinza::ext::Externa* fn = nullptr;
     bool                       falhou = false;
+    bool                       embutido = false;   // IndexError, KeyError... (da própria runtime)
     bool                       tipo_nulo = true;
     std::string                tipo;
     std::string                mensagem;
-    std::vector<cinza::Value>  criados;
+    std::vector<cinza::Value>  criados;     // o que a extensão criou (solto no fim, se não devolvido)
+    std::vector<cinza::Value>  segurados;   // o que ela leu de dentro de uma coleção (vivo até o fim)
+    std::unordered_map<const void*, cinza::ext::InfoRef> refs;
+    cinza::CzObjeto*           novo_objeto = nullptr;   // no construtor: o objeto a iniciar
+    bool                       iniciado = false;
 };
+
+namespace cinza {
+const CzClasseDesc* descClassePorNome(const std::string& nome);   // cinzart.cpp
+}
 
 namespace cinza::ext {
 namespace {
@@ -135,12 +228,128 @@ void hostErro(CzChamada* c, const char* tipo, const char* mensagem, std::size_t 
     }
 }
 
-void erroTexto(CzChamada* c, const char* msg) { hostErro(c, nullptr, msg, std::strlen(msg)); }
+void erroTexto(CzChamada* c, const std::string& msg) { hostErro(c, nullptr, msg.data(), msg.size()); }
+
+// Um erro da própria runtime (IndexError, KeyError), com o tipo dele
+void erroEmbutido(CzChamada* c, const char* tipo, const std::string& msg) {
+    if (!c || c->falhou) return;
+    hostErro(c, tipo, msg.data(), msg.size());
+    c->embutido = true;
+}
+
+void registra(CzChamada& c, const void* o, const TipoP& t, bool leitura) {
+    auto [it, novo] = c.refs.emplace(o, InfoRef{t, leitura});
+    if (!novo) it->second.leitura = it->second.leitura || leitura;
+}
+
+// Um Value da runtime para a ABI (um parâmetro, um elemento lido): os objetos passam emprestados
+::CzValor paraAbi(const Value& v, const TipoP& t, bool leitura, CzChamada& c) {
+    ::CzValor r{};
+    switch (t->k) {
+        case TipoExt::K::I32: r.tipo = CZ_I32; r.u.i32 = v.asI32(); break;
+        case TipoExt::K::I64: r.tipo = CZ_I64; r.u.i64 = v.asInt(); break;
+        case TipoExt::K::F32: r.tipo = CZ_F32; r.u.f32 = v.asF32(); break;
+        case TipoExt::K::F64: r.tipo = CZ_F64; r.u.f64 = v.asFloat(); break;
+        case TipoExt::K::Bool: r.tipo = CZ_BOOL; r.u.b = v.asBool() ? 1 : 0; break;
+        case TipoExt::K::Opc:
+            if (v.isNull()) {
+                r.tipo = CZ_NULO;
+                break;
+            }
+            return paraAbi(v, t->a, leitura, c);
+        case TipoExt::K::Texto: case TipoExt::K::Lista: case TipoExt::K::Dict: case TipoExt::K::Objeto:
+            r.tipo = t->k == TipoExt::K::Texto ? CZ_TEXTO : t->k == TipoExt::K::Lista ? CZ_LISTA
+                   : t->k == TipoExt::K::Dict  ? CZ_DICT  : CZ_OBJETO;
+            r.u.ref = reinterpret_cast<CzRef*>(v.objeto());
+            registra(c, v.objeto(), t, leitura);
+            break;
+        default: throw RuntimeError("ExtensionError", "tipo sem suporte na fronteira", 0, 0);
+    }
+    return r;
+}
+
+// Um valor da ABI para a runtime (um retorno, um valor posto numa coleção): confere o tipo; um
+// objeto precisa ser um que a chamada conhece (recebido ou criado), do tipo certo
+bool deAbi(const ::CzValor& a, const TipoP& t, CzChamada& c, Value& out, std::string& erro) {
+    auto errado = [&](const std::string& esperado) {
+        erro = std::string(nomeAbi(a.tipo)) + ", e o tipo é " + esperado;
+        return false;
+    };
+    auto finito = [&](double d) {
+        if (std::isfinite(d)) return true;
+        erro = "um número que não é finito (NaN ou infinito, que não existem na Cinza)";
+        return false;
+    };
+    switch (t->k) {
+        case TipoExt::K::I32:
+            if (a.tipo != CZ_I32) return errado("i32");
+            out = Value::i32(a.u.i32);
+            return true;
+        case TipoExt::K::I64:
+            if (a.tipo != CZ_I64) return errado("i64");
+            out = Value(static_cast<std::int64_t>(a.u.i64));
+            return true;
+        case TipoExt::K::F32:
+            if (a.tipo != CZ_F32) return errado("f32");
+            if (!finito(a.u.f32)) return false;
+            out = Value::f32(a.u.f32);
+            return true;
+        case TipoExt::K::F64:
+            if (a.tipo != CZ_F64) return errado("f64");
+            if (!finito(a.u.f64)) return false;
+            out = Value(a.u.f64);
+            return true;
+        case TipoExt::K::Bool:
+            if (a.tipo != CZ_BOOL) return errado("bool");
+            out = Value(a.u.b != 0);
+            return true;
+        case TipoExt::K::Opc:
+            if (a.tipo == CZ_NULO) {
+                out = Value::nulo();
+                return true;
+            }
+            return deAbi(a, t->a, c, out, erro);
+        case TipoExt::K::Texto: case TipoExt::K::Lista: case TipoExt::K::Dict: case TipoExt::K::Objeto: {
+            const std::uint32_t esperado = t->k == TipoExt::K::Texto ? CZ_TEXTO : t->k == TipoExt::K::Lista ? CZ_LISTA
+                                         : t->k == TipoExt::K::Dict  ? CZ_DICT  : CZ_OBJETO;
+            if (a.tipo != esperado || !a.u.ref) return errado(t->texto);
+            auto it = c.refs.find(a.u.ref);
+            if (it == c.refs.end()) {
+                erro = "um valor que não veio do host nesta chamada (dos argumentos, de uma coleção ou de *_novo)";
+                return false;
+            }
+            if (it->second.tipo->texto != t->texto) {
+                erro = "um valor do tipo " + it->second.tipo->texto + ", e o tipo é " + t->texto;
+                return false;
+            }
+            cinza::CzValor v{};
+            v.tipo = static_cast<std::uint8_t>(t->k == TipoExt::K::Texto ? Value::Kind::STRING
+                                             : t->k == TipoExt::K::Lista ? Value::Kind::LIST
+                                             : t->k == TipoExt::K::Dict  ? Value::Kind::DICT
+                                                                         : Value::Kind::INSTANCE);
+            v.u.obj = reinterpret_cast<CzObjeto*>(a.u.ref);
+            out = Value::empresta(v);   // com retain: o valor passa a ter mais um dono
+            return true;
+        }
+        default:
+            erro = "um tipo sem suporte";
+            return false;
+    }
+}
+
+// ── o CzHost ────────────────────────────────────────────────────────────────
 
 const char* hostTextoBytes(const CzRef* texto, std::size_t* n) {
     const auto* s = reinterpret_cast<const CzString*>(texto);
     if (n) *n = s ? s->texto.size() : 0;
     return s ? s->texto.data() : "";
+}
+
+CzRef* guardaCriado(CzChamada* c, Value v, const TipoP& t) {
+    CzObjeto* o = v.objeto();
+    c->criados.push_back(std::move(v));
+    registra(*c, o, t, false);
+    return reinterpret_cast<CzRef*>(o);
 }
 
 CzRef* hostTextoNovo(CzChamada* c, const char* bytes, std::size_t n) {
@@ -154,31 +363,320 @@ CzRef* hostTextoNovo(CzChamada* c, const char* bytes, std::size_t n) {
         return nullptr;
     }
     try {
-        Value v{std::string(bytes ? bytes : "", n)};
-        CzObjeto* o = v.objeto();
-        c->criados.push_back(std::move(v));
-        return reinterpret_cast<CzRef*>(o);
+        static const TipoP texto = leTipoTodo("string");
+        return guardaCriado(c, Value{std::string(bytes ? bytes : "", n)}, texto);
     } catch (...) {
         erroTexto(c, "sem memória para o texto");
         return nullptr;
     }
 }
 
+// A coleção de um CzRef, com o tipo dela; nulo (e o erro registrado) se não for uma desta chamada
+const InfoRef* colecao(CzChamada* c, const CzRef* r, TipoExt::K k, const char* funcao) {
+    if (!c) return nullptr;
+    auto it = c->refs.find(r);
+    if (it == c->refs.end() || it->second.tipo->k != k) {
+        erroTexto(c, std::string(funcao) + " recebeu algo que não é " +
+                         (k == TipoExt::K::Lista ? "uma lista" : "um dict") + " desta chamada");
+        return nullptr;
+    }
+    return &it->second;
+}
+
+bool podeMudar(CzChamada* c, const InfoRef& info, const char* funcao) {
+    if (!info.leitura) return true;
+    erroTexto(c, std::string(funcao) + ": o valor é const (somente leitura); a extensão não pode alterá-lo");
+    return false;
+}
+
+std::int64_t hostListaTamanho(const CzRef* lista) {
+    const auto* o = reinterpret_cast<const CzObjeto*>(lista);
+    if (!o || o->gc_kind != GcKind::List) return -1;
+    return static_cast<std::int64_t>(reinterpret_cast<const CinzaList*>(lista)->elements.size());
+}
+
+std::string foraDosLimites(std::int64_t i, std::size_t n) {
+    return "índice " + std::to_string(i) + " fora dos limites (tamanho: " + std::to_string(n) + ")";
+}
+
+std::int32_t hostListaLe(CzChamada* c, const CzRef* lista, std::int64_t i, ::CzValor* valor) {
+    try {
+        const InfoRef* info = colecao(c, lista, TipoExt::K::Lista, "lista_le");
+        if (!info || !valor) return 1;
+        const auto& els = reinterpret_cast<const CinzaList*>(lista)->elements;
+        if (i < 0 || static_cast<std::size_t>(i) >= els.size()) {
+            erroEmbutido(c, "IndexError", foraDosLimites(i, els.size()));
+            return 1;
+        }
+        const Value& e = els[static_cast<std::size_t>(i)];
+        if (e.objeto()) c->segurados.push_back(e);   // vivo até o fim da chamada
+        *valor = paraAbi(e, info->tipo->a, info->leitura, *c);
+        return 0;
+    } catch (...) {
+        erroTexto(c, "lista_le falhou");
+        return 1;
+    }
+}
+
+CzRef* hostListaNova(CzChamada* c, const char* tipo) {
+    if (!c) return nullptr;
+    try {
+        TipoP t = tipo ? leTipoTodo(tipo) : nullptr;
+        if (!t || t->k != TipoExt::K::Lista) {
+            erroTexto(c, std::string("lista_nova recebeu um tipo que não é de lista: '") + (tipo ? tipo : "") + "'");
+            return nullptr;
+        }
+        return guardaCriado(c, Value(novo<CinzaList>()), t);
+    } catch (...) {
+        erroTexto(c, "sem memória para a lista");
+        return nullptr;
+    }
+}
+
+std::int32_t poeNaLista(CzChamada* c, CzRef* lista, std::int64_t i, const ::CzValor* valor, bool acrescenta,
+                        const char* funcao) {
+    try {
+        const InfoRef* info = colecao(c, lista, TipoExt::K::Lista, funcao);
+        if (!info || !valor || !podeMudar(c, *info, funcao)) return 1;
+        Value v;
+        std::string erro;
+        if (!deAbi(*valor, info->tipo->a, *c, v, erro)) {
+            erroTexto(c, std::string(funcao) + ": veio " + erro);
+            return 1;
+        }
+        auto& els = reinterpret_cast<CinzaList*>(lista)->elements;
+        if (acrescenta) {
+            els.push_back(std::move(v));
+            return 0;
+        }
+        if (i < 0 || static_cast<std::size_t>(i) >= els.size()) {
+            erroEmbutido(c, "IndexError", foraDosLimites(i, els.size()));
+            return 1;
+        }
+        els[static_cast<std::size_t>(i)] = std::move(v);
+        return 0;
+    } catch (...) {
+        erroTexto(c, std::string(funcao) + " falhou");
+        return 1;
+    }
+}
+
+std::int32_t hostListaPoe(CzChamada* c, CzRef* lista, std::int64_t i, const ::CzValor* valor) {
+    return poeNaLista(c, lista, i, valor, false, "lista_poe");
+}
+std::int32_t hostListaAcrescenta(CzChamada* c, CzRef* lista, const ::CzValor* valor) {
+    return poeNaLista(c, lista, 0, valor, true, "lista_acrescenta");
+}
+
+std::int32_t hostListaRemove(CzChamada* c, CzRef* lista, std::int64_t i) {
+    try {
+        const InfoRef* info = colecao(c, lista, TipoExt::K::Lista, "lista_remove");
+        if (!info || !podeMudar(c, *info, "lista_remove")) return 1;
+        auto& els = reinterpret_cast<CinzaList*>(lista)->elements;
+        if (i < 0 || static_cast<std::size_t>(i) >= els.size()) {
+            erroEmbutido(c, "IndexError", foraDosLimites(i, els.size()));
+            return 1;
+        }
+        Value morto = std::move(els[static_cast<std::size_t>(i)]);
+        els.erase(els.begin() + static_cast<std::ptrdiff_t>(i));
+        if (morto.objeto()) c->segurados.push_back(std::move(morto));   // um empréstimo dele ainda vale
+        return 0;
+    } catch (...) {
+        erroTexto(c, "lista_remove falhou");
+        return 1;
+    }
+}
+
+std::int64_t hostDictTamanho(const CzRef* dict) {
+    const auto* o = reinterpret_cast<const CzObjeto*>(dict);
+    if (!o || o->gc_kind != GcKind::Dict) return -1;
+    return static_cast<std::int64_t>(reinterpret_cast<const CinzaDict*>(dict)->entries.size());
+}
+
+bool chaveDe(CzChamada* c, const InfoRef& info, const ::CzValor* chave, Value& k, const char* funcao) {
+    std::string erro;
+    if (chave && deAbi(*chave, info.tipo->a, *c, k, erro)) return true;
+    erroTexto(c, std::string(funcao) + ": a chave: " + (chave ? "veio " + erro : std::string("nula")));
+    return false;
+}
+
+std::int32_t hostDictLe(CzChamada* c, const CzRef* dict, const ::CzValor* chave, ::CzValor* valor) {
+    try {
+        const InfoRef* info = colecao(c, dict, TipoExt::K::Dict, "dict_le");
+        Value k;
+        if (!info || !valor || !chaveDe(c, *info, chave, k, "dict_le")) return -1;
+        const auto* e = reinterpret_cast<const CinzaDict*>(dict)->entries.find(k);
+        if (!e) return 0;
+        if (e->second.objeto()) c->segurados.push_back(e->second);
+        *valor = paraAbi(e->second, info->tipo->b, info->leitura, *c);
+        return 1;
+    } catch (...) {
+        erroTexto(c, "dict_le falhou");
+        return -1;
+    }
+}
+
+std::int32_t hostDictItem(CzChamada* c, const CzRef* dict, std::int64_t i, ::CzValor* chave, ::CzValor* valor) {
+    try {
+        const InfoRef* info = colecao(c, dict, TipoExt::K::Dict, "dict_item");
+        if (!info || !chave || !valor) return 1;
+        const auto& t = reinterpret_cast<const CinzaDict*>(dict)->entries;
+        if (i < 0 || static_cast<std::size_t>(i) >= t.size()) {
+            erroEmbutido(c, "IndexError", foraDosLimites(i, t.size()));
+            return 1;
+        }
+        auto it = t.begin();
+        for (std::int64_t k = 0; k < i; ++k) ++it;
+        const Value& kv = it->first;
+        const Value& vv = it->second;
+        if (kv.objeto()) c->segurados.push_back(kv);
+        if (vv.objeto()) c->segurados.push_back(vv);
+        *chave = paraAbi(kv, info->tipo->a, true, *c);   // a chave nunca muda
+        *valor = paraAbi(vv, info->tipo->b, info->leitura, *c);
+        return 0;
+    } catch (...) {
+        erroTexto(c, "dict_item falhou");
+        return 1;
+    }
+}
+
+CzRef* hostDictNovo(CzChamada* c, const char* tipo) {
+    if (!c) return nullptr;
+    try {
+        TipoP t = tipo ? leTipoTodo(tipo) : nullptr;
+        if (!t || t->k != TipoExt::K::Dict) {
+            erroTexto(c, std::string("dict_novo recebeu um tipo que não é de dict: '") + (tipo ? tipo : "") + "'");
+            return nullptr;
+        }
+        return guardaCriado(c, Value(novo<CinzaDict>()), t);
+    } catch (...) {
+        erroTexto(c, "sem memória para o dict");
+        return nullptr;
+    }
+}
+
+std::int32_t hostDictPoe(CzChamada* c, CzRef* dict, const ::CzValor* chave, const ::CzValor* valor) {
+    try {
+        const InfoRef* info = colecao(c, dict, TipoExt::K::Dict, "dict_poe");
+        Value k, v;
+        if (!info || !valor || !podeMudar(c, *info, "dict_poe") || !chaveDe(c, *info, chave, k, "dict_poe")) return 1;
+        std::string erro;
+        if (!deAbi(*valor, info->tipo->b, *c, v, erro)) {
+            erroTexto(c, "dict_poe: o valor: veio " + erro);
+            return 1;
+        }
+        reinterpret_cast<CinzaDict*>(dict)->entries.poe(k, v);
+        return 0;
+    } catch (...) {
+        erroTexto(c, "dict_poe falhou");
+        return 1;
+    }
+}
+
+std::int32_t hostDictRemove(CzChamada* c, CzRef* dict, const ::CzValor* chave) {
+    try {
+        const InfoRef* info = colecao(c, dict, TipoExt::K::Dict, "dict_remove");
+        Value k;
+        if (!info || !podeMudar(c, *info, "dict_remove") || !chaveDe(c, *info, chave, k, "dict_remove")) return 1;
+        Value morto;
+        if (!reinterpret_cast<CinzaDict*>(dict)->entries.remove(k, &morto)) {
+            erroEmbutido(c, "KeyError", "a chave não existe no dict");
+            return 1;
+        }
+        if (morto.objeto()) c->segurados.push_back(std::move(morto));
+        return 0;
+    } catch (...) {
+        erroTexto(c, "dict_remove falhou");
+        return 1;
+    }
+}
+
+// Os dois "campos" de um objeto extern: o dado e a função que o destrói, como ponteiros
+void poeDado(ClassInstance& o, void* dado, void (*destroi)(void*)) {
+    o.fields[0] = Value(reinterpret_cast<const TypeInfo*>(dado));
+    o.fields[1] = Value(reinterpret_cast<const TypeInfo*>(reinterpret_cast<void*>(destroi)));
+}
+
+std::int32_t hostObjetoInicia(CzChamada* c, CzRef* objeto, void* dado) {
+    if (!c) return 1;
+    if (!c->novo_objeto || reinterpret_cast<CzObjeto*>(objeto) != c->novo_objeto || c->iniciado) {
+        erroTexto(c, "objeto_inicia só vale no construtor, uma vez, com o objeto novo (args[0])");
+        return 1;
+    }
+    if (!dado) {
+        erroTexto(c, "objeto_inicia recebeu um dado nulo");
+        return 1;
+    }
+    poeDado(*reinterpret_cast<ClassInstance*>(objeto), dado, c->fn->destroi);
+    c->iniciado = true;
+    return 0;
+}
+
+CzRef* hostObjetoNovo(CzChamada* c, const char* classe, void* dado) {
+    if (!c) return nullptr;
+    try {
+        const Biblioteca& b = *c->fn->bib;
+        const std::string nome = classe ? classe : "";
+        const CzClasse* cl = b.classe(nome);
+        const CzClasseDesc* d = cinza::descClassePorNome(b.nomeCompleto(nome));
+        if (!cl || !d || !d->externa) {
+            erroTexto(c, "objeto_novo: a classe '" + nome + "' não é uma extern class do contrato");
+            return nullptr;
+        }
+        if (!dado) {
+            erroTexto(c, "objeto_novo recebeu um dado nulo");
+            return nullptr;
+        }
+        Ref<ClassInstance> o = novoComCampos<ClassInstance>(2, d);
+        poeDado(*o, dado, cl->destroi);
+        return guardaCriado(c, Value(std::move(o)), leTipoTodo(nome));
+    } catch (...) {
+        erroTexto(c, "sem memória para o objeto");
+        return nullptr;
+    }
+}
+
+void* hostObjetoDado(const CzRef* objeto) {
+    const auto* o = reinterpret_cast<const CzObjeto*>(objeto);
+    if (!o || o->gc_kind != GcKind::Instance) return nullptr;
+    const auto* x = reinterpret_cast<const ClassInstance*>(o);
+    const CzClasseDesc* d = x->classe();
+    if (!d || !d->externa || x->fields.size() < 2) return nullptr;
+    return const_cast<void*>(x->fields[0].v.u.ptr);
+}
+
 const CzHost& host() {
     static const CzHost h = [] {
         CzHost x{};
-        x.tamanho       = sizeof(CzHost);
-        x.abi_principal = CZ_ABI_PRINCIPAL;
-        x.abi_menor     = CZ_ABI_MENOR;
-        x.recursos      = 0;
-        x.versao_cinza  = CINZA_VERSAO;
-        x.erro          = hostErro;
-        x.texto_bytes   = hostTextoBytes;
-        x.texto_novo    = hostTextoNovo;
+        x.tamanho          = sizeof(CzHost);
+        x.abi_principal    = CZ_ABI_PRINCIPAL;
+        x.abi_menor        = CZ_ABI_MENOR;
+        x.recursos         = 0;
+        x.versao_cinza     = CINZA_VERSAO;
+        x.erro             = hostErro;
+        x.texto_bytes      = hostTextoBytes;
+        x.texto_novo       = hostTextoNovo;
+        x.lista_tamanho    = hostListaTamanho;
+        x.lista_le         = hostListaLe;
+        x.lista_nova       = hostListaNova;
+        x.lista_poe        = hostListaPoe;
+        x.lista_acrescenta = hostListaAcrescenta;
+        x.lista_remove     = hostListaRemove;
+        x.dict_tamanho     = hostDictTamanho;
+        x.dict_le          = hostDictLe;
+        x.dict_item        = hostDictItem;
+        x.dict_novo        = hostDictNovo;
+        x.dict_poe         = hostDictPoe;
+        x.dict_remove      = hostDictRemove;
+        x.objeto_inicia    = hostObjetoInicia;
+        x.objeto_novo      = hostObjetoNovo;
+        x.objeto_dado      = hostObjetoDado;
         return x;
     }();
     return h;
 }
+
+// ── o carregador ─────────────────────────────────────────────────────────────
 
 void problema(const std::string& msg) { problemas().push_back(msg); }
 
@@ -215,9 +713,7 @@ void carrega(Biblioteca& b) {
     if (!h) {
         const char* e = dlerror();
         problema("não foi possível carregar a extensão '" + b.nome + "' (" + b.arquivo + "): " +
-                 (e ? e : "erro desconhecido") +
-                 " (um programa ligado estaticamente à musl, como os do pacote da Cinza para Linux, ainda "
-                 "não carrega extensões)");
+                 (e ? e : "erro desconhecido"));
         return;
     }
     entrada = reinterpret_cast<Entrada>(dlsym(h, "cz_extensao_1"));
@@ -242,10 +738,16 @@ void carrega(Biblioteca& b) {
                  "' (o nome do 'nativo' no czm.mod)");
         return;
     }
-    if (e->n_funcoes && !e->funcoes) {
-        problema("a extensão '" + b.nome + "' diz ter " + std::to_string(e->n_funcoes) + " funções, sem a tabela");
+    if ((e->n_funcoes && !e->funcoes) || (e->n_classes && !e->classes)) {
+        problema("a extensão '" + b.nome + "' diz ter funções ou classes, sem a tabela delas");
         return;
     }
+    for (std::uint32_t i = 0; i < e->n_classes; ++i)
+        if (e->classes[i].tamanho < sizeof(CzClasse) || !e->classes[i].nome ||
+            (e->classes[i].n_metodos && !e->classes[i].metodos)) {
+            problema("a extensão '" + b.nome + "' registra uma classe incompleta");
+            return;
+        }
     b.ext = e;
 }
 
@@ -257,26 +759,75 @@ Biblioteca& biblioteca(const std::string& nome) {
     return *bibliotecas().back();
 }
 
-std::string nomeDaAssinatura(const std::string& sig) { return sig.substr(0, sig.find('(')); }
+std::string antesDoParentese(const std::string& sig) { return sig.substr(0, sig.find('(')); }
 
-// "f(i32,string)->f64" → os tipos; false se não tiver a forma canônica
-bool leAssinatura(const std::string& sig, std::vector<TipoAbi>& params, TipoAbi& ret) {
-    const std::size_t a = sig.find('('), f = sig.find(")->");
-    if (a == std::string::npos || f == std::string::npos || f < a) return false;
-    const std::string dentro = sig.substr(a + 1, f - a - 1);
-    for (std::size_t i = 0; i < dentro.size();) {
-        std::size_t j = dentro.find(',', i);
-        if (j == std::string::npos) j = dentro.size();
-        const TipoAbi t = tipoDoTexto(std::string_view(dentro).substr(i, j - i));
-        if (t == TipoAbi::Invalido || t == TipoAbi::Vazio) return false;
-        params.push_back(t);
-        i = j + 1;
+// "f(const list<i32>,string)->f64" (ou, num construtor, "Indice(i32)") → os tipos
+bool leAssinatura(const std::string& sig, std::vector<Parametro>& params, TipoP& ret) {
+    const std::size_t a = sig.find('(');
+    std::size_t f = std::string::npos, prof = 0;
+    for (std::size_t i = a; a != std::string::npos && i < sig.size(); ++i) {
+        if (sig[i] == '(' || sig[i] == '<') ++prof;
+        else if ((sig[i] == ')' || sig[i] == '>') && --prof == 0) {
+            f = i;
+            break;
+        }
     }
-    ret = tipoDoTexto(std::string_view(sig).substr(f + 3));
-    return ret != TipoAbi::Invalido;
+    if (a == std::string::npos || f == std::string::npos) return false;
+    std::string_view dentro(sig.data() + a + 1, f - a - 1);
+    while (!dentro.empty()) {
+        Parametro p;
+        if (dentro.substr(0, 6) == "const ") {
+            p.constante = true;
+            dentro.remove_prefix(6);
+        }
+        p.tipo = leTipo(dentro);
+        if (!p.tipo || p.tipo->k == TipoExt::K::Vazio) return false;
+        params.push_back(p);
+        if (!dentro.empty()) {
+            if (dentro[0] != ',') return false;
+            dentro.remove_prefix(1);
+        }
+    }
+    std::string_view resto(sig.data() + f + 1, sig.size() - f - 1);
+    if (resto.empty()) {   // o construtor
+        ret = leTipoTodo("void");
+        return true;
+    }
+    if (resto.substr(0, 2) != "->") return false;
+    ret = leTipoTodo(resto.substr(2));
+    return ret != nullptr;
 }
 
 int marcador_erro = 0;   // o resolve de um "@exterro:" devolve o endereço dele
+
+// A função registrada pela extensão com a mesma chave (o nome; a classe e o método; o construtor)
+const char* registrada(const Biblioteca& b, const Externa& x, CzImpl& impl, void (*&destroi)(void*)) {
+    if (x.tipo == Tipo::Funcao) {
+        for (std::uint32_t i = 0; i < b.ext->n_funcoes; ++i) {
+            const CzFuncao& fn = b.ext->funcoes[i];
+            if (fn.assinatura && antesDoParentese(fn.assinatura) == x.nome) {
+                impl = fn.impl;
+                return fn.assinatura;
+            }
+        }
+        return nullptr;
+    }
+    const CzClasse* cl = b.classe(x.classe);
+    if (!cl) return nullptr;
+    if (x.tipo == Tipo::Construtor) {
+        impl = cl->construtor;
+        destroi = cl->destroi;
+        return cl->assinatura_construtor;
+    }
+    for (std::uint32_t i = 0; i < cl->n_metodos; ++i) {
+        const CzMetodo& mt = cl->metodos[i];
+        if (mt.assinatura && antesDoParentese(mt.assinatura) == x.classe + "." + x.nome) {
+            impl = mt.impl;
+            return mt.assinatura;
+        }
+    }
+    return nullptr;
+}
 
 }  // namespace
 }  // namespace cinza::ext
@@ -300,25 +851,39 @@ const void* extensaoResolve(const char* modulo, const char* nome) {
     auto x = std::make_unique<Externa>();
     x->bib        = &b;
     x->assinatura = nome;
-    x->nome       = nomeDaAssinatura(x->assinatura);
+    const std::string antes = antesDoParentese(x->assinatura);
+    const std::size_t ponto = antes.find('.');
+    if (ponto != std::string::npos) {
+        x->tipo   = Tipo::Metodo;
+        x->classe = antes.substr(0, ponto);
+        x->nome   = antes.substr(ponto + 1);
+    } else if (x->assinatura.find(")->") == std::string::npos) {
+        x->tipo   = Tipo::Construtor;
+        x->classe = x->nome = antes;
+    } else {
+        x->nome = antes;
+    }
     leAssinatura(x->assinatura, x->params, x->ret);   // a do contrato: sempre canônica
-    b.contratadas.insert(x->nome);
+    b.contratadas.insert(x->chave());
     if (b.ext) {
-        const CzFuncao* achada = nullptr;
-        for (std::uint32_t i = 0; i < b.ext->n_funcoes; ++i) {
-            const CzFuncao& fn = b.ext->funcoes[i];
-            if (fn.assinatura && nomeDaAssinatura(fn.assinatura) == x->nome) achada = &fn;
-        }
-        if (!achada) {
+        CzImpl impl = nullptr;
+        void (*destroi)(void*) = nullptr;
+        const char* sig = registrada(b, *x, impl, destroi);
+        const std::string oque = x->tipo == Tipo::Funcao ? "'" + x->nome + "'"
+                               : x->tipo == Tipo::Metodo ? "o método '" + x->classe + "." + x->nome + "'"
+                                                         : "o construtor de '" + x->classe + "'";
+        if (!sig) {
             problema("a extensão '" + b.nome + "' não cumpre o contrato: o contrato declara " + x->assinatura +
-                     ", e a extensão não registra '" + x->nome + "'");
-        } else if (x->assinatura != achada->assinatura) {
+                     ", e a extensão não registra " + oque);
+        } else if (x->assinatura != sig) {
             problema("a extensão '" + b.nome + "' não cumpre o contrato:\n    o contrato declara " + x->assinatura +
-                     "\n    a extensão registra " + achada->assinatura);
-        } else if (!achada->impl) {
-            problema("a extensão '" + b.nome + "' registra " + x->assinatura + " sem a função");
+                     "\n    a extensão registra " + sig);
+        } else if (!impl || (x->tipo == Tipo::Construtor && !destroi)) {
+            problema("a extensão '" + b.nome + "' registra " + x->assinatura + " sem a função" +
+                     (x->tipo == Tipo::Construtor ? " (ou sem o destroi da classe)" : ""));
         } else {
-            x->impl = achada->impl;
+            x->impl    = impl;
+            x->destroi = destroi;
         }
     }
     externas().push_back(std::move(x));
@@ -329,18 +894,24 @@ void extensoesConfere() {
     for (const auto& b : bibliotecas()) {
         if (!b->ext) continue;
         std::set<std::string> vistas;
+        auto confere = [&](const std::string& chave, const std::string& sig) {
+            if (!vistas.insert(chave).second)
+                problema("a extensão '" + b->nome + "' registra '" + chave + "' duas vezes");
+            else if (!b->contratadas.count(chave))
+                problema("a extensão '" + b->nome + "' não cumpre o contrato: ela registra " + sig +
+                         ", que o contrato não declara");
+        };
         for (std::uint32_t i = 0; i < b->ext->n_funcoes; ++i) {
             const CzFuncao& fn = b->ext->funcoes[i];
-            if (!fn.assinatura) {
-                problema("a extensão '" + b->nome + "' registra uma função sem assinatura");
-                continue;
-            }
-            const std::string n = nomeDaAssinatura(fn.assinatura);
-            if (!vistas.insert(n).second)
-                problema("a extensão '" + b->nome + "' registra '" + n + "' duas vezes");
-            else if (!b->contratadas.count(n))
-                problema("a extensão '" + b->nome + "' não cumpre o contrato: ela registra " +
-                         std::string(fn.assinatura) + ", que o contrato não declara");
+            if (!fn.assinatura) problema("a extensão '" + b->nome + "' registra uma função sem assinatura");
+            else confere(antesDoParentese(fn.assinatura), fn.assinatura);
+        }
+        for (std::uint32_t i = 0; i < b->ext->n_classes; ++i) {
+            const CzClasse& cl = b->ext->classes[i];
+            if (cl.assinatura_construtor) confere(cl.nome, cl.assinatura_construtor);
+            for (std::uint32_t k = 0; k < cl.n_metodos; ++k)
+                if (cl.metodos[k].assinatura)
+                    confere(antesDoParentese(cl.metodos[k].assinatura), cl.metodos[k].assinatura);
         }
     }
     if (problemas().empty()) return;
@@ -352,25 +923,22 @@ void extensoesConfere() {
 
 Value extensaoChama(const void* fn, std::span<const Value> args) {
     const auto& x = *static_cast<const Externa*>(fn);
-    if (!x.impl || args.size() != x.params.size())   // a partida não deixaria chegar aqui
+    const std::size_t self = x.tipo == Tipo::Funcao ? 0 : 1;   // o objeto vem antes, num método ou construtor
+    if (!x.impl || args.size() != x.params.size() + self)   // a partida não deixaria chegar aqui
         throw RuntimeError("ExtensionError", x.mostrado() + ": a função da extensão não está disponível", 0, 0);
-
-    std::vector<::CzValor> abi(args.size());   // o CzValor da ABI, não o da runtime
-    for (std::size_t i = 0; i < args.size(); ++i) {
-        ::CzValor& v = abi[i];
-        switch (x.params[i]) {
-            case TipoAbi::I32: v.tipo = CZ_I32; v.u.i32 = args[i].asI32(); break;
-            case TipoAbi::I64: v.tipo = CZ_I64; v.u.i64 = args[i].asInt(); break;
-            case TipoAbi::F32: v.tipo = CZ_F32; v.u.f32 = args[i].asF32(); break;
-            case TipoAbi::F64: v.tipo = CZ_F64; v.u.f64 = args[i].asFloat(); break;
-            case TipoAbi::Bool: v.tipo = CZ_BOOL; v.u.b = args[i].asBool() ? 1 : 0; break;
-            case TipoAbi::Texto: v.tipo = CZ_TEXTO; v.u.ref = reinterpret_cast<CzRef*>(args[i].objeto()); break;
-            default: throw RuntimeError("ExtensionError", x.mostrado() + ": tipo de parâmetro sem suporte", 0, 0);
-        }
-    }
 
     CzChamada c;
     c.fn = &x;
+    std::vector<::CzValor> abi(args.size());   // o ::CzValor da ABI, não o da runtime
+    if (self) {
+        abi[0].tipo  = CZ_OBJETO;
+        abi[0].u.ref = reinterpret_cast<CzRef*>(args[0].objeto());
+        registra(c, args[0].objeto(), leTipoTodo(x.classe), false);
+        if (x.tipo == Tipo::Construtor) c.novo_objeto = args[0].objeto();
+    }
+    for (std::size_t i = 0; i < x.params.size(); ++i)
+        abi[i + self] = paraAbi(args[i + self], x.params[i].tipo, x.params[i].constante, c);
+
     ::CzValor r{};
     std::int32_t estado = 0;
     try {
@@ -383,58 +951,27 @@ Value extensaoChama(const void* fn, std::span<const Value> args) {
     if (estado != 0 || c.falhou) {
         if (!c.falhou)
             throw RuntimeError("ExtensionError", x.mostrado() + ": a extensão falhou sem dizer o motivo", 0, 0);
+        if (c.embutido) throw RuntimeError(c.tipo, c.mensagem, 0, 0);
         if (c.tipo_nulo) throw RuntimeError("ExtensionError", x.mostrado() + ": " + c.mensagem, 0, 0);
-        const std::string completo = x.bib->prefixo.empty() ? c.tipo : x.bib->prefixo + "::" + c.tipo;
+        const std::string completo = x.bib->nomeCompleto(c.tipo);
         if (x.bib->erros.count(completo)) throw RuntimeError(completo, c.mensagem, 0, 0);
         throw RuntimeError("ExtensionError", x.mostrado() + ": o erro '" + c.tipo +
                                                  "' não está declarado no contrato: " + c.mensagem,
                            0, 0);
     }
-
-    auto tipoErrado = [&](const char* esperado) {
-        return RuntimeError("ExtensionError", x.mostrado() + ": a extensão devolveu " + nomeAbi(r.tipo) +
-                                                  ", e o contrato diz " + esperado,
-                            0, 0);
-    };
-    auto finito = [&](double d) {
-        if (!std::isfinite(d))
-            throw RuntimeError("ExtensionError", x.mostrado() + ": a extensão devolveu um número que não é finito "
-                                                                "(NaN ou infinito, que não existem na Cinza)",
+    if (x.tipo == Tipo::Construtor) {
+        if (!c.iniciado)
+            throw RuntimeError("ExtensionError", x.mostrado() + ": o construtor não deu o dado do objeto "
+                                                                "(host->objeto_inicia)",
                                0, 0);
-    };
-    switch (x.ret) {
-        case TipoAbi::Vazio: return Value();
-        case TipoAbi::I32:
-            if (r.tipo != CZ_I32) throw tipoErrado("i32");
-            return Value::i32(r.u.i32);
-        case TipoAbi::I64:
-            if (r.tipo != CZ_I64) throw tipoErrado("i64");
-            return Value(static_cast<std::int64_t>(r.u.i64));
-        case TipoAbi::F32:
-            if (r.tipo != CZ_F32) throw tipoErrado("f32");
-            finito(r.u.f32);
-            return Value::f32(r.u.f32);
-        case TipoAbi::F64:
-            if (r.tipo != CZ_F64) throw tipoErrado("f64");
-            finito(r.u.f64);
-            return Value(r.u.f64);
-        case TipoAbi::Bool:
-            if (r.tipo != CZ_BOOL) throw tipoErrado("bool");
-            return Value(r.u.b != 0);
-        case TipoAbi::Texto: {
-            if (r.tipo != CZ_TEXTO || !r.u.ref) throw tipoErrado("string");
-            auto* o = reinterpret_cast<CzObjeto*>(r.u.ref);
-            for (Value& v : c.criados)
-                if (v.objeto() == o) return std::move(v);
-            for (const Value& a : args)   // devolveu um texto recebido: a runtime o segura de novo
-                if (a.objeto() == o) return a;
-            throw RuntimeError("ExtensionError", x.mostrado() +
-                                                     ": a extensão devolveu um texto que não veio de texto_novo "
-                                                     "nem dos argumentos",
-                               0, 0);
-        }
-        default: throw RuntimeError("ExtensionError", x.mostrado() + ": tipo de retorno sem suporte", 0, 0);
+        return Value();
     }
+    if (x.ret->k == TipoExt::K::Vazio) return Value();
+    Value v;
+    std::string erro;
+    if (!deAbi(r, x.ret, c, v, erro))
+        throw RuntimeError("ExtensionError", x.mostrado() + ": a extensão devolveu " + erro, 0, 0);
+    return v;
 }
 
 }  // namespace cinza

@@ -258,6 +258,7 @@ private:
             cabecalho_classe_ = false;
             std::size_t k = 0;
             if (k < ps.size() && eh(ps[k], "pub")) ++k;
+            if (k < ps.size() && eh(ps[k], "extern")) ++k;   // Q15: extern class X : Interface
             if (k < ps.size() && eh(ps[k], "class")) cabecalho_classe_ = true;
             // as < > de tipo desta linha
             int prof = angulos_;

@@ -1,0 +1,7 @@
+// Q15: uma extern class sem construtor só tem os objetos que as funções da extensão criam
+import geo;
+
+fn main() {
+  geo.SemNew s = new geo.SemNew();
+}
+// expect-error: 5:18: SemanticError: A extern class 'SemNew' não tem construtor: os objetos dela vêm das funções da extensão

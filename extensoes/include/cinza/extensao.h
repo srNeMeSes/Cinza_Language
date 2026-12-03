@@ -44,8 +44,11 @@ enum {
     CZ_F64    = 4,
     CZ_BOOL   = 5,
     CZ_TEXTO  = 6,   /* u.ref: um texto (UTF-8), lido por host->texto_bytes */
-    CZ_VAZIO  = 7    /* o resultado de uma função -> void */
-    /* fase 3: CZ_LISTA, CZ_DICT, CZ_OBJETO, CZ_NULO */
+    CZ_VAZIO  = 7,   /* o resultado de uma função -> void */
+    CZ_LISTA  = 8,   /* u.ref: uma lista, pelas funções lista_* */
+    CZ_DICT   = 9,   /* u.ref: um dict, pelas funções dict_* (na ordem de inserção) */
+    CZ_OBJETO = 10,  /* u.ref: um objeto de uma extern class; o dado C++ por host->objeto_dado */
+    CZ_NULO   = 11   /* o null de um T? */
 };
 
 /* Um valor da runtime (texto; depois, lista, dict, objeto): opaco para a extensão */
@@ -68,13 +71,36 @@ typedef struct CzValor {
 
 typedef int32_t (*CzImpl)(CzChamada* c, const CzValor* args, CzValor* resultado);
 
-/* Uma função registrada. A assinatura é a canônica do contrato, sem espaços:
- * "distancia(f64,f64,f64,f64)->f64", "versao()->string", "registra(string)->void" */
+/* Uma função registrada. A assinatura é a canônica do contrato, sem espaços (os tipos como na
+ * Cinza, um parâmetro const com "const ", as classes sem o nome do módulo):
+ * "distancia(f64,f64,f64,f64)->f64", "versao()->string", "soma(const list<f64>)->f64",
+ * "acha(dict<string,i32>,string)->i32?", "abre(string)->Arquivo" */
 typedef struct CzFuncao {
     uint32_t    tamanho;      /* sizeof(CzFuncao) */
     const char* assinatura;
     CzImpl      impl;
 } CzFuncao;
+
+/* Um método de uma extern class: args[0] é o objeto (o self), e depois os parâmetros. A
+ * assinatura leva o nome da classe: "Indice.insere(string,f64,f64)->void" */
+typedef struct CzMetodo {
+    uint32_t    tamanho;      /* sizeof(CzMetodo) */
+    const char* assinatura;
+    CzImpl      impl;
+} CzMetodo;
+
+/* Uma extern class. O construtor ("Indice(i32)") recebe em args[0] o objeto novo, ainda vazio, e
+ * nele põe o dado C++ com host->objeto_inicia; a partir daí a runtime cuida da vida do objeto e
+ * chama destroi(dado) quando a última referência some (no fim do programa, os que restarem). */
+typedef struct CzClasse {
+    uint32_t        tamanho;       /* sizeof(CzClasse) */
+    const char*     nome;          /* "Indice" */
+    const char*     assinatura_construtor;
+    CzImpl          construtor;
+    void          (*destroi)(void* dado);
+    uint32_t        n_metodos;
+    const CzMetodo* metodos;
+} CzClasse;
 
 /* O que a runtime oferece à extensão (preenchido por ela; leia `tamanho` antes de usar um campo
  * acrescentado numa versão menor posterior) */
@@ -97,6 +123,34 @@ typedef struct CzHost {
      * for devolvido em *resultado, passa à runtime; senão, é solto quando a chamada acaba.
      * NULL se falhou (o erro já está registrado na chamada). */
     CzRef* (*texto_novo)(CzChamada* c, const char* bytes, size_t n);
+
+    /* As listas. O que se lê de uma lista (um texto, uma lista de dentro) é emprestado até o fim
+     * da chamada. As funções que mudam a lista recusam uma lista recebida num parâmetro const
+     * (ou lida de dentro de uma), e conferem o tipo de cada valor posto. Devolvem 0 (deu certo)
+     * ou outro valor (o erro já registrado na chamada: IndexError, ExtensionError...).
+     * lista_nova: o tipo da lista como na Cinza ("list<i32>", "list<list<string>>"). */
+    int64_t (*lista_tamanho)(const CzRef* lista);
+    int32_t (*lista_le)(CzChamada* c, const CzRef* lista, int64_t i, CzValor* valor);
+    CzRef*  (*lista_nova)(CzChamada* c, const char* tipo);
+    int32_t (*lista_poe)(CzChamada* c, CzRef* lista, int64_t i, const CzValor* valor);
+    int32_t (*lista_acrescenta)(CzChamada* c, CzRef* lista, const CzValor* valor);
+    int32_t (*lista_remove)(CzChamada* c, CzRef* lista, int64_t i);
+
+    /* Os dicts (as mesmas regras das listas). dict_le devolve 1 (achou), 0 (não achou) ou -1
+     * (falhou); dict_item lê a i-ésima entrada, na ordem de inserção. dict_novo: "dict<string,i32>" */
+    int64_t (*dict_tamanho)(const CzRef* dict);
+    int32_t (*dict_le)(CzChamada* c, const CzRef* dict, const CzValor* chave, CzValor* valor);
+    int32_t (*dict_item)(CzChamada* c, const CzRef* dict, int64_t i, CzValor* chave, CzValor* valor);
+    CzRef*  (*dict_novo)(CzChamada* c, const char* tipo);
+    int32_t (*dict_poe)(CzChamada* c, CzRef* dict, const CzValor* chave, const CzValor* valor);
+    int32_t (*dict_remove)(CzChamada* c, CzRef* dict, const CzValor* chave);
+
+    /* Os objetos das extern class. objeto_inicia: no construtor, o dado C++ do objeto novo
+     * (args[0]). objeto_novo: um objeto da classe `classe` (o nome dela no contrato) com o dado,
+     * para devolver (uma função fábrica). objeto_dado: o dado de um objeto, ou NULL. */
+    int32_t (*objeto_inicia)(CzChamada* c, CzRef* objeto, void* dado);
+    CzRef*  (*objeto_novo)(CzChamada* c, const char* classe, void* dado);
+    void*   (*objeto_dado)(const CzRef* objeto);
 } CzHost;
 
 /* O que a extensão oferece à runtime (devolvido por cz_extensao_1; vive até o fim do processo) */
@@ -107,8 +161,8 @@ typedef struct CzExtensao {
     const char*     nome;           /* o do `nativo` do czm.mod: "geo" */
     uint32_t        n_funcoes;
     const CzFuncao* funcoes;
-    uint32_t        n_classes;      /* fase 3 (extern class): 0 */
-    const void*     classes;
+    uint32_t        n_classes;
+    const CzClasse* classes;
 } CzExtensao;
 
 /* O ponto de entrada (a versão principal da ABI no nome) */

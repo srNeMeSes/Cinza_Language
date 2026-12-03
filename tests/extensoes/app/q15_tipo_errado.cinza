@@ -4,4 +4,4 @@ import geo;
 fn main() {
   print(geo.tipo_errado());
 }
-// expect-error: ExtensionError: geo.tipo_errado: a extensão devolveu f64, e o contrato diz i32
+// expect-error: ExtensionError: geo.tipo_errado: a extensão devolveu f64, e o tipo é i32

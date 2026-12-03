@@ -716,15 +716,27 @@ extern "C" const void* cz_desc_struct(const char* nome, const char* const* campo
     return r;
 }
 
+// bandeiras: 1 = rastreia (Q11), 2 = extern class (Q15)
 extern "C" const void* cz_desc_classe(const char* nome, std::uint32_t indice, std::uint32_t campos,
-                                      std::uint32_t rastreia) noexcept {
+                                      std::uint32_t bandeiras) noexcept {
     const void* r = nullptr;
     fronteira([&] {
-        descs_classe.push_back(std::make_unique<CzClasseDesc>(CzClasseDesc{nome, indice, campos, rastreia != 0}));
+        descs_classe.push_back(std::make_unique<CzClasseDesc>(
+            CzClasseDesc{nome, indice, campos, (bandeiras & 1) != 0, (bandeiras & 2) != 0}));
         r = descs_classe.back().get();
     });
     return r;
 }
+
+namespace cinza {
+// Q15: o descritor de uma classe pelo nome completo ("geo::Indice"): o objeto que uma função da
+// extensão cria (host->objeto_novo)
+const CzClasseDesc* descClassePorNome(const std::string& nome) {
+    for (const auto& d : descs_classe)
+        if (d->nome == nome) return d.get();
+    return nullptr;
+}
+}  // namespace cinza
 
 extern "C" const void* cz_desc_enum(const char* nome, const char* const* valores, std::uint64_t n) noexcept {
     const void* r = nullptr;

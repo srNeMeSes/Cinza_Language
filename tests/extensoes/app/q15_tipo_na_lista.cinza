@@ -1,0 +1,8 @@
+// Q15: o host confere o tipo de cada valor que a extensão põe numa coleção
+import geo;
+
+fn main() {
+  list<i32> l = [1];
+  geo.tipo_lista_errado(l);
+}
+// expect-error: ExtensionError: geo.tipo_lista_errado: lista_acrescenta: veio f64, e o tipo é i32

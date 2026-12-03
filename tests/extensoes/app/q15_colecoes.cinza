@@ -1,0 +1,25 @@
+// Q15, fase 3: listas, dicts e opcionais na fronteira, nos dois sentidos; uma list sem const é
+// compartilhada (a mudança feita pelo C++ aparece aqui)
+import geo;
+
+fn main() {
+  print(geo.soma_lista([1.5ff, 2.5ff, 3.ff]));
+  list<i32> l = [1, 2, 3];
+  geo.dobra(l);
+  print(l);
+  list<string> ps = geo.palavras("  o rato roeu   a roupa do rei  ");
+  print(ps, ps.size());
+  dict<string, i32> d = geo.conta(["a", "b", "a", "c", "a"]);
+  print(d, geo.busca(d, "a") else -1, geo.busca(d, "z") else -1);
+  print(geo.chaves(d));
+  print(geo.talvez(null), geo.talvez(5), geo.talvez(-2));
+  list<list<i32>> m = geo.matriz(3);
+  print(m, m[2][1]);
+}
+// expect: 7
+// expect: [2, 4, 6, -1]
+// expect: ["o", "rato", "roeu", "a", "roupa", "do", "rei"] 7
+// expect: {"a": 3, "b": 1, "c": 1} 3 -1
+// expect: ["a", "b", "c"]
+// expect: nada positivo não positivo
+// expect: [[0, 1, 2], [3, 4, 5], [6, 7, 8]] 7

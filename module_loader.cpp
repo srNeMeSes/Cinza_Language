@@ -374,19 +374,25 @@ long ModuleLoader::visit(const std::string& path, const std::string& display,
 
     // Q15: cada extern fn liga-se à extensão em C++ do projeto do arquivo (o 'nativo' do czm.mod)
     for (const auto& s : mod.program->statements) {
-        if (s->node_kind != NodeKind::FunctionDecl) continue;
-        auto* fn = static_cast<FunctionDecl*>(s.get());
-        if (!fn->is_extern) continue;
+        FunctionDecl* fn = s->node_kind == NodeKind::FunctionDecl ? static_cast<FunctionDecl*>(s.get()) : nullptr;
+        ClassDecl* cls = s->node_kind == NodeKind::ClassDecl ? static_cast<ClassDecl*>(s.get()) : nullptr;
+        if (!(fn && fn->is_extern) && !(cls && cls->is_extern)) continue;
         const std::string ext = projeto == SEM_PROJETO ? std::string() : projetos[projeto].nativo;
         if (ext.empty()) {
             diagnostics().report("SemanticError",
-                                 "'extern fn " + fn->name + "' só existe num projeto com uma extensão em C++: "
-                                 "declare-a no czm.mod do projeto (nativo nome); a biblioteca fica em "
-                                 "nativo/nome" + extensaoDaBiblioteca() + ", ao lado do czm.mod",
-                                 fn->token.loc());
+                                 std::string(fn ? "'extern fn " + fn->name : "'extern class " + cls->class_name) +
+                                     "' só existe num projeto com uma extensão em C++: declare-a no czm.mod do "
+                                     "projeto (nativo nome); a biblioteca fica em nativo/nome" +
+                                     extensaoDaBiblioteca() + ", ao lado do czm.mod",
+                                 s->token.loc());
             return -1;
         }
-        fn->biblioteca = ext;
+        if (fn) fn->biblioteca = ext;
+        if (cls) {   // os métodos levam a biblioteca também (a chamada vai pela ponte)
+            cls->biblioteca = ext;
+            for (const auto& mt : cls->pub_methods)
+                if (mt->node_kind == NodeKind::FunctionDecl) static_cast<FunctionDecl*>(mt.get())->biblioteca = ext;
+        }
         registraBiblioteca(ext, projetos[projeto].raiz);
     }
 

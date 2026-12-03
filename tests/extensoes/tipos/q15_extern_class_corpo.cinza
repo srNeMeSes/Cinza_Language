@@ -1,0 +1,11 @@
+// Q15: o construtor de uma extern class não tem corpo
+extern class Caixa {
+  pub {
+    Caixa() {
+    }
+  }
+}
+
+fn main() {
+}
+// expect-error: 4:13: SyntaxError: O construtor de uma extern class não tem corpo

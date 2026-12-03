@@ -1235,7 +1235,7 @@ struct Emissor::Impl {
             LLVMValueRef d = chamaRt(rt("cz_desc_classe", tPtr, {tPtr, tI32, tI32, tI32}),
                                      {textoC(m.classes[i].nome, "cz.dc." + std::to_string(i) + ".nome"),
                                       ci32(static_cast<std::int64_t>(i)), ci32(m.classes[i].campos),
-                                      ci32(m.classes[i].rastreia ? 1 : 0)});
+                                      ci32((m.classes[i].rastreia ? 1 : 0) | (m.classes[i].externa ? 2 : 0))});
             LLVMBuildStore(b, d, descs_classe[i]);
         }
         for (std::size_t i = 0; i < m.enums.size(); ++i) {

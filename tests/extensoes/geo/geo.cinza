@@ -16,3 +16,41 @@ pub extern fn nao_finito() -> f64;
 pub extern fn tipo_errado() -> i32;
 pub extern fn texto_invalido() -> string;
 pub extern fn nada(string s);
+
+// fase 3: coleções, opcionais, const
+pub extern fn soma_lista(const list<f64> l) -> f64;
+pub extern fn dobra(list<i32> l);
+pub extern fn mexe_const(const list<i32> l);
+pub extern fn palavras(string s) -> list<string>;
+pub extern fn conta(const list<string> l) -> dict<string, i32>;
+pub extern fn busca(const dict<string, i32> d, string k) -> i32?;
+pub extern fn chaves(const dict<string, i32> d) -> list<string>;
+pub extern fn talvez(i32? x) -> string;
+pub extern fn fora(const list<i32> l) -> i32;
+pub extern fn tipo_lista_errado(list<i32> l);
+pub extern fn matriz(i32 n) -> list<list<i32>>;
+
+// fase 3: as extern class (o estado fica no C++; a runtime cuida da vida dos objetos)
+pub interface Valor {
+  fn valor() -> i32;
+}
+
+pub extern class Contador : Valor {
+  pub {
+    Contador(string nome);
+    fn soma(i32 n);
+    fn valor() -> i32;
+    fn nome() -> string;
+  }
+}
+
+pub extern class SemNew {
+  pub {
+    fn x() -> i32;
+  }
+}
+
+pub extern fn novo_contador(string nome) -> Contador;
+pub extern fn total(const list<Contador> cs) -> i32;
+pub extern fn destruidos() -> i32;
+pub extern fn cria_sem_new() -> SemNew;

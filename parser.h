@@ -181,7 +181,7 @@ private:
     StmtPtr parseReturnStatement();
     StmtPtr parseBlockStatement();
     StmtPtr parseFunctionDeclaration(bool metodo = false, bool externa = false);   // Q15: extern fn
-    StmtPtr parseClassDeclaration();   // class Name { fields... pub { methods... } }
+    StmtPtr parseClassDeclaration(bool externa = false);   // class Name { fields... pub { methods... } }; Q15: extern class
     
     // ========================================================================
     // PARSING DE DECLARAÇÕES DE FUNÇÃO

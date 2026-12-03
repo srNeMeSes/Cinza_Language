@@ -10,3 +10,7 @@ fn main() {
 // expect-error: a extensão registra soma(i32,i64)->i64
 // expect-error: o contrato declara extra()->i32, e a extensão não registra 'extra'
 // expect-error: ela registra distancia(f64,f64,f64,f64)->f64, que o contrato não declara
+// expect-error: o contrato declara Contador(i32)
+// expect-error: a extensão registra Contador(string)
+// expect-error: o contrato declara Contador.soma(i64)->void
+// expect-error: ela registra Contador.valor()->i32, que o contrato não declara

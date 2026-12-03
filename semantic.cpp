@@ -823,6 +823,8 @@ void SemanticAnalyzer::registerClass(const ClassDecl& cls, bool simbolo) {
     ClassInfo info;
     info.name = cls.class_name;
     info.line = cls.token.line;
+    info.externa = cls.is_extern;   // Q15
+    info.tem_construtor = cls.constructor != nullptr;
 
     // class X : Forma — a relação vale já no pré-registro (para qualquer função
     // aceitar X onde se pede Forma); a conferência dos métodos vem na análise
@@ -2839,23 +2841,14 @@ void SemanticAnalyzer::analyzeFunctionDecl(FunctionDecl* stmt) {
 
     if (stmt->is_extern) {
         // Q15: só a assinatura (a implementação é da extensão em C++), com os tipos que a ABI 1
-        // leva nesta fase: os números, bool e string (e void no retorno)
-        auto simples = [](TypeRef t) {
-            return t->is(TK::I32) || t->is(TK::I64) || t->is(TK::F32) || t->is(TK::F64) || t->is(TK::Bool) ||
-                   t->is(TK::String);
-        };
-        const std::string dica = ": uma extern fn recebe e devolve só i32, i64, f32, f64, bool e string (as "
-                                 "coleções, os opcionais e os objetos vêm numa fase seguinte das extensões)";
+        // leva (extensoes/DESENHO.md 4.2)
+        const std::string quem = "'extern fn " + stripModulePrefixes(stmt->name) + "'";
         for (const auto& param : stmt->parameters)
-            if (!simples(typeOf(param.type.get())))
-                throwError("O parâmetro '" + param.name + "' de 'extern fn " + stripModulePrefixes(stmt->name) +
-                               "' tem o tipo '" + typeOf(param.type.get())->str() + "'" + dica,
-                           param.token);
-        if (!ret_type->is(TK::Void) && !simples(ret_type))
-            throwError("O retorno de 'extern fn " + stripModulePrefixes(stmt->name) + "' tem o tipo '" +
-                           ret_type->str() + "'" + dica,
-                       stmt->return_type && stmt->return_type->token.line > 0 ? stmt->return_type->token
-                                                                              : stmt->token);
+            confereTipoExterno(typeOf(param.type.get()), "O parâmetro '" + param.name + "' de " + quem, param.token);
+        if (!ret_type->is(TK::Void))
+            confereTipoExterno(ret_type, "O retorno de " + quem,
+                               stmt->return_type && stmt->return_type->token.line > 0 ? stmt->return_type->token
+                                                                                      : stmt->token);
         if (stmt->return_const)
             throwError("Uma extern fn não devolve const: o valor que vem da extensão é novo", stmt->token);
         if (stripModulePrefixes(stmt->name) == "main")
@@ -3113,6 +3106,10 @@ void SemanticAnalyzer::analisaConstrutor(ClassDecl* stmt) {
             throwError(constClassMessage(p.resolved_type), param.token);
 
         symbol_table.declare(p, param.token);
+        if (stmt->is_extern)   // Q15
+            confereTipoExterno(p.resolved_type, "O parâmetro '" + param.name + "' do construtor da extern class '" +
+                                                    stripModulePrefixes(stmt->class_name) + "'",
+                               param.token);
     }
 
     // Analisa o corpo do construtor
@@ -4376,6 +4373,11 @@ TypeRef SemanticAnalyzer::analyzeNew(NewExpr* expr) {
     if (interface_table.count(expr->class_name))
         throwError("A interface '" + stripModulePrefixes(expr->class_name) + "' não pode ser "
                    "instanciada: crie o objeto de uma classe que a cumpra.", expr->token);
+    // Q15: uma extern class sem construtor só tem os objetos que as funções da extensão criam
+    if (auto ext = class_table.find(expr->class_name);
+        ext != class_table.end() && ext->second.externa && !ext->second.tem_construtor)
+        throwError("A extern class '" + stripModulePrefixes(expr->class_name) + "' não tem construtor: os objetos "
+                   "dela vêm das funções da extensão", expr->token);
     // N5: new Par[i32, string](...) cria a cópia; o nome dela fica no lugar do genérico
     if (!expr->tipos_resolvidos) {
         auto g = structs_genericos.find(expr->class_name);
@@ -4803,6 +4805,35 @@ TypeRef SemanticAnalyzer::analyzeTernary(TernaryExpr* expr, TypeRef expected) {
     coerceInPlace(expr->if_true, comum);
     coerceInPlace(expr->if_false, comum);
     return expr->resolved_type = comum;
+}
+
+// Q15: os tipos que atravessam a fronteira de uma extensão: os números, bool, string, T? (de um
+// desses), list e dict deles (a chave do dict: i32, i64, string ou bool) e os objetos de uma extern
+// class. Struct, pair, enum, classe da Cinza e interface não atravessam (DESENHO.md 4.2)
+bool SemanticAnalyzer::tipoDeExtensao(TypeRef t, int prof) const {
+    if (!t || prof > 16) return false;
+    if (t->is(TK::I32) || t->is(TK::I64) || t->is(TK::F32) || t->is(TK::F64) || t->is(TK::Bool) || t->is(TK::String))
+        return true;
+    if (t->is(TK::Optional)) return !t->elem()->is(TK::Optional) && tipoDeExtensao(t->elem(), prof + 1);
+    if (t->is(TK::List)) return tipoDeExtensao(t->elem(), prof + 1);
+    if (t->is(TK::Dict)) {
+        const TypeRef k = t->key();
+        return (k->is(TK::I32) || k->is(TK::I64) || k->is(TK::String) || k->is(TK::Bool)) &&
+               tipoDeExtensao(t->value(), prof + 1);
+    }
+    if (t->is(TK::Class)) {
+        auto it = class_table.find(t->name);
+        return it != class_table.end() && it->second.externa;
+    }
+    return false;
+}
+
+void SemanticAnalyzer::confereTipoExterno(TypeRef t, const std::string& onde, const Token& tok) const {
+    if (tipoDeExtensao(t)) return;
+    throw SemanticError(onde + " tem o tipo '" + t->str() + "', que não atravessa a fronteira de uma extensão: "
+                        "valem i32, i64, f32, f64, bool, string, T? de um deles, list e dict deles (a chave do dict: "
+                        "i32, i64, string ou bool) e os objetos de uma extern class",
+                        tok);
 }
 
 void SemanticAnalyzer::coerceInPlace(ExprPtr& slot, TypeRef target) {

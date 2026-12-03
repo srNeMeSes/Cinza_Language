@@ -15,8 +15,8 @@ modulo        = "module" nome { "." nome } ";" ;        (* o nome do arquivo: se
 import        = "import" nome { "." nome } [ "as" nome ] ";" ;
                 (* todos os imports vêm antes de qualquer declaração *)
 
-declaracao    = [ "pub" ] ( funcao | funcaoExterna | classe | struct | enum | interface | erro
-                          | constGlobal ) ;
+declaracao    = [ "pub" ] ( funcao | funcaoExterna | classe | classeExterna | struct | enum
+                          | interface | erro | constGlobal ) ;
 
 constGlobal   = "const" tipo nome "=" expressao ";" ;
                 (* no nível superior só há const: não existem variáveis globais mutáveis *)
@@ -37,6 +37,11 @@ membroClasse  = campo
               | "pub" "{" { funcao | construtor } "}" ;  (* métodos públicos e construtor *)
 construtor    = nome "(" [ parametros ] ")" bloco ;
                 (* nome igual ao da classe; no máximo um construtor *)
+classeExterna = "extern" "class" nome [ ":" nomeTipo { "," nomeTipo } ]
+                "{" "pub" "{" { metodoExterno | construtorExterno } "}" "}" ;
+                (* sem campos: o estado fica na extensão em C++; seção 4.12 *)
+metodoExterno = "fn" nome "(" [ parametros ] ")" [ "->" tipo ] ";" ;
+construtorExterno = nome "(" [ parametros ] ")" ";" ;
 campo         = tipo nome [ "=" expressao ] ";" ;
                 (* sem "=": list<T> e dict<K, V> nascem vazios e T? nasce null; qualquer outro
                    campo é obrigatório — na classe o construtor o atribui (seção 4.6), no

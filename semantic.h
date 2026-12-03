@@ -152,6 +152,8 @@ struct ClassInfo {  // informações de classes
     std::vector<TypeRef>               ctor_param_types;  // vazio = sem construtor
     std::vector<bool>                  ctor_param_const;  // Q7: parâmetro const do construtor
     int                                line = 0;
+    bool                               externa = false;   // Q15: extern class (implementada em C++)
+    bool                               tem_construtor = false;
 };
 
 // ============================================================================
@@ -307,6 +309,9 @@ private:
     void checkStructCycles();
     void checkConstructionCycles(const std::vector<ModuleUnit>& units);
     TypeRef analyzeElse(ElseExpr* expr, TypeRef expected);   // Q1b
+    // Q15: um tipo que atravessa a fronteira de uma extensão em C++ (extensoes/DESENHO.md 4.2)
+    bool tipoDeExtensao(TypeRef t, int prof = 0) const;
+    void confereTipoExterno(TypeRef t, const std::string& onde, const Token& tok) const;
     TypeRef analyzeTernary(TernaryExpr* expr, TypeRef expected);   // Q14: (c) ? a else b
     // Q1f: os const globais são calculados na compilação (o valor inicial já é uma expressão
     // constante): o valor de cada um, pelo slot global; nullopt numa expressão com enum (que não

@@ -1,0 +1,7 @@
+// Q15: um índice fora da lista, lido pela extensão, é o IndexError da Cinza, na linha da chamada
+import geo;
+
+fn main() {
+  print(geo.fora([1, 2]));
+}
+// expect-error: q15_indice.cinza:5:9: IndexError: índice 99 fora dos limites (tamanho: 2)
