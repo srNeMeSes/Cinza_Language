@@ -695,7 +695,7 @@
           "match": "\\+|-|\\*|/|%"
         },
         {
-          "comment": "T?: o tipo opcional",
+          "comment": "T?: o tipo opcional; (c) ? a else b: o ternário",
           "name": "keyword.operator.optional.cinza",
           "match": "\\?"
         },

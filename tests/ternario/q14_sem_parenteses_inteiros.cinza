@@ -1,0 +1,6 @@
+// Q14: (a) + (b) não é um grupo só: a condição inteira vai entre parênteses
+fn main() {
+  i32 n = 5;
+  i32 x = (n) + (n) > 3 ? 1 else 2;
+}
+// expect-error: 4:25: SyntaxError: A condição do ternário vai entre parênteses

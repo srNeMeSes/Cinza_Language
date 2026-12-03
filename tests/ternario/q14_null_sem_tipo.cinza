@@ -1,0 +1,6 @@
+// Q14: com null de um lado, o tipo opcional vem da declaração
+fn main() {
+  i32 n = 5;
+  var x = (n > 3) ? 1 else null;
+}
+// expect-error: 4:19: SemanticError: Os dois valores do ternário têm tipos incompatíveis: 'i32' e 'null'. Com null de um lado, declare o tipo opcional

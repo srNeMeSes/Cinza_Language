@@ -1,0 +1,9 @@
+// Q14: um ternário dá um valor: ramo void é erro (para escolher a ação, um if/else)
+fn f() {
+}
+
+fn main() {
+  i32 n = 5;
+  (n > 3) ? f() else f();
+}
+// expect-error: 7:13: SemanticError: O valor verdadeiro do ternário: a expressão é 'void'

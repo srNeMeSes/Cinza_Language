@@ -194,14 +194,17 @@ achou em 1
 - **O `try`** precisa de ao menos um `except` ou de um `finally`; cada `except` nomeia o tipo do
   erro e a variável (capítulo 14).
 - **`yield`** só existe no bloco de um `else` de expressão (capítulo 11).
-- **O que não existe**: `switch`, `do`/`while`, o ternário `?:`, `goto`. Cada um tem uma mensagem
-  que diz o que usar no lugar.
+- **O que não existe**: `switch`, `do`/`while`, `goto`, o ternário do C `c ? a : b` (o da Cinza é
+  `(c) ? a else b`). Cada um tem uma mensagem que diz o que usar no lugar.
 
 ## A.4 Expressões
 
 ```ebnf
 expressao     = senao ;
-senao         = ou [ "else" ( bloco | senao ) ] ;        (* o opcional: seção 3.10 *)
+senao         = ternario
+              | ou [ "else" ( bloco | senao ) ] ;        (* o opcional: seção 3.10 *)
+ternario      = grupo "?" ou "else" senao ;              (* seção 5.3; depois do else, não "{" *)
+grupo         = "(" expressao ")" ;
 ou            = e { ( "||" | "or" ) e } ;
 e             = igualdade { ( "&&" | "and" ) igualdade } ;
 igualdade     = comparacao { ( "==" | "!=" ) comparacao } ;
@@ -243,7 +246,12 @@ Notas:
 - **Cada regra chama a seguinte**: `ou` é feita de `e`s, que são feitas de `igualdade`s, e assim
   até o `primario`. É assim que a gramática diz a precedência — quanto mais embaixo, mais forte a
   ligação. A tabela e os casos que pegam desprevenido estão no apêndice B.
-- **`else` é a ligação mais fraca**: `x else 0 + 1` é `x else (0 + 1)`.
+- **`else` é a ligação mais fraca**: `x else 0 + 1` é `x else (0 + 1)`, e `(c) ? 1 else 2 + 3` é
+  `(c) ? 1 else (2 + 3)`.
+- **O ternário** (capítulo 3): a condição é um `grupo`, um parêntese inteiro; o primeiro valor é um
+  `ou`, então outro ternário ou um `else` de opcional ali vai entre parênteses; o segundo encadeia
+  (`(a) ? x else (b) ? y else z`). Depois do `else` do ternário não vem `{`, que abriria um bloco:
+  um par ali se escreve `else ({1, 2})`.
 - **`new`** cria um objeto (com os argumentos do construtor) ou um struct (com os campos pelo nome,
   `new Ponto(x: 1, y: 2)`) (capítulos 9 e 12).
 - **`cast<T>(x)`** converte entre os números e para texto (capítulo 2).

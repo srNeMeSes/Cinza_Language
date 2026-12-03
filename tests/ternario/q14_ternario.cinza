@@ -1,0 +1,49 @@
+// Q14: o ternário — (condição) ? a else b: só o ramo escolhido roda; o tipo é o dos elementos de
+// uma lista (o esperado, ou o comum, alargando na família); encadeia à direita; vale em const
+import Strings;
+
+const bool DEPURA = false;
+const i32 LIMITE = (DEPURA) ? 10 else 1000;
+
+fn efeito(string nome, i32 v) -> i32 {
+  print("avaliou", nome);
+  return v;
+}
+
+fn classe(i32 n) -> string {
+  return (n < 0) ? "negativo" else (n == 0) ? "zero" else "positivo";
+}
+
+fn main() {
+  i32 n = 5;
+  string s = (n > 3) ? "grande" else "pequeno";
+  print(s, LIMITE);
+  print(classe(-2), classe(0), classe(7));
+  i64 x = (n > 3) ? n else 10000000000;
+  var y = (n > 9) ? n else 10000000000;
+  print(x, y, type(y));
+  print((n > 3) ? efeito("a", 1) else efeito("b", 2));
+  i32? talvez = (n > 9) ? 1 else null;
+  print(talvez else -1);
+  list<i32> l = (n > 3) ? [1, 2] else [3];
+  print(l, (l.size() > 5) ? l[5] else 0, (l.size() > 1) ? Strings.upper("sim") else "não");
+  string? nome = null;
+  print((n > 3) ? (nome else "anônimo") else "x", (n > 9) ? "a" else nome else "b");
+  pair<i32, string> p = (n > 3) ? {1, "um"} else ({2, "dois"});
+  print(p, (n > 3) ? 1 else 2 + 3, (n < 3) ? 1 else 2 + 3);
+  i32 total = 0;
+  for (i32 i in range(0, 10)) {
+    total += (i % 2 == 0) ? i else 0;
+  }
+  print(total, (total > 10 and n > 3) ? "ambos" else "não");
+}
+// expect: grande 1000
+// expect: negativo zero positivo
+// expect: 5 10000000000 i64
+// expect: avaliou a
+// expect: 1
+// expect: -1
+// expect: [1, 2] 0 SIM
+// expect: anônimo b
+// expect: {1, "um"} 1 5
+// expect: 20 ambos

@@ -541,6 +541,13 @@ private:
                 if (el->block) stmt(el->block.get());
                 break;
             }
+            case NodeKind::Ternary: {
+                auto* t = static_cast<TernaryExpr*>(e);
+                expr(t->condition.get());
+                expr(t->if_true.get());
+                expr(t->if_false.get());
+                break;
+            }
             default: break;
         }
     }

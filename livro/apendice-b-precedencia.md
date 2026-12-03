@@ -10,7 +10,7 @@ Do que liga mais fraco (1) ao que liga mais forte (9):
 
 | Nível | Operadores | Associa | Exemplo | Lido como |
 |-------|------------|---------|---------|-----------|
-| 1 | `else` (opcional) | à direita | `a else b else 0` | `a else (b else 0)` |
+| 1 | `else` (opcional) e o ternário `(c) ? a else b` | à direita | `(p) ? 1 else (q) ? 2 else 3` | `(p) ? 1 else ((q) ? 2 else 3)` |
 | 2 | `or` `\|\|` | à esquerda | `a or b and c` | `a or (b and c)` |
 | 3 | `and` `&&` | à esquerda | `a and b == c` | `a and (b == c)` |
 | 4 | `==` `!=` | à esquerda | `x + 1 == y` | `(x + 1) == y` |
@@ -72,6 +72,21 @@ fn main() {
 
 Para somar 1 ao resultado, os parênteses vão em volta do `else`: `(x else 0) + 1`. E vários `else`
 seguidos associam à direita: o primeiro valor que existir.
+
+O ternário (capítulo 3) fica no mesmo nível, com a mesma regra: o segundo valor vai até onde a
+expressão vai. `(c) ? 1 else 2 + 3` é `(c) ? 1 else (2 + 3)`, e para somar ao resultado, parênteses
+em volta do ternário inteiro:
+
+```cinza
+fn main() {
+  bool c = true;
+  print((c) ? 1 else 2 + 3, ((c) ? 1 else 2) + 3);
+}
+```
+
+```saida
+1 4
+```
 
 ## B.4 Os casos que pegam desprevenido
 

@@ -5,6 +5,7 @@
 - usar os operadores aritméticos, de comparação, de igualdade e lógicos, e prever o tipo do
   resultado;
 - explicar a divisão inteira e o sinal do resto;
+- escolher entre dois valores com o ternário, `(condição) ? a else b`;
 - ler uma expressão pela tabela de precedência;
 - dizer em que ordem as partes de uma expressão e de uma atribuição são avaliadas.
 
@@ -15,7 +16,7 @@
 Os operadores da Cinza são os que você já conhece de C, Java ou Python, com menos variações e
 nenhuma conversão escondida. Cada um vale para um conjunto definido de tipos, e o compilador
 recusa o resto — inclusive os operadores que outras linguagens têm e a Cinza não (o fim da seção
-3.7 lista quais).
+3.8 lista quais).
 
 ## 3.1 Aritmética: `+ - * / %`
 
@@ -397,7 +398,97 @@ dupla.cinza:3:14: SyntaxError: Uma atribuição não é uma expressão na Cinza 
 > atribuição dentro de expressão, ele não tem como acontecer; e cada instrução muda no máximo uma
 > coisa, o que facilita ler.
 
-## 3.7 Precedência
+## 3.7 O ternário: `(condição) ? a else b`
+
+Para escolher entre dois valores numa expressão, o **ternário**: se a condição é `true`, o resultado
+é o primeiro valor; senão, o segundo.
+
+```cinza
+fn main() {
+  i32 n = 5;
+  string tamanho = (n > 3) ? "grande" else "pequeno";
+  print(tamanho, (n % 2 == 0) ? "par" else "ímpar");
+}
+```
+
+```saida
+grande ímpar
+```
+
+A forma é a do C, com duas diferenças, as duas de propósito: **a condição vai entre parênteses**,
+como no `if`, e os dois valores se separam com **`else`**, não com `:`. Lido em voz alta, `(n > 3) ?
+"grande" else "pequeno"` diz o que faz. A forma do C é recusada, com a da Cinza na mensagem:
+
+```cinza escolha.cinza
+fn main() {
+  i32 n = 5;
+  string s = n > 3 ? "grande" : "pequeno";
+}
+```
+
+```erro
+escolha.cinza:3:20: SyntaxError: A condição do ternário vai entre parênteses: (condição) ? valor else outro (token: '?')
+```
+
+**Só o valor escolhido é avaliado.** Como no curto-circuito do `and` e do `or`, o outro lado nem
+roda — o que permite proteger uma conta ou um índice:
+
+```cinza
+fn main() {
+  list<i32> l = [10, 20];
+  i32 i = 5;
+  i32 total = 0;
+  print((i < l.size()) ? l[i] else -1, (total > 0) ? 100 / total else 0);
+}
+```
+
+```saida
+-1 0
+```
+
+**O tipo é o dos dois valores.** Eles precisam combinar como os elementos de uma lista (capítulo 7):
+o mesmo tipo, ou números da mesma família, e então o resultado é o mais largo (`i32` e `i64` dão
+`i64`). Entre famílias, um `cast` (capítulo 2). Com a variável declarada, vale o tipo dela:
+
+```cinza
+fn main() {
+  i32 n = 5;
+  var grande = (n > 3) ? n else 10000000000;
+  i64 pequeno = (n > 3) ? 1 else 2;
+  print(grande, type(grande), pequeno, type(pequeno));
+}
+```
+
+```saida
+5 i64 1 i64
+```
+
+**Vários casos encadeiam pelo `else`**, que associa à direita — como um `else if`:
+
+```cinza
+fn sinal(i32 n) -> string {
+  return (n < 0) ? "negativo" else (n == 0) ? "zero" else "positivo";
+}
+
+fn main() {
+  print(sinal(-3), sinal(0), sinal(8));
+}
+```
+
+```saida
+negativo zero positivo
+```
+
+Um ternário **no lugar do primeiro valor** precisa de parênteses — `(a) ? ((b) ? x else y) else z` —
+para nenhum `else` ficar ambíguo. E o ternário dá um **valor**: os dois lados precisam ter um.
+Para escolher entre duas ações (duas chamadas que não devolvem nada), o lugar é o `if`/`else` do
+capítulo 4.
+
+> **Vindo de outra linguagem.** É o `cond ? a : b` do C, do Java, do C# e do JavaScript, e o
+> `a if cond else b` do Python — com a condição na frente, como no C, e o `else` do Python no lugar
+> dos dois-pontos.
+
+## 3.8 Precedência
 
 Da **maior** para a **menor** precedência (quem está mais acima se liga primeiro):
 
@@ -411,7 +502,7 @@ Da **maior** para a **menor** precedência (quem está mais acima se liga primei
 | igualdade | `==` `!=` | à esquerda |
 | "e" lógico | `&&` `and` | à esquerda |
 | "ou" lógico | `\|\|` `or` | à esquerda |
-| opcional | `x else y` (capítulo 11) | **à direita** |
+| ternário e opcional | `(c) ? a else b`, `x else y` (capítulo 11) | **à direita** |
 
 ```cinza
 fn main() {
@@ -454,22 +545,11 @@ compilador reconhece a tentativa e diz o que usar:
 |----------------------|----------|
 | `x++`, `--x` | `x += 1`, `x -= 1` |
 | `2 ** 10` | `Math.pow(2.ff, 10.ff)` (capítulo 21) |
-| `cond ? a : b` | um `if`/`else` (capítulo 4) |
+| `cond ? a : b` | `(cond) ? a else b` (seção 3.7) |
 | `a & b`, `a \| b`, `a ^ b`, `~a` | não há operadores de bits |
 | `a = b = 0`, `if (x = f())` | uma atribuição por instrução |
 
-```cinza escolha.cinza
-fn main() {
-  i32 n = 5;
-  string s = n > 3 ? "grande" : "pequeno";
-}
-```
-
-```erro
-escolha.cinza:3:20: SyntaxError: A Cinza não tem o operador ternário (condição ? a : b): use um if/else (token: '?')
-```
-
-## 3.8 Ordem de avaliação
+## 3.9 Ordem de avaliação
 
 As partes de uma expressão são avaliadas **da esquerda para a direita**, sempre — operandos,
 argumentos de uma chamada e elementos de um literal. A precedência decide como as partes se
@@ -640,8 +720,10 @@ Repare em:
 - `< <= > >=` entre números da mesma família ou entre textos (pelos code points); não encadeiam.
   `==` compara valores — e, em objetos de classe, a identidade.
 - `and`/`&&`, `or`/`||`, `not`/`!` só sobre `bool`, com curto-circuito.
-- `+` com texto concatena; `op=` exige que o resultado caiba no alvo. Sem `++`, `**`, ternário,
-  operadores de bits nem atribuição dentro de expressão.
+- `+` com texto concatena; `op=` exige que o resultado caiba no alvo. Sem `++`, `**`, operadores
+  de bits nem atribuição dentro de expressão.
+- `(condição) ? a else b` escolhe um valor: a condição entre parênteses, só o lado escolhido
+  avaliado, o tipo como o dos elementos de uma lista; encadeia pelo `else`.
 - Tudo é avaliado da esquerda para a direita; numa atribuição, o alvo antes do valor.
 
 ## Exercícios

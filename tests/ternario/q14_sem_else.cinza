@@ -1,0 +1,6 @@
+// Q14: o ternário precisa dos dois valores
+fn main() {
+  i32 n = 5;
+  string s = (n > 3) ? "grande";
+}
+// expect-error: 4:32: SyntaxError: Esperado 'else' depois do valor verdadeiro do ternário

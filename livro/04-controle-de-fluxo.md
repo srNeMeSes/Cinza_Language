@@ -38,6 +38,10 @@ fn main() {
 negativo zero positivo
 ```
 
+(Quando cada caminho só escolhe um valor, como aqui, o ternário da seção 3.7 diz o mesmo numa
+expressão: `return (n < 0) ? "negativo" else (n == 0) ? "zero" else "positivo";`. O `if` é para
+quando os caminhos **fazem** coisas diferentes.)
+
 A condição vai entre parênteses e precisa ser um `bool` (seção 3.4). O corpo é **sempre um bloco
 entre chaves**, mesmo com uma instrução só:
 

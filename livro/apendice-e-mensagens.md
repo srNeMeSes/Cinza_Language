@@ -208,7 +208,7 @@ SyntaxError: 'total' deve ser inicializado na declaração.
 Use: i32 total = 0;
 ```
 
-**Uma forma de outra linguagem.** `def`, `elif`, `catch`, `++`, `switch`, o ternário... cada uma tem
+**Uma forma de outra linguagem.** `def`, `elif`, `catch`, `++`, `switch`, o `c ? a : b`... cada uma tem
 uma mensagem que diz o que usar; a lista está no apêndice C.
 
 ## E.4 Módulos

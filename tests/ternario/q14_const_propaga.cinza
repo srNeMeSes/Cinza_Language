@@ -1,0 +1,8 @@
+// Q14: o const passa pelo ternário: const só vai para const
+fn main() {
+  i32 n = 5;
+  const list<i32> base = [1, 2];
+  list<i32> l = [9];
+  list<i32> m = (n > 3) ? base else l;
+}
+// expect-error: 6:13: SemanticError: 'm' não pode receber 'base', que é const

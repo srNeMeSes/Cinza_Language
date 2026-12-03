@@ -1,0 +1,7 @@
+// Q14: os dois valores seguem a regra dos elementos de uma lista: o mesmo tipo, ou o mais largo da
+// mesma família; entre famílias, um cast
+fn main() {
+  i32 n = 5;
+  var x = (n > 3) ? 1 else 2.5ff;
+}
+// expect-error: 5:19: SemanticError: Os dois valores do ternário têm tipos incompatíveis: 'i32' e 'f64'

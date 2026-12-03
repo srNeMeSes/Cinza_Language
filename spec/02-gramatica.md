@@ -111,11 +111,15 @@ dentro de `class`).
 
 ## 2.4 Expressões
 
-Da menor para a maior precedência; os operadores binários associam à esquerda, menos o `else`.
+Da menor para a maior precedência; os operadores binários associam à esquerda, menos o `else` e o
+ternário.
 
 ```ebnf
 expressao     = senao ;
-senao         = ou [ "else" ( bloco | senao ) ] ;        (* o opcional: seção 3.10 *)
+senao         = ternario
+              | ou [ "else" ( bloco | senao ) ] ;        (* o opcional: seção 3.10 *)
+ternario      = grupo "?" ou "else" senao ;              (* seção 5.3; depois do else, não "{" *)
+grupo         = "(" expressao ")" ;
 ou            = e { ( "||" | "or" ) e } ;
 e             = igualdade { ( "&&" | "and" ) igualdade } ;
 igualdade     = comparacao { ( "==" | "!=" ) comparacao } ;
@@ -154,7 +158,7 @@ literal       = inteiro | flutuante | texto | "true" | "false" | "null" ;   (* f
 
 | Precedência | Operadores                       |
 |-------------|----------------------------------|
-| 1 (menor)   | `else` (associa à direita)       |
+| 1 (menor)   | `else` e o ternário `(c) ? a else b` (associam à direita) |
 | 2           | `\|\|` `or`                      |
 | 3           | `&&` `and`                       |
 | 4           | `==` `!=`                        |
@@ -183,3 +187,9 @@ Observações:
 - `{a, b}` é um par; `{{k, v}, ...}` é um dicionário.
 - O `else` de uma expressão (`x else 0`) não se confunde com o do `if`: o corpo do `if` é sempre
   um bloco, e o `else` dele vem depois de `}`. `a else b else c` é `a else (b else c)`.
+- No ternário, a condição é um grupo entre parênteses, inteiro (`(n) + (m) > 3 ? ...` não é);
+  o valor verdadeiro é um `ou`, então um `else` de opcional ou outro ternário ali vai entre
+  parênteses; o falso encadeia: `(a) ? x else (b) ? y else z` é `(a) ? x else ((b) ? y else z)`.
+  Depois do `else` do ternário não vem `{` (o `else {` abre sempre um bloco): um par ou dict
+  literal ali vai entre parênteses, `else ({1, 2})`. `c ? a : b` é erro, com a forma da Cinza na
+  mensagem.

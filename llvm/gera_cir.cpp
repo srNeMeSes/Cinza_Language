@@ -661,6 +661,7 @@ private:
             case NodeKind::Cast:       return conversao(static_cast<const CastExpr&>(e));
             case NodeKind::Null:       return {Operando::ausente(), false};   // Q1b
             case NodeKind::Else:       return senao(static_cast<const ElseExpr&>(e));
+            case NodeKind::Ternary:    return ternario(static_cast<const TernaryExpr&>(e));
             case NodeKind::Call:       return chamada(static_cast<const CallExpr&>(e));
             case NodeKind::IndexAccess: {   // list, dict e string: a regra de operacoes.cpp (indexGet)
                 const auto& ix = static_cast<const IndexAccessExpr&>(e);
@@ -932,6 +933,33 @@ private:
             const Val alt = valor(*e.alternative);
             confereTipo(alt.o, rt, e.token);
             grava(s, comPosse(alt, e.token), e.token);
+            br(fim, e.token);
+        }
+        entra(fim);
+        return {carrega(s, e.token), false};
+    }
+
+    // (condição) ? a else b: como o senao — o resultado num slot da instrução, dono dele; só o
+    // ramo escolhido roda
+    Val ternario(const TernaryExpr& e) {
+        const Tipo rt = tipoDe(e.resolved_type, e.token);
+        const Operando c = exprTipo(*e.condition, Tipo::Bool);
+        std::uint32_t s;
+        if (temPosse(rt)) {
+            auto& livres = temps_livres[rt];
+            if (!livres.empty()) { s = livres.back(); livres.pop_back(); }
+            else { s = f->novoSlot(rt); slots_temp.insert(s); }
+            temps_uso.push_back(s);
+        } else {
+            s = f->novoSlot(rt);
+        }
+        const std::uint32_t sim = f->novoBloco("sim"), nao = f->novoBloco("nao"), fim = f->novoBloco("fim.ternario");
+        brc(c, sim, nao, e.token);
+        for (const auto& [bloco, ramo] : {std::pair{sim, e.if_true.get()}, std::pair{nao, e.if_false.get()}}) {
+            entra(bloco);
+            const Val v = valor(*ramo);
+            confereTipo(v.o, rt, e.token);
+            grava(s, comPosse(v, e.token), e.token);
             br(fim, e.token);
         }
         entra(fim);

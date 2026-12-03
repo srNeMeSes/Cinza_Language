@@ -1,0 +1,6 @@
+// Q14: a condição do ternário vai entre parênteses (antes do Q14: "A Cinza não tem o operador ternário")
+fn main() {
+  i32 n = 5;
+  string s = n > 3 ? "grande" : "pequeno";
+}
+// expect-error: 4:20: SyntaxError: A condição do ternário vai entre parênteses: (condição) ? valor else outro

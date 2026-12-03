@@ -35,7 +35,8 @@ fn main() {
   struct pelo nome, os valores informados vêm na ordem escrita e depois os valores iniciais dos
   campos omitidos (seção 4.7).
 - `&&`/`and` e `||`/`or` avaliam o lado direito só se necessário (curto-circuito); a alternativa
-  de um `else` só é avaliada se o valor for `null` (seção 3.10).
+  de um `else` só é avaliada se o valor for `null` (seção 3.10); do ternário, só o valor do ramo
+  escolhido é avaliado, depois da condição (seção 5.3).
 - Numa atribuição, primeiro são avaliadas as partes do alvo (base e índices, da esquerda para a
   direita), depois o valor; então o valor é gravado. Em `a op= b`, o alvo é avaliado **uma única
   vez**, e o valor atual do alvo é lido **depois** de avaliar `b`. Se o valor alterar o lugar de
@@ -146,6 +147,44 @@ Os dois lados precisam ser do mesmo tipo, ou números da mesma família (`1 == c
 ### Lógicos: `&& || !` (e `and or not`)
 
 Só sobre `bool`.
+
+### Ternário: `(condição) ? a else b`
+
+A condição, entre parênteses, é um `bool` (um `bool?` não serve: a ausência se resolve antes).
+Se ela é `true`, o resultado é `a`; senão, `b` — e só o valor escolhido é avaliado. Os dois
+valores precisam existir (uma chamada `void` não é valor; para escolher entre duas ações, um
+`if`/`else`). O tipo do resultado segue a regra dos elementos de uma lista (seção 3.3): com um
+tipo esperado em que os dois cabem (o da variável, do parâmetro, do retorno), é ele — `i64 x =
+(c) ? 1 else 2;`, `i32? v = (c) ? n else null;`; sem ele, o tipo comum: o mesmo nos dois, ou o
+mais largo da mesma família (`i32` e `i64` dão `i64`); entre famílias, um `cast<T>`. Um `const`
+passa pelo ternário: o resultado que pode ser um `const` só vai para um `const` (seção 3.9). Com a
+condição e os dois valores constantes, o ternário é uma expressão constante (vale num `const`
+global).
+
+```cinza
+const bool DEPURA = false;
+const i32 LIMITE = (DEPURA) ? 10 else 1000;
+
+fn sinal(i32 n) -> string {
+  return (n < 0) ? "negativo" else (n == 0) ? "zero" else "positivo";
+}
+
+fn main() {
+  list<i32> l = [1, 2];
+  i32 i = 5;
+  var y = (i > 3) ? i else 10000000000;
+  print(LIMITE, sinal(-3), sinal(0), (i < l.size()) ? l[i] else -1, y, type(y));
+}
+// expect: 1000 negativo zero -1 5 i64
+```
+
+```cinza
+fn main() {
+  i32 n = 5;
+  string s = n > 3 ? "grande" : "pequeno";
+}
+// expect-error: 3:20: SyntaxError: A condição do ternário vai entre parênteses: (condição) ? valor else outro
+```
 
 ### Atribuição composta: `+= -= *= /= %=`
 

@@ -307,6 +307,7 @@ private:
     void checkStructCycles();
     void checkConstructionCycles(const std::vector<ModuleUnit>& units);
     TypeRef analyzeElse(ElseExpr* expr, TypeRef expected);   // Q1b
+    TypeRef analyzeTernary(TernaryExpr* expr, TypeRef expected);   // Q14: (c) ? a else b
     // Q1f: os const globais são calculados na compilação (o valor inicial já é uma expressão
     // constante): o valor de cada um, pelo slot global; nullopt numa expressão com enum (que não
     // precisa de conta e fica como está)

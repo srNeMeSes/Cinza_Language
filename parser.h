@@ -126,6 +126,7 @@ private:
     
     ExprPtr parseExpression();
     ExprPtr parseElseExpr();        // Q1b: valor else alternativa
+    ExprPtr parseTernario(ExprPtr condicao, std::size_t inicio);   // (condição) ? a else b
     bool    checkDeclaracaoNaCondicao() const;   // Q1b: if (T nome = ...) / while (T nome = ...)
     ExprPtr parseLogicalOrExpr();
     ExprPtr parseLogicalAndExpr();

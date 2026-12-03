@@ -87,12 +87,7 @@ bool Parser::match(const std::vector<TokenType>& types) {
 const Token& Parser::consume(TokenType type, const std::string& message) {
     if (check(type)) return advance();
 
-    // Q7: o ternário e a atribuição usada como valor, que outras linguagens têm
-    if (check(TokenType::QUESTION) &&
-        (type == TokenType::SEMICOLON || type == TokenType::RPAREN || type == TokenType::COMMA)) {
-        error("A Cinza não tem o operador ternário (condição ? a : b): use um if/else", peek());
-        throw ParseError(message, peek());
-    }
+    // Q7: a atribuição usada como valor, que outras linguagens têm
     if (check(TokenType::COLON) && type == TokenType::RPAREN && current > 0 &&
         previous().type == TokenType::IDENTIFIER) {
         error("Argumentos pelo nome (" + previous().lexeme + ": valor) só existem na criação de struct "
@@ -412,9 +407,13 @@ ExprPtr Parser::parseExpression() {
     return parseElseExpr();
 }
 
-// Q1b: valor else alternativa — a precedência mais baixa; a else b else c é a else (b else c)
+// Q1b: valor else alternativa — a precedência mais baixa; a else b else c é a else (b else c).
+// O ternário, (condição) ? a else b, fica no mesmo nível: o ramo falso é outra expressão desse
+// nível (associa à direita), o verdadeiro é um `ou` (um else de opcional ali vai entre parênteses)
 ExprPtr Parser::parseElseExpr() {
+    const std::size_t inicio = current;
     ExprPtr expr = parseLogicalOrExpr();
+    if (check(TokenType::QUESTION)) return parseTernario(std::move(expr), inicio);
     if (!match(TokenType::KW_ELSE)) return expr;
     Token else_tok = previous();
     Niveis nv{*this};
@@ -423,6 +422,51 @@ ExprPtr Parser::parseElseExpr() {
         return std::make_unique<ElseExpr>(else_tok, std::move(expr), parseBlockStatement());
     ExprPtr alternativa = parseElseExpr();
     return std::make_unique<ElseExpr>(else_tok, std::move(expr), std::move(alternativa));
+}
+
+// (condição) ? se_verdade else se_falso. `inicio` é o primeiro token da condição: ela precisa ser
+// um grupo entre parênteses, inteiro (o '(' do início fecha logo antes do '?')
+ExprPtr Parser::parseTernario(ExprPtr condicao, std::size_t inicio) {
+    const Token interrogacao = advance();
+    auto falha = [&](const std::string& msg, const Token& onde) {
+        error(msg, onde);
+        throw ParseError(msg, onde);
+    };
+    bool grupo = tokens[inicio].type == TokenType::LPAREN;
+    if (grupo) {
+        int prof = 0;
+        for (std::size_t i = inicio; i + 1 < current; ++i) {   // até o token antes do '?'
+            if (tokens[i].type == TokenType::LPAREN) ++prof;
+            else if (tokens[i].type == TokenType::RPAREN && --prof == 0 && i + 2 < current) grupo = false;
+        }
+    }
+    if (!grupo)
+        falha("A condição do ternário vai entre parênteses: (condição) ? valor else outro", interrogacao);
+    Niveis nv{*this};
+    nv.mais(interrogacao);
+    ExprPtr se_verdade = parseLogicalOrExpr();
+    if (check(TokenType::COLON))
+        falha("O ternário da Cinza separa os dois valores com else, não com ':': (condição) ? valor else "
+              "outro", peek());
+    if (check(TokenType::QUESTION))
+        falha("Um ternário no lugar do valor verdadeiro vai entre parênteses: (a) ? ((b) ? x else y) else z",
+              peek());
+    if (!check(TokenType::KW_ELSE))
+        falha("Esperado 'else' depois do valor verdadeiro do ternário: (condição) ? valor else outro", peek());
+    advance();
+    // `else {` abre sempre um bloco (o do opcional); no ternário não há bloco, e um par ou dict
+    // literal depois do else vai entre parênteses, para a leitura não depender do que veio antes
+    if (check(TokenType::LBRACE)) {
+        const Token chave = peek();
+        error("Depois do else do ternário, um par ou dict literal vai entre parênteses: (condição) ? a else "
+              "({1, 2}); 'else {' abre um bloco", chave);
+        pulaBloco();   // a análise segue depois do literal, sem um segundo erro dentro dele
+        return std::make_unique<TernaryExpr>(interrogacao, std::move(condicao), std::move(se_verdade),
+                                             std::make_unique<NullExpr>(chave));
+    }
+    ExprPtr se_falso = parseElseExpr();
+    return std::make_unique<TernaryExpr>(interrogacao, std::move(condicao), std::move(se_verdade),
+                                         std::move(se_falso));
 }
 
 // r: a || b

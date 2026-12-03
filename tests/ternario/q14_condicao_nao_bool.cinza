@@ -1,0 +1,6 @@
+// Q14: a condição é bool (um i32 não vira bool)
+fn main() {
+  i32 n = 5;
+  i32 x = (n) ? 1 else 2;
+}
+// expect-error: 4:12: SemanticError: A condição do ternário deve ser 'bool', mas recebeu 'i32'

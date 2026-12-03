@@ -206,7 +206,9 @@ private:
         const bool ga = angulo_generico_[i - 1], gb = angulo_generico_[i];
         if (b.t == Peca::T::Comentario) return std::string(static_cast<std::size_t>(b.espaco_antes < 1 ? 1 : b.espaco_antes), ' ');
         if (eh(a, ".") || eh(b, ".")) return "";
-        if (eh(b, "?")) return "";   // Q1b: o opcional, colado ao tipo (string?, list<i32>?)
+        // Q1b: o opcional, colado ao tipo (string?, list<i32>?); depois de ')' é o ternário
+        // ((n > 3) ? a else b): um tipo nunca termina em ')'
+        if (eh(b, "?")) return eh(a, ")") ? " " : "";
         if (eh(b, ",") || eh(b, ";") || eh(b, ")") || eh(b, "]")) return "";
         if (eh(a, "(") || eh(a, "[")) return "";
         if (eh(a, ",") || eh(a, ";")) return " ";
@@ -309,6 +311,7 @@ private:
                          a.s != ">" && a.s != "?") ||   // Q1b: fn f() -> T? { é um bloco
                         (a.t == Peca::T::Palavra && antesDeExpressao(a.s) && a.s != "else");   // else { é bloco
                     if (eh(a, ">") && angulo_generico_[j - 1]) e = false;
+                    if (eh(a, "?") && j > 1 && eh(ps[j - 2], ")")) e = true;   // o ternário: (c) ? {1, 2}
                     if (eh(a, "}") && !pilha.empty() && pilha.back()) e = true;   // }, { num literal
                 } else {
                     e = !pilha.empty() && pilha.back();   // continuação de um literal

@@ -10,7 +10,8 @@ propósito, quase sempre dentro de um try. Q2 (2026-11-25): também o opcional T
 if com declaração, o T? devolvido por método), uma classe genérica, listas de structs (o campo
 lido e gravado pelo índice, o for), as funções do Math que o cinzac faz em linha (com argumentos
 fora do domínio: a guarda e a mensagem de erro), o dict com remoções (a ordem de inserção) e uma
-classe com um campo opcional do próprio tipo (um ciclo para a coleta).
+classe com um campo opcional do próprio tipo (um ciclo para a coleta). Q14: o ternário, com
+ramos que podem lançar (só o escolhido roda).
 
 Cada programa roda pelo cinza (compilado pelo cinzac em -O0, Q13) e é compilado pelo cinzac em
 -O2; a saída, os erros e o código de saída têm de ser os mesmos nos dois (e nada pode vazar:
@@ -116,6 +117,9 @@ class Programa:
         r = self.r
         fundo = d >= 3
         vs = self.vars_de(esc, t) + [c for c, tt in self.consts.items() if tt == t]
+        if not fundo and t in NUMS + ("bool", "string") and self.chance(0.06):   # Q14: o ternário
+            return (f"(({self.expr('bool', esc, d + 1)}) ? {self.expr(t, esc, d + 1)} "
+                    f"else {self.expr(t, esc, d + 1)})")
         if t in NUMS:
             op = r.randrange(9 if not fundo else 2)
             if op == 0 or not vs:
@@ -685,7 +689,7 @@ class Diferencial:
                 f.result()
         shutil.rmtree(self.trabalho, ignore_errors=True)
         c = self.c
-        print(f"{c['programas']} programas: {c['comparados']} comparados nos três ({c['com_erro']} terminam com "
+        print(f"{c['programas']} programas: {c['comparados']} comparados entre o -O0 e o -O2 ({c['com_erro']} terminam com "
               f"erro), {c['invalidos']} inválidos e {c['nao_terminam']} sem terminar (defeitos do gerador); "
               f"{c['defeitos']} defeitos", flush=True)
         if self.invalidos:

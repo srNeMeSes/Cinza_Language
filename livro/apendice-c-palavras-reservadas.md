@@ -140,8 +140,8 @@ Estas palavras **não existem** na Cinza. O compilador as reconhece e diz o que 
 | `println`, `console.log` | `print` |
 | `typeof(x)` | `type(x)` |
 
-E também não existem, com uma mensagem que diz o que usar: o ternário `a ? b : c`, os operadores
-`++` e `--`, o `for` de três partes do C, os valores padrão dos parâmetros e as funções anônimas.
+E também não existem, com uma mensagem que diz o que usar: o ternário do C, `a ? b : c` (o da
+Cinza é `(a) ? b else c`), os operadores `++` e `--`, o `for` de três partes do C, os valores padrão dos parâmetros e as funções anônimas.
 
 Uma mensagem dessas, por exemplo:
 

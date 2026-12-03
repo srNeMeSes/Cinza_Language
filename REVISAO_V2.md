@@ -2787,6 +2787,28 @@ linguagem muda. Os pontos **[decidir]** são do autor e vêm antes do código.
   > ~0,1 s nas seguintes (do cache); o `fib(30)` do medidor do livro caiu de 87 ms (CVM) para ~14 ms
   > (`-O0`). A documentação (o README, o guia, a spec 7.4 sem o `--bytecode`, o livro: o capítulo 24
   > reescrito como "O compilador", o 1, o prefácio e o glossário) acompanha.
+- [x] Q14. O operador ternário (decisão do autor, 2026-12-03): `(condição) ? a else b`. Antes, a Cinza
+  não tinha ternário (Q7: uma mensagem mandava usar if/else).
+  - Gramática (spec 2.4): `senao = ternario | ou [ "else" ( bloco | senao ) ]`, `ternario = grupo "?"
+    ou "else" senao`, `grupo = "(" expressao ")"`. A condição é um parêntese inteiro (`(a) + (b) ?`
+    não é); a precedência é a mais baixa, a do `else`, e associa à direita (`(a) ? x else (b) ? y
+    else z`); o valor verdadeiro é um `ou`, então um ternário ou um `else` de opcional ali vai entre
+    parênteses. Depois do `else` do ternário não vem `{` (decisão desta etapa, a forma restrita: o
+    `else {` abre sempre um bloco, e um par ou dict literal ali se escreve `else ({1, 2})`; pode ser
+    relaxada depois sem quebrar programa nenhum).
+  - Semântica (spec 5.2 e 5.3): a condição é `bool` (um `bool?` não serve); só o ramo escolhido é
+    avaliado; os dois valores existem (um ramo `void` é erro); o tipo segue a regra dos elementos de
+    uma lista — o esperado, se os dois cabem nele (`i32? v = (c) ? n else null;`), ou o comum, o
+    mesmo ou o mais largo da família; o `const` passa pelos ramos (const só vai para const); com a
+    condição e os dois valores constantes, é uma expressão constante.
+  - Mensagens: `c ? a : b` (sem parênteses), o `:` no lugar do `else`, o `else` que falta, o
+    ternário no ramo verdadeiro, o `{` depois do `else`.
+  - O formatador põe espaço antes do `?` que vem depois de `)` (um tipo `T?` nunca termina em `)`),
+    e trata o `{` depois desse `?` como literal.
+  > **Feito em 2026-12-03:** o `TernaryExpr` (ast.h), o `parseTernario`, o `analyzeTernary` e o
+  > `ternario` da CIR (como o `senao`: o resultado num slot da instrução). Testes: `tests/ternario/`
+  > (16, nos dois modos) e o `tests/formatador/q14_ternario`. A spec (2.4, 5.2, 5.3) e o livro
+  > (a seção 3.7 nova, com a 3.8 e a 3.9 renumeradas; o capítulo 4; os apêndices A, B, C e E).
 
 **Ordem sugerida.** Q1 primeiro: sem o núcleo fechado, o resto pode ter de ser refeito. O fuzzing
 do Q2 pode começar já, porque não depende de decisão (o autor pediu para começar por ele, em
@@ -2852,6 +2874,7 @@ ao passar o mouse, ir para a definição e completar nomes no servidor de lingua
 | 2026-10-04 | J2 | `Files.read_bytes(caminho) -> list<int>` e `Files.write_bytes(caminho, list<int>)`, bytes de 0 a 255 (fora disso, `ValueError`). | Decisão do autor da linguagem; formatos binários sem passar por texto UTF-8. |
 | 2026-10-03 | I4 | `menor_int % -1` dá `0` (revê A5); `-0.0` continua `-0` no `print`; decimais extremos continuam em notação científica. | Decisão do autor da linguagem; `x % -1` cabe sempre em `int`. |
 | 2026-10-03 | H3 | `exit([código])`: padrão 0, de 0 a 255; roda os `finally` pendentes e nenhum `except` o captura; encerra o caminho na análise de fluxo. | Decisão do autor da linguagem; 0–255 dá o mesmo resultado em todo sistema. |
+| 2026-12-03 | Q14 | O operador ternário: `(condição) ? a else b` — a condição entre parênteses (um grupo inteiro), `else` no lugar de `:`, só o ramo escolhido avaliado, o tipo pela regra dos elementos de uma lista, a precedência do `else` (associa à direita), ramo `void` é erro, o const passa pelos ramos; `c ? a : b` recebe a forma da Cinza na mensagem; depois do `else` do ternário não vem `{` (par ou dict entre parênteses). | Decisão do autor; a forma lê como o resto da linguagem (parênteses como no `if`, `else` como no opcional). |
 | 2026-12-03 | Q13 | Um backend só, o `cinzac` (revê o P10, de 2026-11-19): a CVM sai; `cinza prog.cinza` compila pelo `cinzac` num cache (manifesto com o SHA-256 dos arquivos lidos) e roda o executável; o `cinza` fica como front-end das ferramentas. Depois: o operador ternário e as extensões em C++. | Decisão do autor: as extensões em C++ pediriam tudo duas vezes; um backend só simplifica a linguagem e a runtime. |
 | 2026-11-24 | Q11 | O `dict` deixa de ser ordenado pela chave: ordem de inserção (trocar o valor não move a chave; remover e inserir de novo a põe no fim); o `==` entre dicts ignora a ordem. | Decisão do autor: o dict precisa superar o do Python; a ordem pela chave obrigava a uma árvore (cada busca, nós espalhados), e a ordem de inserção é previsível e permite a tabela de hash. |
 | 2026-11-24 | Q10 | Pacotes: repositórios git (URL + tag) e dependências locais; `czm.mod` próprio (`projeto`, `cinza`, `requer`); `czm.lock` com commit e hash; seleção mínima (major diferente é erro); cache do usuário; o `git` instalado, só por `cinza add/remove/get` (compilar nunca usa a rede); `import pacote.caminho`; dentro do pacote, o caminho a partir da raiz dele; o `CINZA_PATH` sai. | Decisão do autor: sem servidor para manter, builds reprodutíveis e uma fonte só para os módulos. |

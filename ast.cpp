@@ -84,6 +84,11 @@ std::string ElseExpr::toString(int indent_level) const {
            (block ? block->toString(indent_level + 1) : alternative->toString(indent_level + 1)) + ")";
 }
 
+std::string TernaryExpr::toString(int indent_level) const {
+    return indent(indent_level) + "Ternary(\n" + condition->toString(indent_level + 1) + ",\n" +
+           if_true->toString(indent_level + 1) + ",\n" + if_false->toString(indent_level + 1) + ")";
+}
+
 std::string YieldStmt::toString(int indent_level) const {
     return indent(indent_level) + "Yield(\n" + value->toString(indent_level + 1) + ")";
 }
@@ -138,6 +143,11 @@ void filhosDe(const Expr& e, const std::function<void(const Expr&)>& f) {
         case NodeKind::Else: {
             auto& el = static_cast<const ElseExpr&>(e);
             um(el.value); um(el.alternative);
+            break;
+        }
+        case NodeKind::Ternary: {
+            auto& t = static_cast<const TernaryExpr&>(e);
+            um(t.condition); um(t.if_true); um(t.if_false);
             break;
         }
         default: break;

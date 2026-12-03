@@ -1,0 +1,10 @@
+// Q14: o ternário formatado: espaço antes do ? (depois de um parêntese; o T? continua colado) e
+// o literal depois do ? como expressão
+fn main() {
+  i32 n = 5;
+  string s = (n > 3) ? "a" else "b";
+  pair<i32, i32> p = (n > 3) ? {1, 2} else ({3, 4});
+  string? t = null;
+  i32 x = (n < 0) ? -1 else (n == 0) ? 0 else 1;
+  string u = (n > 3) ? (t else "x") else "y";
+}

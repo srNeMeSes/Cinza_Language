@@ -1,0 +1,9 @@
+// Q14: num const, o ternário com um const de um lado vale
+fn main() {
+  i32 n = 5;
+  const list<i32> base = [1, 2];
+  list<i32> l = [9];
+  const list<i32> m = (n > 3) ? base else l;
+  print(m);
+}
+// expect: [1, 2]

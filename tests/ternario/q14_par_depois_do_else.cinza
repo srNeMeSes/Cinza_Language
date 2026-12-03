@@ -1,0 +1,8 @@
+// Q14: 'else {' abre sempre um bloco; um par ou dict literal depois do else do ternário vai entre
+// parênteses (um erro só: a análise segue depois do literal)
+fn main() {
+  i32 n = 5;
+  pair<i32, i32> p = (n > 3) ? {1, 2} else {3, 4};
+}
+// expect-error: 5:44: SyntaxError: Depois do else do ternário, um par ou dict literal vai entre parênteses
+// expect-not: Esperado expressão

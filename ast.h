@@ -78,6 +78,7 @@ enum class NodeKind {
     Literal, Identifier, Binary, Unary, Call, MemberAccess, ListLiteral,
     DictLiteral, PairLiteral, IndexAccess, MethodCall, New, Cast, TypeLiteral, Slice,
     Null, Else,   // Q1b: null e o 'expr else alternativa' do opcional
+    Ternary,      // (cond) ? a else b
     // statements
     VarDecl, Assign, ExprStmt, Block, If, While, For,
     Return, Break, Continue, Try, Throw, FunctionDecl, ClassDecl, StructDecl, ErrorDecl, EnumDecl,
@@ -139,6 +140,19 @@ public:
     ElseExpr(const Token& tok, ExprPtr v, StmtPtr b)
         : Expr(NodeKind::Else, tok), value(std::move(v)), block(std::move(b)) {}
     ~ElseExpr() override;   // em ast.cpp, onde Stmt está completo
+    std::string toString(int indent = 0) const override;
+};
+
+// O ternário: (condição) ? se_verdade else se_falso — só o ramo escolhido é avaliado. O token é o
+// '?' (a posição dos erros de tipo)
+class TernaryExpr : public Expr {
+public:
+    ExprPtr condition;
+    ExprPtr if_true;
+    ExprPtr if_false;
+
+    TernaryExpr(const Token& tok, ExprPtr c, ExprPtr a, ExprPtr b)
+        : Expr(NodeKind::Ternary, tok), condition(std::move(c)), if_true(std::move(a)), if_false(std::move(b)) {}
     std::string toString(int indent = 0) const override;
 };
 

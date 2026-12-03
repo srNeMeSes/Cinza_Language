@@ -1,0 +1,6 @@
+// Q14: o ternário da Cinza usa else, não ':'
+fn main() {
+  i32 n = 5;
+  string s = (n > 3) ? "grande" : "pequeno";
+}
+// expect-error: 4:33: SyntaxError: O ternário da Cinza separa os dois valores com else, não com ':'

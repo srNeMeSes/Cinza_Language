@@ -1,0 +1,6 @@
+// Q14: um bool? na condição: a ausência se resolve antes
+fn main() {
+  bool? b = null;
+  i32 x = (b) ? 1 else 2;
+}
+// expect-error: 4:12: SemanticError: A condição do ternário deve ser 'bool', mas recebeu 'bool?': o valor é opcional

@@ -1,0 +1,6 @@
+// Q14: um ternário no ramo verdadeiro vai entre parênteses (no falso, encadeia: associa à direita)
+fn main() {
+  i32 n = 5;
+  string s = (n > 3) ? (n > 4) ? "a" else "b" else "c";
+}
+// expect-error: 4:32: SyntaxError: Um ternário no lugar do valor verdadeiro vai entre parênteses: (a) ? ((b) ? x else y) else z

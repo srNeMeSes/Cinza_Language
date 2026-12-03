@@ -1174,6 +1174,13 @@ static void coletaNews(const Expr* e, std::vector<const NewExpr*>& out) {
             }
             break;
         }
+        case NodeKind::Ternary: {   // os dois ramos podem rodar
+            auto* t = static_cast<const TernaryExpr*>(e);
+            coletaNews(t->condition.get(), out);
+            coletaNews(t->if_true.get(), out);
+            coletaNews(t->if_false.get(), out);
+            break;
+        }
         default: break;
     }
 }
@@ -1663,6 +1670,11 @@ bool SemanticAnalyzer::isConstantExpr(const Expr* expr) const {
             auto* el = static_cast<const ElseExpr*>(expr);
             return !el->block && isConstantExpr(el->value.get()) && isConstantExpr(el->alternative.get());
         }
+        case NodeKind::Ternary: {      // const i32 N = (DEPURA) ? 10 else 1000;
+            auto* t = static_cast<const TernaryExpr*>(expr);
+            return isConstantExpr(t->condition.get()) && isConstantExpr(t->if_true.get()) &&
+                   isConstantExpr(t->if_false.get());
+        }
         default:
             return false;   // chamada, new, literal de list/dict/pair, acesso a membro...
     }
@@ -2103,6 +2115,11 @@ const Symbol* SemanticAnalyzer::constRoot(const Expr* container, bool conteudo) 
             auto it = origem_else.find(container);
             return it != origem_else.end() ? it->second : nullptr;
         }
+        case NodeKind::Ternary: {   // o const passa por qualquer um dos ramos
+            const auto* t = static_cast<const TernaryExpr*>(container);
+            if (const Symbol* r = constRoot(t->if_true.get(), conteudo)) return r;
+            return constRoot(t->if_false.get(), conteudo);
+        }
         case NodeKind::Call: {   // nativa: o resultado guarda parte de um argumento const?
             const auto* c = static_cast<const CallExpr*>(container);
             if (!c->native) {   // função do usuário: só a -> const T devolve um const (Q8)
@@ -2217,12 +2234,17 @@ void SemanticAnalyzer::exigeAlteravel(const Expr* e, Destino d, const std::strin
 
     // de onde vem: o próprio const, uma parte dele, ou um valor montado com ele
     std::string fonte;
-    switch (e->node_kind) {
+    const Expr* fe = e;   // no ternário, o ramo de onde vem o const
+    while (fe->node_kind == NodeKind::Ternary) {
+        const auto* t = static_cast<const TernaryExpr*>(fe);
+        fe = origemConst(t->if_true.get()) == root ? t->if_true.get() : t->if_false.get();
+    }
+    switch (fe->node_kind) {
         case NodeKind::Identifier: case NodeKind::MemberAccess: case NodeKind::IndexAccess:
-            fonte = stripModulePrefixes(lvalueName(e));
+            fonte = stripModulePrefixes(lvalueName(fe));
             break;
         case NodeKind::Cast:
-            if (const auto* c = static_cast<const CastExpr*>(e); c->operand->node_kind == NodeKind::Identifier ||
+            if (const auto* c = static_cast<const CastExpr*>(fe); c->operand->node_kind == NodeKind::Identifier ||
                 c->operand->node_kind == NodeKind::MemberAccess || c->operand->node_kind == NodeKind::IndexAccess)
                 fonte = stripModulePrefixes(lvalueName(c->operand.get()));
             break;
@@ -2924,6 +2946,12 @@ std::optional<Value> SemanticAnalyzer::avaliaConst(const Expr* e) {
             if (!v) return std::nullopt;
             return v->isNull() ? avaliaConst(el->alternative.get()) : v;
         }
+        case NodeKind::Ternary: {
+            auto* t = static_cast<const TernaryExpr*>(e);
+            auto c = avaliaConst(t->condition.get());
+            if (!c) return std::nullopt;
+            return avaliaConst(c->asBool() ? t->if_true.get() : t->if_false.get());
+        }
         case NodeKind::Identifier: {
             auto* id = static_cast<const IdentifierExpr*>(e);
             if (id->res.kind != Resolution::Kind::Global) return std::nullopt;
@@ -3132,7 +3160,8 @@ void SemanticAnalyzer::analyzeClassDecl(ClassDecl* stmt) {
 TypeRef SemanticAnalyzer::analyzeExpr(Expr* expr, TypeRef expected) {
     if (!expr) return types.voidType();
     // Q1b: onde se espera um T?, um literal se adapta ao T (i64? x = 5; f64? y = 2.ff)
-    if (expected && expected->is(TK::Optional) && expr->node_kind != NodeKind::Else)
+    if (expected && expected->is(TK::Optional) && expr->node_kind != NodeKind::Else &&
+        expr->node_kind != NodeKind::Ternary)   // o ternário passa o T? aos dois ramos
         expected = expected->elem();
 
     // B3: switch no NodeKind em vez de cadeia de dynamic_cast
@@ -3152,6 +3181,7 @@ TypeRef SemanticAnalyzer::analyzeExpr(Expr* expr, TypeRef expected) {
         case NodeKind::PairLiteral:  return analyzePairLiteral (static_cast<PairLiteralExpr*>(expr), expected);
         case NodeKind::Null:         return expr->resolved_type = types.nullType();   // Q1b
         case NodeKind::Else:         return analyzeElse        (static_cast<ElseExpr*>(expr), expected);
+        case NodeKind::Ternary:      return analyzeTernary     (static_cast<TernaryExpr*>(expr), expected);
         case NodeKind::TypeLiteral: {   // tipo escrito como valor: type(x) == i64
             auto* e  = static_cast<TypeLiteralExpr*>(expr);
             e->value = typeOf(e->type.get());
@@ -4715,6 +4745,41 @@ TypeRef SemanticAnalyzer::analyzeElse(ElseExpr* expr, TypeRef expected) {
                    expr->alternative->token);
     coerceInPlace(expr->alternative, resultado);
     return expr->resolved_type = resultado;
+}
+
+// (condição) ? a else b. A condição é bool; só o ramo escolhido roda. O tipo do resultado segue a
+// regra dos elementos de uma lista: com um tipo esperado em que os dois cabem, é ele (i64 x =
+// (c) ? 1 else 2; i32? v = (c) ? 1 else null); sem ele, o tipo comum — o mesmo, ou o mais largo da
+// mesma família (i32 e i64 dão i64)
+TypeRef SemanticAnalyzer::analyzeTernary(TernaryExpr* expr, TypeRef expected) {
+    TypeRef ct = analyzeExpr(expr->condition.get(), types.boolType());
+    if (!ct->is(TK::Bool))
+        throwError("A condição do ternário deve ser 'bool', mas recebeu '" + ct->str() + "'" + dicaOpcional(ct),
+                   expr->condition->token);
+    TypeRef a = analyzeExpr(expr->if_true.get(), expected);
+    exigeValor(a, "O valor verdadeiro do ternário", expr->if_true->token);
+    TypeRef b = analyzeExpr(expr->if_false.get(), expected);
+    exigeValor(b, "O valor falso do ternário", expr->if_false->token);
+
+    if (expected && TypeChecker::isAssignable(expected, a) && TypeChecker::isAssignable(expected, b)) {
+        coerceInPlace(expr->if_true, expected);
+        coerceInPlace(expr->if_false, expected);
+        return expr->resolved_type = expected;
+    }
+    TypeRef comum = nullptr;
+    if (TypeRef n = TypeChecker::numericResult(a, b)) comum = n;
+    else if (TypeChecker::isAssignable(a, b)) comum = a;
+    else if (TypeChecker::isAssignable(b, a)) comum = b;
+    else
+        throwError("Os dois valores do ternário têm tipos incompatíveis: '" + a->str() + "' e '" + b->str() +
+                   "'" + (a->is(TK::Null) || b->is(TK::Null)
+                              ? std::string(". Com null de um lado, declare o tipo opcional: T? v = (c) ? valor "
+                                            "else null;")
+                              : dicaCast(a, b)),
+                   expr->token);
+    coerceInPlace(expr->if_true, comum);
+    coerceInPlace(expr->if_false, comum);
+    return expr->resolved_type = comum;
 }
 
 void SemanticAnalyzer::coerceInPlace(ExprPtr& slot, TypeRef target) {
