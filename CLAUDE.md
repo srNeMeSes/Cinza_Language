@@ -12,7 +12,7 @@ Testes: `make test` (a suíte pelo cinza, em -O0) | `make test-llvm` (pelo cinza
 Versão: versao.h (a mesma da spec) | Pacotes: distribuicao/empacota.sh; release numa tag v<versão>
 CI: .github/workflows/ci.yml (Windows e Linux, GCC e Clang; os resultados pelo gh)
 Extensão do VS Code: editor/vscode (C:\cinza-vscode aponta para ela) | `make test-vscode` (a gramática)
-Plano da v2 e bugs confirmados: REVISAO_V2.md
+Plano da v2 e bugs confirmados: REVISAO_V2.md | Extensões em C++ (Q15): extensoes/DESENHO.md
 Especificação: spec/ (os exemplos com // expect rodam no make test; mudou a linguagem, atualize a spec)
 Regras: comentários e mensagens de erro em português; não mudar a
 semântica da linguagem sem perguntar; toda correção vem com um teste em tests/.

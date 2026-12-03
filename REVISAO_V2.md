@@ -2809,6 +2809,27 @@ linguagem muda. Os pontos **[decidir]** são do autor e vêm antes do código.
   > `ternario` da CIR (como o `senao`: o resultado num slot da instrução). Testes: `tests/ternario/`
   > (16, nos dois modos) e o `tests/formatador/q14_ternario`. A spec (2.4, 5.2, 5.3) e o livro
   > (a seção 3.7 nova, com a 3.8 e a 3.9 renumeradas; o capítulo 4; os apêndices A, B, C e E).
+- [ ] Q15. Extensões em C++ (decisão do autor, 2026-12-03): bibliotecas para a Cinza escritas em C++,
+  como o pybind11 faz para o Python. O desenho fica em `extensoes/DESENHO.md`. Decidido: o modelo
+  dinâmico (DLL/`.so` carregada na partida); o contrato num `.cinza` (`pub extern fn ...;`, `pub
+  extern class X { pub { ... } }`), que o semântico e o editor leem sem carregar código nativo; uma
+  ABI em C versionada (`cz_extensao_1`, `tamanho` e versão menor nas estruturas, os recursos em
+  bits) e um SDK em C++ só de cabeçalhos por cima; os argumentos emprestados, válidos só durante a
+  chamada; um erro do C++ vira um `error` declarado no contrato ou o `ExtensionError` (novo), na
+  linha do programa, sem conferência na assinatura; a conferência do contrato na partida; a marca
+  `nativo` na linha do `requer` e o `cinza add --nativo`, com as dependências nativas transitivas
+  sempre à vista; no Linux, os programas com extensão ligados dinamicamente à glibc (os sem
+  extensão continuam estáticos com a musl).
+  - [x] 1. O documento (`extensoes/DESENHO.md`, 2026-12-03). **Decidido pelo autor no mesmo dia,
+    como recomendado** (a seção 12 dele): a glibc mínima é a 2.28; fachadas da glibc no pacote,
+    não o compilador do sistema, para ligar no Linux; binários no release do pacote primeiro,
+    compilar a fonte como segundo caminho; a ABI experimental até a 1.0, congelando a ABI 1 na
+    1.0; a visão direta das listas de números só com a representação especializada.
+  - [ ] 2. `extern fn` com números, `bool` e `string`; o `ExtensionError`; o carregador; a runtime
+    para a glibc; um projeto nativo local.
+  - [ ] 3. `T?`, listas, dicts, `const` e as `extern class`.
+  - [ ] 4. O SDK em C++, o `cinza ext init`, o capítulo do livro e a spec.
+  - [ ] 5. Os pacotes nativos (`czm.mod`, `czm.lock`, `cinza get`, `cinza add --nativo`).
 
 **Ordem sugerida.** Q1 primeiro: sem o núcleo fechado, o resto pode ter de ser refeito. O fuzzing
 do Q2 pode começar já, porque não depende de decisão (o autor pediu para começar por ele, em
