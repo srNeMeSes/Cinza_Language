@@ -22,6 +22,8 @@ rm -rf "$pasta"
 mkdir -p "$pasta/bin" "$pasta/licencas"
 cp "cinza$exe" "llvm/bin/cinzac$exe" "$pasta/bin/"
 cp -r llvm/bin/runtime "$pasta/bin/runtime"
+# Q15: a runtime para a glibc (os programas com extensão no Linux), quando o build a tiver
+if [ -d llvm/bin/runtime-glibc ]; then cp -r llvm/bin/runtime-glibc "$pasta/bin/runtime-glibc"; fi
 cp LICENSE README.md README.en.md INSTALAR.md "$pasta/"
 cp distribuicao/LICENCAS-TERCEIROS.md "$pasta/"
 cp -r spec "$pasta/spec"

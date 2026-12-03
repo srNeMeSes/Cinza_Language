@@ -222,17 +222,48 @@ static int principal(int argc, char* argv[]) {
         // --no-dependent-libraries: os objetos da libc++ pedem -lrt, -lpthread e -ldl, que na musl
         // estão todos dentro da libc.a. --eh-frame-hdr: sem a tabela dele, a libunwind não acha
         // onde desempilhar, e as exceções do runtime (os erros da Cinza) terminam o programa
-        for (const char* x : {"-static", "-m", "elf_x86_64", "--eh-frame-hdr", "--no-dependent-libraries", "-o"})
-            a.push_back(x);
-        a.push_back(saida);
-        for (const char* f : {"crt1.o", "crti.o", "crtbegin.o"}) a.push_back(rt(f));
-        a.push_back("-L" + textoCaminho(runtime));
-        a.insert(a.end(), objetos.begin(), objetos.end());
-        a.push_back(rt("libcinzart.a"));
-        for (const char* x : {"--start-group", "-lc++", "-lc++abi", "-lunwind", "-lc"}) a.push_back(x);
-        a.push_back(rt("libclang_rt.builtins-x86_64.a"));
-        a.push_back("--end-group");
-        for (const char* f : {"crtend.o", "crtn.o"}) a.push_back(rt(f));
+        if (bibliotecasNativas().empty()) {
+            for (const char* x : {"-static", "-m", "elf_x86_64", "--eh-frame-hdr", "--no-dependent-libraries", "-o"})
+                a.push_back(x);
+            a.push_back(saida);
+            for (const char* f : {"crt1.o", "crti.o", "crtbegin.o"}) a.push_back(rt(f));
+            a.push_back("-L" + textoCaminho(runtime));
+            a.insert(a.end(), objetos.begin(), objetos.end());
+            a.push_back(rt("libcinzart.a"));
+            for (const char* x : {"--start-group", "-lc++", "-lc++abi", "-lunwind", "-lc"}) a.push_back(x);
+            a.push_back(rt("libclang_rt.builtins-x86_64.a"));
+            a.push_back("--end-group");
+            for (const char* f : {"crtend.o", "crtn.o"}) a.push_back(rt(f));
+        } else {
+            // Q15 (extensoes/DESENHO.md 6.2): um executável estático com a musl não carrega .so; o
+            // programa com extensão é ligado dinamicamente à glibc mínima (2.28), pela runtime-glibc/:
+            // a libcinzart, a libstdc++ e a libgcc dentro dele, e a glibc pelas fachadas (só os
+            // símbolos e as versões) — quem roda é a glibc do sistema, a mesma ou mais nova
+            const std::filesystem::path g = runtime.parent_path() / "runtime-glibc";
+            std::error_code ec;
+            if (!std::filesystem::is_regular_file(g / "libcinzart.a", ec)) {
+                std::cerr << "Erro: o programa usa uma extensão em C++, e este cinzac não tem a runtime para a glibc ("
+                          << textoCaminho(g) << "): no Linux, um programa com extensão é ligado a ela.\n";
+                return 1;
+            }
+            auto gl = [&](const char* f) { return textoCaminho(g / f); };
+            for (const char* x : {"-m", "elf_x86_64", "--eh-frame-hdr", "-dynamic-linker",
+                                  "/lib64/ld-linux-x86-64.so.2", "-o"})
+                a.push_back(x);
+            a.push_back(saida);
+            for (const char* f : {"crt1.o", "crti.o", "crtbegin.o"}) a.push_back(gl(f));
+            a.insert(a.end(), objetos.begin(), objetos.end());
+            a.push_back(gl("libcinzart.a"));
+            a.push_back("--start-group");
+            for (const char* f : {"libstdc++.a", "libgcc.a", "libgcc_eh.a", "libc_nonshared.a"}) a.push_back(gl(f));
+            a.push_back("--end-group");
+            a.push_back("--as-needed");
+            for (const char* f : {"libm.so.6", "libc.so.6", "libpthread.so.0", "libdl.so.2", "librt.so.1",
+                                  "ld-linux-x86-64.so.2"})
+                a.push_back(gl(f));
+            a.push_back("--no-as-needed");
+            for (const char* f : {"crtend.o", "crtn.o"}) a.push_back(gl(f));
+        }
 #endif
         // Q12: sem o código que o programa não usa (a runtime é compilada com uma seção por função) e,
         // a menos que se peça --depuracao, sem os símbolos e a depuração: o stack trace da Cinza não

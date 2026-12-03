@@ -41,3 +41,18 @@ distribuídas com qualquer licença pela GCC Runtime Library Exception.
 
 O `cinza` é compilado pelo clang do Alpine com a libstdc++ e a libgcc estáticas (GCC Runtime
 Library Exception) e a musl.
+
+### Os programas com extensão em C++ (`bin/runtime-glibc/`)
+
+Um programa que usa uma extensão em C++ é ligado dinamicamente à glibc (o sistema do usuário a
+fornece, na versão 2.28 ou mais nova) e leva dentro de si:
+
+| Componente | Versão | Licença | Fonte |
+|------------|--------|---------|-------|
+| libstdc++, libgcc, libgcc_eh, crtbegin.o, crtend.o | a do gcc-toolset do manylinux_2_28 | GPL-3.0 WITH GCC-exception-3.1 (a GCC Runtime Library Exception permite ligá-los em qualquer programa) | https://gcc.gnu.org |
+| crt1.o, crti.o, crtn.o, libc_nonshared.a | glibc 2.28 | LGPL-2.1-or-later, com a exceção da glibc para esses arquivos de partida | https://sourceware.org/glibc |
+
+As bibliotecas `libc.so.6`, `libm.so.6`, `libpthread.so.0`, `libdl.so.2`, `librt.so.1` e
+`ld-linux-x86-64.so.2` da `runtime-glibc/` **não contêm código da glibc**: são fachadas geradas pelo
+`distribuicao/fachadas_glibc.py` só com os nomes, os símbolos e as versões, para o ligador; quem roda
+é a glibc do sistema.

@@ -58,11 +58,33 @@ jobs:
         if: always()
         run: make test-llvm CXX=clang++-20
 
+  # Q15 (extensoes/DESENHO.md 6.2): a runtime para a glibc 2.28, com que o cinzac estático do
+  # pacote liga os programas que usam extensões em C++ (dinâmicos, para carregar a .so); montada
+  # num contêiner com a glibc mínima, com as fachadas dela (só os símbolos e as versões)
+  linux-glibc:
+    name: Runtime para a glibc 2.28 (manylinux_2_28)
+    runs-on: ubuntu-24.04
+    container: quay.io/pypa/manylinux_2_28_x86_64
+    steps:
+      - uses: actions/checkout@v5
+      - name: make runtime-glibc
+        run: |
+          g++ --version | head -1
+          ldd --version | head -1
+          make runtime-glibc PYTHON=python3
+          file llvm/bin/runtime-glibc/* || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: runtime-glibc
+          path: llvm/bin/runtime-glibc
+
   # Q5: a distribuição do Linux — o cinza e o cinzac estáticos com a musl (Alpine), o lld dentro do
-  # cinzac e os programas gerados também estáticos. O clang 20 por causa do #embed (o GCC do Alpine
+  # cinzac e os programas gerados também estáticos (Q15: os com extensão, dinâmicos com a glibc, pela
+  # runtime do job linux-glibc). O clang 20 por causa do #embed (o GCC do Alpine
   # 3.22 é o 14).
   linux-estatico:
     name: Linux estático (Alpine, musl)
+    needs: linux-glibc
     runs-on: ubuntu-24.04
     container: alpine:3.22
     steps:
@@ -115,6 +137,21 @@ jobs:
           printf 'fn main() {\n  print("ação", [1, 2], {{"a", 1}});\n}\n' > /tmp/ola.cinza
           ./llvm/bin/cinzac /tmp/ola.cinza -o /tmp/ola && file /tmp/ola && /tmp/ola
           ./cinza /tmp/ola.cinza
+      - uses: actions/download-artifact@v4
+        with:
+          name: runtime-glibc
+          path: llvm/bin/runtime-glibc
+      # Q15: um programa com extensão sai ligado à glibc (aqui só se confere a ligação: o Alpine não
+      # tem glibc para rodá-lo; o job linux-extensoes roda os testes numa glibc 2.28)
+      - name: ligação com a runtime-glibc
+        run: |
+          ls -la llvm/bin/runtime-glibc
+          d=$(mktemp -d) && cp -r tests/extensoes "$d/" && mkdir -p "$d/extensoes/geo/nativo"
+          gcc -shared -fPIC -Iextensoes/include -o "$d/extensoes/geo/nativo/geo.so" tests/extensoes/geo/geo.c -lm
+          (cd "$d/extensoes/app" && "$GITHUB_WORKSPACE/llvm/bin/cinzac" q15_extern.cinza -o "$d/prog")
+          file "$d/prog" "$d/geo.so"
+          file "$d/prog" | grep -q 'dynamically linked'
+          file "$d/prog" | grep -q '/lib64/ld-linux-x86-64.so.2'
       - name: suíte (-O0, pelo cinza)
         run: |
           make test ESTATICO=1 CXX=/usr/lib/llvm20/bin/clang++ LLVM_CONFIG=/usr/lib/llvm20/bin/llvm-config \
@@ -132,12 +169,39 @@ jobs:
           baixa musl "https://git.musl-libc.org/cgit/musl/plain/COPYRIGHT?h=v1.2.5" COPYRIGHT
           baixa zlib https://raw.githubusercontent.com/madler/zlib/v1.3.1/LICENSE LICENSE
           baixa zstd https://raw.githubusercontent.com/facebook/zstd/v1.5.7/LICENSE LICENSE
-          LICENCAS="/tmp/licencas/llvm /tmp/licencas/musl /tmp/licencas/zlib /tmp/licencas/zstd" \
+          # Q15: a runtime-glibc (os arquivos de partida da glibc; a libstdc++ e a libgcc da GCC)
+          baixa glibc https://raw.githubusercontent.com/bminor/glibc/glibc-2.28/COPYING.LIB COPYING.LIB
+          baixa gcc https://raw.githubusercontent.com/gcc-mirror/gcc/releases/gcc-14.2.0/COPYING.RUNTIME COPYING.RUNTIME
+          baixa gcc https://raw.githubusercontent.com/gcc-mirror/gcc/releases/gcc-14.2.0/COPYING3 COPYING3
+          LICENCAS="/tmp/licencas/llvm /tmp/licencas/musl /tmp/licencas/zlib /tmp/licencas/zstd /tmp/licencas/glibc /tmp/licencas/gcc" \
             sh distribuicao/empacota.sh linux-x64
       - uses: actions/upload-artifact@v4
         with:
           name: cinza-linux-x64
           path: dist/*.tar.gz
+
+  # Q15: o pacote do Linux numa glibc 2.28 de verdade (AlmaLinux 8): os programas com extensão,
+  # ligados pelo cinzac estático do pacote, carregam a .so compilada pelo gcc do sistema
+  linux-extensoes:
+    name: Extensões no pacote do Linux (AlmaLinux 8, glibc 2.28)
+    needs: linux-estatico
+    runs-on: ubuntu-24.04
+    container: almalinux:8
+    steps:
+      - name: gcc, python e git
+        run: dnf install -y gcc python3 git tar gzip file
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: cinza-linux-x64
+          path: /tmp/pacote
+      - name: os testes de extensão pelo pacote
+        run: |
+          cd /tmp/pacote && tar xzf cinza-*.tar.gz && cd -
+          bin=$(echo /tmp/pacote/cinza-*/bin)
+          ldd --version | head -1
+          python3 tests/run_tests.py "$bin/cinza" extensoes/
+          python3 tests/run_tests.py --cinzac "$bin/cinzac" extensoes/
 
   windows:
     name: Windows (MSYS2, GCC e LLVM 20)
@@ -248,7 +312,7 @@ jobs:
   publicar:
     name: Release no GitHub
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [linux-gcc, linux-clang, linux-estatico, windows, vsix, livro]
+    needs: [linux-gcc, linux-clang, linux-estatico, linux-extensoes, windows, vsix, livro]
     runs-on: ubuntu-24.04
     permissions:
       contents: write

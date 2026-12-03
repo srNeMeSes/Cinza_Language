@@ -947,10 +947,12 @@ def testes_de_extensoes(binario):
     compilada numa cópia temporária de tests/extensoes — como geo e como geo_errado — e cada
     .cinza com expectativas roda de dentro do projeto dele, pelo cinza (ou pelo cinzac)."""
     origem = DIR_TESTES / "extensoes"
-    # o pacote do Linux é estático com a musl, que não carrega .so (a runtime da glibc é a etapa
-    # seguinte): os programas com extensão não rodam com ele
+    # o build estático do Linux (musl, no Alpine) liga os programas com extensão à glibc (a
+    # runtime-glibc), e o Alpine não tem glibc para rodá-los: o CI os roda no pacote, numa glibc 2.28
+    # (o job linux-extensoes)
     if os.name != "nt" and (RAIZ / "llvm" / "bin" / "runtime" / "libc.a").is_file():
-        return [("extensoes/puladas: o runtime é o estático da musl, que não carrega extensões", True, "")]
+        return [("extensoes/puladas: o build estático (musl) liga esses programas à glibc, que este sistema "
+                 "não tem (o CI os roda no pacote, numa glibc 2.28)", True, "")]
     cc = compilador_c()
     if not cc:
         return [("extensoes/puladas: sem compilador de C (cc, gcc ou clang; ou CINZA_CC)", True, "")]

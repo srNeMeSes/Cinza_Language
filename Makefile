@@ -237,6 +237,25 @@ $(RUNTIME_DIR)/%:
 	cp "$$($(CINZAC_CXX) -print-file-name=$*)" "$@"
 endif
 
+# Q15 (extensoes/DESENHO.md 6.2): a runtime para a glibc mínima, com que o cinzac estático do
+# pacote do Linux liga os programas que usam extensões (os outros continuam estáticos com a musl).
+# Roda num contêiner com a glibc 2.28 (manylinux_2_28, o gcc dele): a libcinzart, a libstdc++ e a
+# libgcc estáticas (a exceção da GCC Runtime Library permite), os arquivos de partida da glibc
+# (com a exceção da licença dela para eles) e as fachadas da glibc (distribuicao/fachadas_glibc.py)
+GLIBC_DIR = $(LLVM_BIN)/runtime-glibc
+GLIBC_OBJ = $(addprefix build/runtime-glibc/,$(RUNTIME_SRC:.cpp=.o))
+build/runtime-glibc/%.o: %.cpp
+	@mkdir -p $(dir $@)
+	$(CXX) $(CXXFLAGS) $(RT_SECOES) -c $< -o $@
+
+runtime-glibc: $(GLIBC_OBJ)
+	@mkdir -p $(GLIBC_DIR)
+	ar rcs $(GLIBC_DIR)/libcinzart.a $(GLIBC_OBJ)
+	for f in crt1.o crti.o crtn.o libc_nonshared.a crtbegin.o crtend.o libgcc.a libgcc_eh.a libstdc++.a; do \
+	    cp "$$($(CXX) -print-file-name=$$f)" "$(GLIBC_DIR)/$$f" || exit 1; done
+	$(PYTHON) distribuicao/fachadas_glibc.py $(GLIBC_DIR)
+	ls -la $(GLIBC_DIR)
+
 # A suíte pelo cinzac com -O2, o otimizador do LLVM (o make test já roda tudo em -O0, pelo cinza)
 test-llvm: cinzac
 	./$(CINZAC_BIN) --confere-layout
@@ -321,4 +340,4 @@ help:
 	@echo "  make deps         - Verifica dependências"
 	@echo "  make help         - Mostra esta ajuda"
 
-.PHONY: all clean test test-tokens test-ast rebuild deps help debug cinzac test-llvm test-vscode livro cinzac-debug test-llvm-debug
+.PHONY: all clean test test-tokens test-ast rebuild deps help debug cinzac test-llvm test-vscode livro cinzac-debug test-llvm-debug runtime-glibc
