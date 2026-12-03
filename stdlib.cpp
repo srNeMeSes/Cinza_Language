@@ -32,7 +32,7 @@ namespace cinza {
 //
 // Módulos nativos, usados com import: `import Strings as st;` → st.upper(s).
 // Cada função recebe os argumentos já checados pelo semântico (tipos da
-// assinatura) e lança RuntimeError("Tipo: mensagem") sem linha; a CVM
+// assinatura) e lança RuntimeError("Tipo: mensagem") sem linha; a runtime
 // completa com a posição da chamada.
 // ============================================================================
 
@@ -1253,8 +1253,8 @@ Value listSlice(Args a) {
 // Soma/produto de lista com o tipo dos elementos (seções K e M): ponto
 // flutuante que passa da faixa lança OverflowError (f32 conta em float); i32
 // conta em 64 bits e o total precisa caber em i32. Lista vazia → o
-// neutro como inteiro de 64 bits, que a CVM ajusta ao tipo estático da chamada
-// (CONV depois do CALLNATIVE de uma nativa genérica)
+// neutro como inteiro de 64 bits, que o código gerado ajusta ao tipo estático da chamada
+// (a conversão depois da chamada de uma nativa genérica)
 static Value foldNumeros(Args a, bool soma, const char* nome) {
     const auto& elems = a[0].asList()->elements;
     const std::string oque = soma ? "a soma de '" : "o produto de '";

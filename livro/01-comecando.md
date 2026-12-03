@@ -11,11 +11,9 @@
 
 ---
 
-A Cinza é uma linguagem de tipagem estática com dois jeitos de executar o mesmo programa: a
-**CVM**, uma máquina virtual que roda o arquivo na hora (`cinza`), e um **compilador nativo**
-baseado no LLVM, que gera um executável (`cinzac`). Os dois aceitam exatamente a mesma
-linguagem, produzem a mesma saída e relatam os mesmos erros, com as mesmas mensagens. Você pode
-desenvolver com um e entregar com o outro.
+A Cinza é uma linguagem de tipagem estática, compilada para código nativo por um compilador
+baseado no LLVM. Há dois comandos: o `cinza` roda um programa (compila e executa em seguida) e o
+`cinzac` gera um executável para entregar. Você desenvolve com um e entrega com o outro.
 
 A linguagem é *disciplinada*: o que pode ser conferido antes de executar é conferido na
 compilação — os tipos, o `null`, os caminhos que esquecem de retornar, o código que nunca roda.
@@ -51,16 +49,16 @@ MSYS2 CLANG64; no Linux, o pacote `llvm-20-dev`):
 ```console
 $ git clone https://github.com/srNeMeSes/Cinza_Language.git
 $ cd Cinza_Language
-$ make            # o cinza (a CVM), na raiz
-$ make cinzac     # o compilador nativo, em llvm/bin/
-$ make test       # a suíte de testes, pela CVM
+$ make            # o cinza, na raiz
+$ make cinzac     # o compilador, em llvm/bin/
+$ make test       # a suíte de testes
 ```
 
 ### Conferir
 
 ```console
 $ cinza --version
-cinza 0.9.0 (a CVM, a máquina virtual da Cinza)
+cinza 0.9.0
 $ cinzac --version
 cinzac 0.9.0 (LLVM 20.1.8, alvo x86_64-w64-windows-gnu)
 ```
@@ -88,8 +86,8 @@ cada instrução termina em `;`. `print` escreve os valores na saída e pula a l
 > **Convenção deste livro.** Depois de um programa, o bloco **saida** mostra exatamente o que ele
 > escreve, e o bloco **erro**, a mensagem de erro que ele produz. Os dois não fazem parte do
 > programa: são o resultado de rodá-lo. Todos os programas do livro com esses blocos rodam na
-> suíte de testes do compilador, na CVM e no `cinzac`, que confere que o resultado é exatamente o
-> mostrado — se a linguagem mudar, o livro não fica desatualizado em silêncio.
+> suíte de testes do compilador, sem e com o otimizador, que confere que o resultado é exatamente
+> o mostrado — se a linguagem mudar, o livro não fica desatualizado em silêncio.
 
 `print` aceita qualquer número de valores, de qualquer tipo, e os separa com um espaço. Sem
 argumentos, só pula a linha:
@@ -111,7 +109,7 @@ uma lista: [1, 2, 3] e um booleano: true
 Comentários começam com `//` e vão até o fim da linha. A Cinza não tem comentário de bloco
 (`/* ... */`).
 
-## 1.3 Rodar na hora ou compilar
+## 1.3 Rodar ou gerar o executável
 
 Há dois comandos, e você escolhe conforme o momento:
 
@@ -124,20 +122,19 @@ $ ./ola
 Olá, mundo!
 ```
 
-- **`cinza arquivo.cinza`** compila para o bytecode da CVM e executa em seguida, sem deixar
-  arquivo nenhum. É o comando do dia a dia: o ciclo editar-rodar é imediato.
+- **`cinza arquivo.cinza`** compila e executa em seguida, sem deixar arquivo na sua pasta. É o
+  comando do dia a dia: escrever, rodar, corrigir. O executável fica guardado num cache; enquanto
+  o programa não muda, a próxima execução não compila de novo.
 - **`cinzac arquivo.cinza -o nome`** gera um executável nativo (no Windows, `nome.exe`; sem `-o`,
   o nome do arquivo). Com **`-O2`** o código sai otimizado — a compilação demora mais e o programa
   roda mais rápido. O executável não precisa da Cinza instalada para rodar.
 
-Os dois começam pela mesma parte do compilador — a leitura, a análise e todas as conferências —,
-e só então seguem caminhos diferentes. Por isso um erro de compilação é o mesmo nos dois, e um
-programa correto escreve a mesma saída nos dois. O capítulo 24 mostra o caminho de cada um por
-dentro e quando um vale mais que o outro.
+Os dois usam o mesmo compilador: o `cinza` chama o `cinzac` (sem o `-O2`) e roda o resultado. Por
+isso um erro de compilação é o mesmo nos dois, e um programa correto escreve a mesma saída nos
+dois. O capítulo 24 mostra o caminho de um programa por dentro.
 
-> **Vindo de outra linguagem.** É como ter o `python arquivo.py` e o `gcc arquivo.c` para a
-> mesma linguagem — com a garantia de que os dois concordam, porque a suíte de testes da Cinza
-> roda inteira nos dois.
+> **Vindo de outra linguagem.** É como o `go run arquivo.go` e o `go build`: o primeiro compila
+> e roda, o segundo deixa o executável.
 
 ## 1.4 A forma de um programa
 
@@ -365,8 +362,8 @@ Repare em três coisas:
 
 ## Resumo
 
-- `cinza prog.cinza` roda na hora (a CVM); `cinzac prog.cinza -o prog` gera um executável nativo
-  (`-O2` para otimizar). Mesma linguagem, mesma saída, mesmos erros.
+- `cinza prog.cinza` compila e roda; `cinzac prog.cinza -o prog` gera um executável nativo
+  (`-O2` para otimizar). O mesmo compilador: mesma saída, mesmos erros.
 - Um programa é uma sequência de declarações, em qualquer ordem; só a `main` roda. No nível de
   cima não há instruções soltas nem variáveis mutáveis, só `const`.
 - As mensagens têm a forma `arquivo:linha:coluna: Tipo: mensagem`. Com um erro de compilação nada

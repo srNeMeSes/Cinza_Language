@@ -1,7 +1,7 @@
 # Plano do livro da Cinza (Q7)
 
 Documento de trabalho: o mapa do livro, as convenções e o andamento. Cada capítulo é escrito
-numa etapa própria, conferido contra a spec e com os exemplos rodando nos dois backends; ao
+numa etapa própria, conferido contra a spec e com os exemplos rodando na suíte; ao
 terminar, a caixa dele é marcada aqui. Quem retoma o trabalho lê este arquivo primeiro.
 
 ## Público e tom
@@ -39,8 +39,8 @@ terminar, a caixa dele é marcada aqui. Quem retoma o trabalho lê este arquivo 
     `<!-- nao: trecho -->`.
 
   O `tests/run_tests.py` extrai cada exemplo para uma pasta temporária (`cinza_livro_exemplos/
-  <capítulo>_<linha>/`, fora de qualquer projeto) e o roda de dentro dela, com o nome puro, na CVM
-  e no cinzac; um exemplo quebrado quebra o
+  <capítulo>_<linha>/`, fora de qualquer projeto) e o roda de dentro dela, com o nome puro, pelo cinza
+  (em -O0) e pelo cinzac -O2; um exemplo quebrado quebra o
   `make test`. Um ` ```cinza ` sem saída nem erro é só ilustrativo. Trechos que não são programas
   completos (uma linha de comando, um `czm.mod`, um fragmento) vão em ` ```text ` ou
   ` ```console `.
@@ -206,12 +206,11 @@ versão roda sozinha: o leitor pode pular para qualquer capítulo.
 
 ### Parte V — Indo além
 
-- [x] **24. Os dois compiladores** (2026-12-01) — o caminho de um programa: léxico → sintaxe → semântico (o
-  front-end comum) → bytecode e a máquina de registradores (CVM) ou → CIR → LLVM → objeto e lld
-  (nativo); a CVM (`cinza`) e o nativo (`cinzac`): a mesma linguagem, a
-  mesma saída e os mesmos erros; quando usar cada um; `-O2`; os executáveis sem dependências;
-  diagnosticar um programa (o stack trace, rodar nos dois para comparar); ver
-  o bytecode (`--bytecode`) e o IR (`--emit-llvm`); medir o desempenho do seu programa; a memória
+- [x] **24. O compilador** (2026-12-01; reescrito em 2026-12-03, Q13) — o caminho de um programa:
+  léxico → sintaxe → semântico → CIR → LLVM → objeto e lld; o `cinza` (compila sem o otimizador,
+  guarda num cache e roda) e o `cinzac` (o executável para entregar): o mesmo compilador, a mesma
+  saída e os mesmos erros; `-O2`; os executáveis sem dependências; diagnosticar um programa (o
+  stack trace, comparar sem e com o `-O2`); ver a CIR (`--emit-cir`) e o IR (`--emit-llvm`); medir o desempenho do seu programa; a memória
   (contagem de referências e o coletor de ciclos, sem destrutores). *Spec: 5.9, 7.4; os DESENHO.md.*
 - [x] **25. Ferramentas e hábitos** (2026-12-01) — o `cinza fmt`; o servidor de linguagem e a extensão do VS
   Code; ler as mensagens de erro (os léxicos saem todos juntos, o sintático se recupera, o
@@ -313,4 +312,5 @@ a seção 15.5 o mostra, e o valor que ninguém altera nasce no const. Mensagens
 | 2026-12-02 | A releitura do livro: o texto corrido dos 26 capítulos, lido de ponta a ponta, e conferências por script — os nomes da biblioteca citados existem, os exemplos ilustrativos com `main` compilam (todos), as seções citadas existem, as referências a capítulos apontam o assunto certo, as versões do `tarefas` seguem de 1 a 15, as mensagens em blocos não testados conferem com o compilador. Achados: os apêndices diziam "pilha de chamadas" e os capítulos "stack trace" (uniformizado, com o verbete no glossário); o apêndice A e o glossário não diziam que o `var` é só para os primitivos; o `exit` encerra o bloco de um `else`, mas a spec 3.10 e o capítulo 11 não o listavam (com teste); a interface que não estende outra entrou no 13.6; "no nível de cima só há constantes" (15.7, 18.6) dizia mais do que queria; a tabela das embutidas (5.8) chamava o capítulo 10 de seção; quebras de linha longas. |
 | 2026-12-02 | O prefácio (`00-prefacio.md`): o que é a Cinza e o que a distingue, para quem é o livro, as partes, o `tarefas` que atravessa os capítulos, como ler os exemplos (os blocos saida e erro, com dois exemplos que a suíte roda), os três quadros (Por quê?, Vindo de outra linguagem, Cuidado), o fim de cada capítulo, o livro e a spec, a versão 0.6. No sumário do README, antes da Parte I; no PDF, a primeira página depois do sumário, no lugar da apresentação do README, que ele repetia. |
 | 2026-12-03 | A prévia 0.9.0 (Q8), no livro: a versão 0.9 (prefácio, README, capítulo 1, os `czm.mod` mostrados e os de exemplo); o retorno `-> const T` no 15.4 (subseção nova, com o objetivo, o resumo, a tabela de outras linguagens e o glossário); no 22, o erro do `Json` apontando o programa, com as linhas da biblioteca no stack trace; no 23, os campos do `strftime` recusados, com um exemplo de erro; no 24 e nas soluções, o executável de pouco mais de 1 MB e a opção `--depuracao`. |
+| 2026-12-03 | O backend único (Q13, `REVISAO_V2.md`): a CVM saiu. O capítulo 24 reescrito como "O compilador" (o caminho até o executável, o `cinza` com o cache, comparar sem e com o `-O2`, a CIR no lugar do bytecode, os tempos medidos de novo); o capítulo 1, o prefácio, o README, os apêndices F e G e as menções aos "dois compiladores" acompanham. A suíte roda o livro pelo `cinza` (em `-O0`) e pelo `cinzac -O2`. |
 | 2026-11-25 | Revisão externa do plano: entram a regra editorial do porquê, objetivos e pré-requisitos por capítulo, o mapa do sistema de tipos (cap. 2), o caminho da compilação e o diagnóstico (cap. 24), C++ e C# no apêndice F. |

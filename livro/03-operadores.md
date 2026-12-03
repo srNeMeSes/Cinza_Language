@@ -493,7 +493,7 @@ avaliou c
 ```
 
 A multiplicação se liga antes da soma (`1 + (2 * 3)`), mas `a`, `b` e `c` são avaliados nessa
-ordem. Em C e C++ essa ordem não é definida; na Cinza é, e os dois compiladores a seguem.
+ordem. Em C e C++ essa ordem não é definida; na Cinza é, e o otimizador a respeita.
 
 Numa **atribuição**, primeiro as partes do alvo (a variável, os índices), depois o valor:
 
@@ -536,7 +536,7 @@ fn main() {
 
 `muda` trocou `l[0]` por `100` antes de a soma ler o valor; o resultado é `100 + 1`. (Escrever um
 programa que dependa disso não é boa ideia — mas, se acontecer, o resultado é definido e o mesmo
-nos dois compiladores.)
+sem e com o `-O2`.)
 
 ## Programa do capítulo: dividir a conta
 

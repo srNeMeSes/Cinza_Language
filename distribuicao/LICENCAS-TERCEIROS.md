@@ -29,7 +29,7 @@ distribuir com qualquer licença —, e com a musl.
 | mingw-w64 (CRT, cabeçalhos) | 13.0.0 | ZPL-2.1 e domínio público | https://www.mingw-w64.org |
 | winpthreads | 13.0.0 | MIT e BSD-3-Clause | https://www.mingw-w64.org |
 
-O `cinza.exe` (a CVM) é compilado pelo GCC (MinGW-w64) com a libstdc++ e a libgcc estáticas,
+O `cinza.exe` é compilado pelo GCC (MinGW-w64) com a libstdc++ e a libgcc estáticas,
 distribuídas com qualquer licença pela GCC Runtime Library Exception.
 
 ## No Linux (`bin/runtime/` e os executáveis)
@@ -39,5 +39,5 @@ distribuídas com qualquer licença pela GCC Runtime Library Exception.
 | musl | a do Alpine 3.22 (1.2.5) | MIT | https://musl.libc.org |
 | libc++, libc++abi, libunwind, compiler-rt | 20.1.8 | Apache-2.0 WITH LLVM-exception | https://github.com/llvm/llvm-project |
 
-O `cinza` (a CVM) é compilado pelo clang do Alpine com a libstdc++ e a libgcc estáticas (GCC Runtime
+O `cinza` é compilado pelo clang do Alpine com a libstdc++ e a libgcc estáticas (GCC Runtime
 Library Exception) e a musl.

@@ -12,8 +12,9 @@ lido e gravado pelo índice, o for), as funções do Math que o cinzac faz em li
 fora do domínio: a guarda e a mensagem de erro), o dict com remoções (a ordem de inserção) e uma
 classe com um campo opcional do próprio tipo (um ciclo para a coleta).
 
-Cada programa roda na CVM (cinza) e é compilado pelo cinzac em -O0 e em -O2; a saída, os erros e
-o código de saída têm de ser os mesmos nos três (e nada pode vazar: CINZA_VAZAMENTOS=1). Um
+Cada programa roda pelo cinza (compilado pelo cinzac em -O0, Q13) e é compilado pelo cinzac em
+-O2; a saída, os erros e o código de saída têm de ser os mesmos nos dois (e nada pode vazar:
+CINZA_VAZAMENTOS=1). Um
 programa que não compila ou não termina é defeito do gerador (contado à parte, com amostras).
 
 Uso: python tests/fuzz/gera.py [--tempo 300] [--semente N] [--trabalhos 6]
@@ -596,7 +597,7 @@ class Diferencial:
         self.invalidos = {}
 
     def roda(self, cmd, tempo):
-        env = dict(os.environ, CINZA_VAZAMENTOS="1")
+        env = dict(os.environ, CINZA_VAZAMENTOS="1", CINZA_CACHE=str(self.trabalho / "cache"))
         try:
             p = subprocess.run(cmd, cwd=self.trabalho, capture_output=True, timeout=tempo,
                                stdin=subprocess.DEVNULL, env=env)
@@ -618,7 +619,7 @@ class Diferencial:
             defeitos.append(("cinza caiu", f"{rc}\n{err[-2000:]}"))
         if rc == 70:
             defeitos.append(("cinza vazou", err[-500:]))
-        for opt in ("-O0", "-O2"):
+        for opt in ("-O2",):
             exe = self.trabalho / f"g{n}{opt}{EXE}"
             rcc, _, errc = self.roda([str(CINZAC), opt, arq.name, "-o", exe.name], 120)
             if rcc != 0:
@@ -630,8 +631,8 @@ class Diferencial:
             except OSError:
                 pass
             if (rn, outn, errn) != (rc, out, err):
-                defeitos.append((f"nativo {opt} difere da CVM",
-                                 f"cvm: rc={rc}\n{out[-1500:]}\n{err[-800:]}\n--- nativo: rc={rn}\n{outn[-1500:]}\n{errn[-800:]}"))
+                defeitos.append((f"nativo {opt} difere do -O0 (o cinza)",
+                                 f"-O0: rc={rc}\n{out[-1500:]}\n{err[-800:]}\n--- nativo: rc={rn}\n{outn[-1500:]}\n{errn[-800:]}"))
         return ("com_erro" if rc != 0 else "ok"), defeitos
 
     def um(self, n):

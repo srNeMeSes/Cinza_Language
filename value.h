@@ -34,8 +34,8 @@ struct ClassInstance;
 // DESCRITORES (P1, llvm/DESENHO.md 2.4)
 //
 // O que o runtime precisa saber de uma classe, struct ou enum, sem apontar para
-// a AST: o backend que criou o objeto (a CVM, a partir da AST; o código nativo,
-// como constantes) é o dono dos descritores, que vivem até o fim do programa.
+// a AST: o código gerado, que os tem como constantes, é o dono dos descritores,
+// que vivem até o fim do programa.
 // Os nomes são os completos ("modulos.geom::Ponto"); as mensagens tiram o prefixo.
 // ============================================================================
 struct CzClasseDesc {
@@ -145,7 +145,7 @@ struct Value {
         F32,         // ponto flutuante de 32 bits (float, IEEE 754)
         // VOID_VAL: valor técnico interno do runtime.
         // Usos legítimos: retorno de funções void, ausência de valor em
-        // caminhos internos da CVM (ex.: função sem return explícito).
+        // caminhos internos da runtime.
         // NÃO representa variável não-inicializada do usuário — a linguagem
         // não possui estados UNBOUND. Toda variável não-coleção chega ao
         // runtime com um valor concreto avaliado pelo inicializador obrigatório.
@@ -197,14 +197,14 @@ struct Value {
     // struct é valor: copiar um Value que guarda struct clona os campos. É
     // cópia rasa: list/dict/objetos dentro dele continuam compartilhados,
     // porque copiar esses Values copia só o ponteiro. Assim toda atribuição,
-    // argumento, return e .add() copia o struct sem código extra na CVM.
+    // argumento, return e .add() copia o struct sem código extra.
     // Mover não clona.
     // Q11: em linha (o clone do struct, o caminho raro, é uma chamada: clonaStruct)
     [[gnu::always_inline]] Value(const Value& other);
     [[gnu::always_inline]] Value& operator=(const Value& other);
     Value(Value&& o) noexcept : v(o.v) { o.poe(Kind::VOID_VAL); o.v.u.i64 = 0; }
-    // Q11: inteiro em linha — no laço de despacho da CVM cada escrita num registrador passa por aqui,
-    // e o g++ o partia em dois (o teste inline, o corpo numa chamada)
+    // Q11: inteiro em linha — toda escrita de um Value passa por aqui, e o g++ o partia em dois (o
+    // teste inline, o corpo numa chamada)
     [[gnu::always_inline]] Value& operator=(Value&& o) noexcept {
         if (this != &o) [[likely]] {
             const CzValor velho = v;
@@ -701,7 +701,7 @@ inline StructValue* Value::asStruct() const { confere(Kind::STRUCT); return stat
 inline ErrorValue* Value::asError() const { confere(Kind::ERROR); return static_cast<ErrorValue*>(v.u.obj); }
 
 // Q11: o clone de um struct, fora de linha — o construtor de cópia do Value está em todo lugar
-// (no laço de despacho da CVM também), e o caminho comum dele é só o retain
+// (na runtime inteira), e o caminho comum dele é só o retain
 [[gnu::noinline]] inline CzObjeto* clonaStruct(const StructValue& s) {
     return static_cast<CzObjeto*>(StructValue::clona(s).solta());
 }

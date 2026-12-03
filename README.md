@@ -37,14 +37,12 @@ $ cinza tarefas.cinza
 prazo: sem prazo
 ```
 
-## Dois compiladores
+## Dois comandos, um compilador
 
-- **`cinza`** roda o programa na hora, na CVM, a máquina virtual da Cinza: `cinza prog.cinza`.
 - **`cinzac`** gera um executável nativo pelo LLVM: `cinzac prog.cinza -o prog.exe` (`-O2` para
   otimizar). O executável roda sem a Cinza instalada.
-
-Os dois dividem o front-end e as regras da runtime: o mesmo programa dá a mesma saída e os mesmos
-erros, com a mesma pilha de chamadas, nos dois.
+- **`cinza`** roda o programa: `cinza prog.cinza` compila pelo `cinzac` e executa. O executável fica
+  num cache; enquanto nenhum arquivo do programa mudar, a próxima execução não compila de novo.
 
 ## Documentação
 
@@ -52,11 +50,10 @@ erros, com a mesma pilha de chamadas, nos dois.
   extensão do VS Code, compilar do código-fonte.
 - **[O livro](livro/README.md)** — a linguagem do começo ao fim, em 26 capítulos e 7 apêndices, com
   exercícios e soluções; também em PDF, na página de cada release. Todo programa do livro roda na
-  suíte de testes, nos dois compiladores.
+  suíte de testes.
 - **[A especificação](spec/README.md)** — a regra exata de cada assunto, com exemplos que também são
   testes.
-- **Notas de desenho**: [`cvm/DESENHO.md`](cvm/DESENHO.md) (a máquina virtual) e
-  [`llvm/DESENHO.md`](llvm/DESENHO.md) (o compilador nativo).
+- **Notas de desenho**: [`llvm/DESENHO.md`](llvm/DESENHO.md) (o compilador).
 
 ## Plataformas
 
@@ -67,10 +64,10 @@ os programas usam; no Linux, as ferramentas e os programas gerados são executá
 ## Desenvolvimento
 
 ```console
-$ make             # o cinza (a CVM)
-$ make cinzac      # o compilador nativo, em llvm/bin/
-$ make test        # a suíte de testes, pela CVM
-$ make test-llvm   # a mesma suíte, pelo cinzac
+$ make             # o cinza
+$ make cinzac      # o compilador, em llvm/bin/
+$ make test        # a suíte de testes, pelo cinza (em -O0)
+$ make test-llvm   # a mesma suíte, pelo cinzac em -O2
 $ make livro       # o livro em HTML e PDF, em build/livro/
 ```
 

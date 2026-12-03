@@ -11,7 +11,7 @@
 namespace cinza {
 
 // ============================================================================
-// OPERAÇÕES DO RUNTIME (CVM e biblioteca padrão)
+// OPERAÇÕES DO RUNTIME (o código gerado, pela llvm/cinzart.cpp, e a biblioteca padrão)
 //
 // As regras de aritmética, comparação e concatenação ficam num lugar só, para
 // as duas implementações darem exatamente os mesmos resultados e as mesmas

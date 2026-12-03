@@ -143,8 +143,8 @@ public:
 };
 
 // Identificador (variável)
-// B2: onde uma variável vive, decidido pelo semântico. A CVM acessa por
-// índice, sem procurar o nome:
+// B2: onde uma variável vive, decidido pelo semântico. O gerador da CIR acessa
+// por índice, sem procurar o nome:
 //   Local  → slot no frame da função em execução
 //   Field  → índice do campo no objeto atual (current_instance)
 //   Global → slot nos const globais (de todos os módulos, e Math.pi etc.)
@@ -162,7 +162,7 @@ class InterfaceDecl;
 
 // B2: const globais em slots. O semântico conta os slots e diz quais são
 // constantes de módulos nativos (valor já pronto); os demais recebem o valor
-// quando a CVM avalia os const de cada módulo.
+// quando o programa avalia os const de cada módulo.
 struct GlobalLayout {
     std::uint32_t count = 0;
     std::vector<std::pair<std::uint32_t, const NativeConst*>> natives;
@@ -217,7 +217,7 @@ public:
     std::vector<ExprPtr> arguments;
     const NativeFn* native = nullptr;   // C6: nativa resolvida pelo semântico
     // Custo das chamadas: função (ou método da própria classe, se
-    // implicit_method) resolvida pelo semântico; a CVM não procura o nome
+    // implicit_method) resolvida pelo semântico; o backend não procura o nome
     const FunctionDecl* target = nullptr;
     bool implicit_method = false;
     // type(x) embutido; guarda o tipo estático do argumento

@@ -1,10 +1,10 @@
-# 24. Os dois compiladores
+# 24. O compilador
 
 **Objetivos.** Ao fim deste capítulo você sabe:
 
-- descrever o caminho de um programa, do texto à execução, nos dois compiladores da Cinza;
-- escolher entre a CVM (`cinza`) e o executável nativo (`cinzac`), e o que muda entre os dois;
-- diagnosticar um programa pelo stack trace, e espiar o que os compiladores geram;
+- descrever o caminho de um programa, do texto ao executável;
+- o que o `cinza` faz ao rodar um programa, e quando usar o `cinzac`;
+- diagnosticar um programa pelo stack trace, e espiar o que o compilador gera;
 - medir o desempenho de um programa, e saber como a memória é cuidada.
 
 **Pré-requisitos.** O capítulo 1 (rodar um programa) e o 14 (erros).
@@ -12,20 +12,17 @@
 ---
 
 Desde o capítulo 1, os programas deste livro rodaram com `cinza prog.cinza`, e o capítulo 1 também
-mostrou o `cinzac`, que gera um executável. São dois compiladores para a mesma linguagem, e os dois
-são permanentes: todo exemplo deste livro rodou nos dois, com a mesma saída — a suíte de testes da
-Cinza confere isso a cada mudança.
+mostrou o `cinzac`, que gera um executável. Os dois comandos usam o mesmo compilador: o `cinza`
+chama o `cinzac` e roda o que ele gerou. Este capítulo mostra o que acontece no caminho.
 
 ## 24.1 O caminho de um programa
 
 ```text
-               ┌──────────────────────── o front-end, comum aos dois ─────────────────────────┐
+               ┌─────────────────────────────── o front-end ──────────────────────────────────┐
   prog.cinza → │ léxico (os tokens) → sintaxe (a árvore) → semântico (tipos, nomes, conferências) │
                └──────────────────────────────────────┬───────────────────────────────────────┘
-                     ┌────────────────────────────────┴─────────────────────────────┐
-              cinza (a CVM)                                                cinzac (o nativo)
-       bytecode → máquina virtual                     CIR → LLVM IR → otimizador → objeto → lld
-       (roda na hora)                                  (grava prog.exe)
+                                                      │
+                    CIR → LLVM IR → otimizador (com -O2) → código de máquina → lld → prog.exe
 ```
 
 - **O léxico** lê o texto e o divide em *tokens*: palavras-chave, nomes, números, operadores.
@@ -33,48 +30,47 @@ Cinza confere isso a cada mudança.
 - **O semântico** confere tudo o que dá para conferir sem rodar: os tipos, os nomes, os `const`, os
   opcionais, os genéricos. Os erros de compilação de todos os capítulos vieram daqui.
 
-Essas três fases são **um código só**, usado pelos dois compiladores: por isso os erros de
-compilação são os mesmos, letra por letra. Depois, os caminhos se separam:
-
-- **A CVM** traduz o programa para o **bytecode** de uma máquina virtual de registradores e o roda
-  em seguida, na mesma execução.
-- **O `cinzac`** traduz para a **CIR** (uma representação intermediária da Cinza), dela para o **IR
-  do LLVM** — a mesma infraestrutura de compiladores do Clang, do Rust e do Swift —, que otimiza e
-  gera código de máquina, e o **lld** liga tudo num executável.
+Depois, o programa conferido é traduzido para a **CIR** (uma representação intermediária da
+Cinza), e dela para o **IR do LLVM** — a mesma infraestrutura de compiladores do Clang, do Rust e
+do Swift —, que otimiza (com `-O2`) e gera o código de máquina. Por fim, o **lld**, o ligador do
+LLVM, junta tudo num executável.
 
 O que acontece durante a execução — a lista, o dicionário, os textos, o `print`, os módulos da
-biblioteca — é uma **runtime** em C++, também comum aos dois: as regras de cada operação estão num
-lugar só.
+biblioteca — é uma **runtime** em C++, que vai dentro de todo executável: as regras de cada
+operação estão num lugar só.
 
-## 24.2 A mesma linguagem, a mesma saída
+## 24.2 Os dois comandos
 
 ```console
 $ cinza ola.cinza
 Olá!
-$ cinzac ola.cinza -o ola.exe
+$ cinzac -O2 ola.cinza -o ola.exe
 $ ./ola.exe
 Olá!
 ```
 
-A garantia vale para tudo o que o programa observa: a saída, os erros de execução (o tipo, a
-mensagem, a linha), o stack trace, o código de saída. Um programa que dá um resultado na CVM e outro
-no nativo é um defeito de um dos dois — e a suíte existe para que isso não aconteça.
-
-O que **pode** mudar entre os dois é o que a linguagem não promete: o tempo de execução, o tamanho
-do executável, a sequência dos números aleatórios de uma semente (capítulo 21).
-
-## 24.3 Quando usar cada um
-
-| | CVM (`cinza`) | nativo (`cinzac`) |
+| | `cinza prog.cinza` | `cinzac -O2 prog.cinza -o prog.exe` |
 |---|---|---|
-| Para rodar | `cinza prog.cinza` | `cinzac prog.cinza -o prog.exe` e depois `./prog.exe` |
-| Começa a rodar | na hora | depois de compilar (num programa pequeno, uma fração de segundo) |
-| Velocidade | boa | de pouco a 10 vezes mais rápido (o programa do capítulo) |
-| Para outra pessoa usar | ela precisa do `cinza` | o `.exe` basta, sem instalar nada |
+| O que faz | compila sem o otimizador e roda | compila com o otimizador e grava o executável |
+| A primeira vez | compila antes de rodar (num programa pequeno, meio segundo) | compila um pouco mais devagar |
+| As seguintes | roda direto, se nada mudou | o executável já está pronto |
+| Para outra pessoa usar | ela precisa da Cinza | o `.exe` basta, sem instalar nada |
 
-Na prática: a **CVM durante o desenvolvimento** — escrever, rodar, corrigir, sem nenhum passo a
-mais —, e o **`cinzac` para entregar** — um programa para outra pessoa, ou um que precise de toda
-a velocidade.
+Na prática: o **`cinza` durante o desenvolvimento** — escrever, rodar, corrigir —, e o **`cinzac`
+para entregar** — um programa para outra pessoa, ou um que precise de toda a velocidade.
+
+**O cache do `cinza`.** O executável que o `cinza` gera fica guardado em `~/.cinza/cache` (a
+variável `CINZA_CACHE` troca a pasta), com a lista dos arquivos que a compilação leu — o programa e
+cada módulo que ele importa — e uma impressão digital do conteúdo de cada um. Na próxima vez, se
+nenhum mudou, o programa roda direto; se um mudou (ou o `cinzac` é de outra versão), compila de
+novo. Ficam os 64 programas rodados por último; apagar a pasta só faz cada um compilar de novo na
+próxima vez.
+
+**A mesma saída.** Com ou sem o `-O2`, o programa dá a mesma saída, os mesmos erros de execução (o
+tipo, a mensagem, a linha), o mesmo stack trace e o mesmo código de saída: o otimizador muda como o
+programa é feito, não o que ele faz. O que **pode** mudar é o que a linguagem não promete: o tempo
+de execução, o tamanho do executável, a sequência dos números aleatórios de uma semente
+(capítulo 21).
 
 **O executável não depende de nada.** O `cinzac` liga a runtime e as bibliotecas dentro do
 arquivo: o `.exe` do Windows roda em qualquer Windows de 64 bits, e o do Linux, em qualquer Linux
@@ -82,13 +78,10 @@ x86-64, sem DLL, sem instalar a Cinza. (O preço é um tamanho mínimo de pouco 
 para um "olá, mundo": a runtime e a biblioteca do C++ vão em todo executável. `--depuracao`
 mantém os símbolos para um depurador, e o executável cresce.)
 
-**`-O2`** liga o otimizador do LLVM: o programa compila um pouco mais devagar e roda mais rápido —
-para entregar, use. Sem ele, compila depressa e roda sem as otimizações.
-
-## 24.4 Diagnosticar
+## 24.3 Diagnosticar
 
 Um erro de execução não capturado mostra o tipo, a mensagem, o lugar e o **stack trace** — o
-caminho das chamadas até ali, da mais recente para a `main` —, igual nos dois compiladores:
+caminho das chamadas até ali, da mais recente para a `main`:
 
 ```cinza notas.cinza
 fn nota(list<i32> notas, i32 i) -> i32 {
@@ -114,14 +107,14 @@ notas.cinza:2:15: IndexError: índice 2 fora dos limites (tamanho: 2)
 Lido de baixo para cima: a `main` (linha 10) chamou `media_das_tres`, que (linha 6) chamou `nota`,
 que (linha 2) leu o índice 2 de uma lista de tamanho 2.
 
-Para um comportamento estranho, rodar nos dois é um bom primeiro passo: se os dois concordam, o
-problema está no programa; se discordam, achou um defeito da Cinza — e a issue com o programa
-mínimo que o reproduz ajuda a corrigi-lo.
+Para um comportamento estranho, comparar sem e com o `-O2` é um bom primeiro passo: se os dois
+concordam, o problema está no programa; se discordam, achou um defeito da Cinza — e a issue com o
+programa mínimo que o reproduz ajuda a corrigi-lo.
 
-## 24.5 Por dentro
+## 24.4 Por dentro
 
-Os compiladores mostram as etapas intermediárias. É uma curiosidade — nenhum programa precisa disso
-—, mas ajuda a entender o que custa o quê. Com o programa:
+O compilador mostra as etapas intermediárias. É uma curiosidade — nenhum programa precisa disso —,
+mas ajuda a entender o que custa o quê. Com o programa:
 
 ```cinza dobro.cinza
 fn dobro(i32 x) -> i32 {
@@ -137,32 +130,12 @@ fn main() {
 42
 ```
 
-**O bytecode da CVM** (`cinza --bytecode`), antes da execução:
-
-```console
-$ cinza --bytecode dobro.cinza
-fn dobro  (1 parâmetro, 2 registradores)
-  0000  MULK_I32   r1, r0, 2
-  0001  RET        r1
-  0002  RETVOID
-
-fn main  (0 parâmetros, 1 registrador)
-  0000  LOADI32    r0, 21
-  0001  CALL       r0, dobro, 1
-  0002  CALLNATIVE r0, print, 1
-  0003  RETVOID
-
-42
-```
-
-Cada função vira uma lista de instruções sobre registradores: `MULK_I32 r1, r0, 2` multiplica o
-`i32` do registrador `r0` (o `x`) pela constante 2 e guarda em `r1`. As instruções são específicas
-por tipo — a CVM não pergunta, ao rodar, se o valor é inteiro: o semântico já sabe.
-
-**A CIR do `cinzac`** (`cinzac --emit-cir`):
+**A CIR** (`cinzac --emit-cir`):
 
 ```console
 $ cinzac --emit-cir dobro.cinza
+nativa N0 = print
+
 fn F0 cz:::dobro(i32) -> i32
   slot s0: i32   ; parâmetro
   slot s1: i32
@@ -176,14 +149,16 @@ erro1:
 ...
 ```
 
-O `! erro1` depois do `mul` é a conferência do estouro (capítulo 2): se a multiplicação passar do
-`i32`, a função sai pelo caminho do erro, com a posição `2:12` para a mensagem. `cinzac --emit-llvm`
-mostra o passo seguinte, o IR do LLVM; com `-O2`, a `dobro` nem aparece nele: o otimizador a
-colocou direto dentro da `main`.
+Cada função vira blocos de instruções com tipo: `mul t0, i32 2` multiplica o `i32` do `x` por 2. As
+instruções são específicas por tipo — o programa não pergunta, ao rodar, se o valor é inteiro: o
+semântico já sabe. O `! erro1` depois do `mul` é a conferência do estouro (capítulo 2): se a
+multiplicação passar do `i32`, a função sai pelo caminho do erro, com a posição `2:12` para a
+mensagem. `cinzac --emit-llvm` mostra o passo seguinte, o IR do LLVM; com `-O2`, a `dobro` nem
+aparece nele: o otimizador a colocou direto dentro da `main`.
 
 `cinza --tokens` e `cinza --ast` mostram as duas primeiras fases: os tokens e a árvore.
 
-## 24.6 Medir o desempenho
+## 24.5 Medir o desempenho
 
 `Time.clock()` (capítulo 23) mede um trecho. Três regras valem para qualquer medição:
 
@@ -220,12 +195,12 @@ fn main() {
 true true true
 ```
 
-Neste computador, o `+=` levou uns 700 ms na CVM, e o `join`, 4 ms. Os textos são imutáveis
+Neste computador, o `+=` levou uns 150 ms, e o `join`, 3 ms. Os textos são imutáveis
 (capítulo 6): cada `s += "x"` copia o texto inteiro, e as cópias somam bilhões de caracteres. A
 lista guarda as partes, e o `join` copia uma vez só. (O exemplo mostra só que os tempos existem:
 os números mudam de um computador para outro.)
 
-## 24.7 A memória
+## 24.6 A memória
 
 A Cinza cuida da memória sozinha: não há `free`, `delete` nem coletor para chamar. Cada lista, texto
 ou objeto sabe quantos lugares o guardam (a **contagem de referências**), e é liberado quando o
@@ -273,10 +248,10 @@ o que precisa acontecer no fim vai num `finally` (capítulo 14), que roda numa h
 
 O mesmo trabalho em quatro partes — recursão, ordenação, dicionário e texto —, com o resultado de
 cada uma e, com `--tempo`, o tempo. Os dados são calculados (não sorteados), para o resultado ser
-o mesmo em qualquer execução e nos dois compiladores:
+o mesmo em qualquer execução, sem e com o `-O2`:
 
 ```cinza medidor.cinza
-// medidor.cinza — o mesmo trabalho, medido: rode na CVM e no nativo e compare
+// medidor.cinza — o mesmo trabalho, medido: rode sem e com o -O2 e compare
 import Lists;
 import Strings;
 import Time;
@@ -357,42 +332,41 @@ Com `--tempo`, neste computador (os números do seu serão outros):
 
 ```console
 $ cinza medidor.cinza --tempo
-fib(30), recursiva   832040                           87 ms
-ordenar 1 milhão     0..1000002                       77 ms
-contar num dict      1000 chaves, 500 vezes cada      82 ms
-montar um texto      100000 caracteres                 4 ms
+fib(30), recursiva   832040                           14 ms
+ordenar 1 milhão     0..1000002                       60 ms
+contar num dict      1000 chaves, 500 vezes cada      69 ms
+montar um texto      100000 caracteres                 3 ms
 $ cinzac -O2 medidor.cinza -o medidor.exe
 $ ./medidor.exe --tempo
-fib(30), recursiva   832040                            9 ms
-ordenar 1 milhão     0..1000002                       49 ms
-contar num dict      1000 chaves, 500 vezes cada      60 ms
+fib(30), recursiva   832040                           11 ms
+ordenar 1 milhão     0..1000002                       53 ms
+contar num dict      1000 chaves, 500 vezes cada      62 ms
 montar um texto      100000 caracteres                 3 ms
 ```
 
 Repare em:
 
 - **A diferença depende do trabalho.** No `fib`, que é quase só o código do programa (chamadas e
-  contas), o nativo é umas 10 vezes mais rápido. Em ordenar e no dicionário, o trabalho pesado é da
-  runtime — o mesmo código C++ nos dois —, e a diferença cai para menos de 2 vezes.
-- **Os resultados são os mesmos** nos dois: só o tempo muda.
+  contas), o `-O2` ganha uns 20%. Em ordenar e no dicionário, o trabalho pesado é da runtime — o
+  mesmo código C++, já otimizado, nos dois —, e a diferença quase some.
+- **Os resultados são os mesmos** sem e com o `-O2`: só o tempo muda.
 - **O medidor mede cada parte separada**, com o `Time.clock()` em volta só dela.
 
 ## Resumo
 
-- Léxico, sintaxe e semântico são comuns aos dois compiladores; depois, a CVM gera bytecode e o roda,
-  e o `cinzac` passa pela CIR e pelo LLVM até um executável.
-- A mesma linguagem, a mesma saída, os mesmos erros; muda o tempo e o tamanho.
-- A CVM para desenvolver; o `cinzac -O2` para entregar um executável sem dependências.
-- O stack trace se lê de baixo para cima; rodar nos dois ajuda a separar o defeito do programa do da
-  Cinza.
-- `--bytecode`, `--emit-cir` e `--emit-llvm` mostram o que os compiladores geram.
+- Léxico, sintaxe e semântico conferem o programa; depois, a CIR e o LLVM o levam até um executável.
+- O `cinza` compila sem o otimizador, guarda o executável num cache e roda; o `cinzac -O2` gera um
+  executável sem dependências, para entregar. A mesma saída, os mesmos erros; muda o tempo.
+- O stack trace se lê de baixo para cima; comparar sem e com o `-O2` ajuda a separar o defeito do
+  programa do da Cinza.
+- `--emit-cir` e `--emit-llvm` mostram o que o compilador gera.
 - A memória: contagem de referências e um coletor de ciclos; não há destrutores.
 
 ## Exercícios
 
-1. Compile um programa seu com o `cinzac` e confira que a saída é a mesma da CVM. Compare o tamanho
-   do executável de um "olá, mundo" com o de um programa seu: o que ocupa o espaço?
-2. Rode `cinza --bytecode` num `for` que soma os números de 1 a 10, e ache as instruções do laço.
+1. Compile um programa seu com o `cinzac -O2` e confira que a saída é a mesma do `cinza`. Compare o
+   tamanho do executável de um "olá, mundo" com o de um programa seu: o que ocupa o espaço?
+2. Rode `cinzac --emit-cir` num `for` que soma os números de 1 a 10, e ache as instruções do laço.
 3. Meça, com `Time.clock()`, a busca de um número numa lista de um milhão (`Lists.contains`) e num
    `dict` com as mesmas chaves (`has`). Qual é mais rápida, e por quê?
 4. Escreva um programa que cria cem mil objetos de uma classe sem ciclos e rode-o com

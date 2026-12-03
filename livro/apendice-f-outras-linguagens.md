@@ -17,7 +17,7 @@ propósito. As palavras de outras linguagens, com o que usar no lugar, estão no
   comportamento se passa num objeto que cumpre uma interface.
 - **Erros são exceções com tipo** (`error Nome;`, `throw`, `try`/`except`/`finally`).
 - **Um arquivo é um módulo**; o que ele exporta leva `pub`; o projeto tem um `czm.mod`.
-- **Dois compiladores**: `cinza` roda na hora; `cinzac` gera um executável (capítulo 24).
+- **Compilada**: `cinza` compila e roda; `cinzac` gera um executável (capítulo 24).
 
 ## F.2 Tema por tema
 

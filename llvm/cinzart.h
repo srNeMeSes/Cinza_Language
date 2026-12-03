@@ -42,7 +42,7 @@ struct CzQuadro {
     const CzPos*    pos;
 };
 
-constexpr std::int32_t CZ_PROFUNDIDADE = 2000;   // spec 5.8, a mesma da CVM
+constexpr std::int32_t CZ_PROFUNDIDADE = 2000;   // spec 5.8
 
 // Só nos vetores dos literais grandes (cz_lista_nova, cz_dict_novo, cz_struct_novo): um
 // elemento que é a string literal número `extra` do programa. O vetor fica constante no
@@ -53,7 +53,7 @@ static_assert(CZ_TIPO_LITERAL > static_cast<std::uint8_t>(Value::Kind::NULO), "u
 // Estado de execução (seção 5.2). Os campos são contrato de layout com o código
 // gerado (conferido pelo cinzac --confere-layout): o erro pendente, a profundidade
 // (quadros em uso) e a sombra da pilha. A função de inicialização dos const fica fora
-// dela, como na CVM.
+// dela.
 struct CzExec {
     CzObjeto*    erro = nullptr;   // erro pendente (um ErrorValue), ou nulo
     std::int32_t prof = 0;
@@ -78,7 +78,7 @@ void cz_inicio(int argc, char** argv) noexcept;
 // main(list<string> args): os argumentos depois do programa, como lista (com posse)
 cinza::CzObjeto* cz_args() noexcept;
 
-// Fim do programa: relata um erro pendente (como a CVM), solta o que o runtime guarda,
+// Fim do programa: relata um erro pendente, solta o que o runtime guarda,
 // confere vazamentos (CINZA_VAZAMENTOS=1) e devolve o código de saída
 int cz_fim() noexcept;
 
@@ -119,7 +119,7 @@ cinza::CzObjeto* cz_str_concat(cinza::CzObjeto* a, cinza::CzObjeto* b) noexcept;
 void cz_arquivos(const char* const* nomes, std::uint64_t n) noexcept;
 
 // ── Caminho de erro (o caminho rápido fica no código gerado) ──────────────
-// Cada uma refaz a operação pela mesma regra da CVM (operacoes.cpp), que lança o erro
+// Cada uma refaz a operação pela regra de operacoes.cpp, que lança o erro
 // com a mesma mensagem, e o deixa pendente com a posição `p` e o stack trace da sombra
 // da pilha. Os valores chegam como os bits do campo `u` do CzValor; `kind`, o
 // Value::Kind.
@@ -146,7 +146,7 @@ void cz_solta(cinza::CzObjeto* o) noexcept;
 // A destruição de um objeto cuja contagem chegou a zero (o -O2 conta em linha)
 void cz_destroi(cinza::CzObjeto* o) noexcept;
 
-// ── Strings (as regras da CVM: operacoes.cpp) ─────────────────────────────
+// ── Strings (as regras de operacoes.cpp) ───────────────────────────────
 // Os resultados de objeto vêm com posse. `valor` chega por ponteiro (emprestado).
 cinza::CzObjeto* cz_concat(const cinza::CzValor* a, const cinza::CzValor* b) noexcept;   // o CONCAT
 cinza::CzObjeto* cz_texto(const cinza::CzValor* v) noexcept;                              // cast<string>
@@ -168,7 +168,7 @@ CZ_FALHA void cz_metodo1(std::int32_t b, const cinza::CzValor* o, const cinza::C
 CZ_FALHA void cz_metodo2(std::int32_t b, const cinza::CzValor* o, const cinza::CzValor* a,
                          const cinza::CzValor* x, cinza::CzValor* r, const cinza::CzPos* p) noexcept;
 
-// ── list, dict e pair (as regras da CVM: operacoes.cpp) ────────────────────
+// ── list, dict e pair (as regras de operacoes.cpp) ──────────────────────
 // Os elementos são CzValor copiados (retain); objetos devolvidos com posse.
 cinza::CzObjeto* cz_lista_nova(const cinza::CzValor* elems, std::uint64_t n) noexcept;
 cinza::CzObjeto* cz_dict_novo(const cinza::CzValor* chaves_valores, std::uint64_t n) noexcept;   // n: quantos CzValor (2 por item)
@@ -194,7 +194,7 @@ const void* cz_desc_enum(const char* nome, const char* const* valores, std::uint
 // Um tipo de type() pelo TypeContext: o TypeInfo::Kind, o nome e os parâmetros (já feitos)
 const void* cz_tipo(std::uint8_t kind, const char* nome, const void* const* params, std::uint64_t n) noexcept;
 // Um struct novo com os campos (copiados) / um objeto com os campos vazios; os dois são
-// pontos da coleta de ciclos, como o NEWSTRUCT e o NEWOBJ da CVM
+// pontos da coleta de ciclos: a criação de um struct ou de um objeto
 cinza::CzObjeto* cz_struct_novo(const void* desc, const cinza::CzValor* campos, std::uint64_t n) noexcept;
 cinza::CzObjeto* cz_obj_novo(const void* desc) noexcept;
 // Uma cópia do campo i (um struct dentro é clonado); a gravação muda o próprio objeto
@@ -203,7 +203,7 @@ void             cz_grava_campo(const cinza::CzValor* o, std::int32_t i, const c
 cinza::CzObjeto* cz_struct_copia(cinza::CzObjeto* s) noexcept;
 std::int32_t     cz_classe_de(cinza::CzObjeto* o) noexcept;
 void             cz_tipo_de(const cinza::CzValor* x, const cinza::CzValor* estatico, cinza::CzValor* r) noexcept;
-// CINZA_GC_STATS=1: a coleta final e o resumo, como a CVM depois da main
+// CINZA_GC_STATS=1: a coleta final e o resumo, depois da main
 void             cz_gc_estatisticas() noexcept;
 
 // ── Erros (llvm/DESENHO.md 5.3) ───────────────────────────────────────────

@@ -20,6 +20,7 @@
 #ifdef CINZA_LLD
 #include "ligador.h"
 #endif
+#include <algorithm>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
@@ -69,7 +70,7 @@ static int principal(int argc, char* argv[]) {
     preparaConsole();
     const std::vector<std::string> args = argumentosUtf8(argc, argv);
 
-    std::string arquivo, saida;
+    std::string arquivo, saida, manifesto;
     bool otimiza = false, emit_cir = false, emit_llvm = false, manter_objeto = false, asan = false,
          depuracao = false;
     for (std::size_t i = 1; i < args.size(); ++i) {
@@ -87,6 +88,8 @@ static int principal(int argc, char* argv[]) {
             return ok ? 0 : 1;
         }
         if (a == "-o" && i + 1 < args.size()) { saida = args[++i]; continue; }
+        // Q13: o cache do cinza — grava, depois de ligar, o hash de cada arquivo que a compilação leu
+        if (a == "--manifesto" && i + 1 < args.size()) { manifesto = args[++i]; continue; }
         if (a == "-O2") { otimiza = true; continue; }
         if (a == "-O0") { otimiza = false; continue; }
         if (a == "--emit-cir") { emit_cir = true; continue; }
@@ -116,6 +119,7 @@ static int principal(int argc, char* argv[]) {
         diagnostics().flush(std::cerr);
         return 1;
     }
+    registraLido(arquivo, codigo);   // Q13: o manifesto do cache do cinza
     ModuleLoader carregador;
     if (!carregador.load(arquivo, codigo)) {
         diagnostics().flush(std::cerr);
@@ -270,6 +274,22 @@ static int principal(int argc, char* argv[]) {
     if (!ligou) {
         std::cerr << relato << "\n";
         return 1;
+    }
+    // Q13: o manifesto do cache do cinza — uma linha por arquivo: o SHA-256 do conteúdo na hora da
+    // leitura (ou '-', para um arquivo procurado que não existia), um tab, o caminho canônico
+    if (!manifesto.empty()) {
+        std::ofstream m(caminhoUtf8(manifesto), std::ios::binary);
+        std::vector<std::string> vistos;
+        for (const ArquivoLido& a : arquivosLidos()) {
+            const std::string linha = (a.sha256.empty() ? std::string("-") : a.sha256) + '\t' + a.caminho;
+            if (std::find(vistos.begin(), vistos.end(), linha) != vistos.end()) continue;
+            vistos.push_back(linha);
+            m << linha << '\n';
+        }
+        if (!m) {
+            std::cerr << "Erro: não foi possível gravar o manifesto '" << manifesto << "'.\n";
+            return 1;
+        }
     }
     return 0;
 }

@@ -17,7 +17,7 @@ cinza prever.cinza modelo.czr --csv casas.csv  # prevê cada linha de um CSV
 ```
 
 `treinar.cinza [dados.csv] [modelo.czr] [épocas]` aceita outro CSV, outro nome de arquivo e outro
-número de épocas (padrão 300, cerca de 12 s na CVM).
+número de épocas (padrão 300).
 
 ## O CSV
 

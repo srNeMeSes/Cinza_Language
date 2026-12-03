@@ -308,7 +308,7 @@ problema ao meio); para repetir milhares de vezes, um laço.
 
 > **Por quê?** Sem limite, uma recursão infinita esgota a pilha do sistema e o processo cai com uma
 > falha de segmentação (ou, no Windows, um código de saída estranho), sem dizer onde. Com o limite,
-> o erro é da linguagem: tem tipo, mensagem e o caminho das chamadas, igual nos dois compiladores.
+> o erro é da linguagem: tem tipo, mensagem e o caminho das chamadas.
 
 ## 5.6 Um nome, uma função
 

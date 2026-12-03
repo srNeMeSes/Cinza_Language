@@ -7,7 +7,7 @@
 - ler as mensagens de erro de cada fase, e saber por qual começar;
 - testar o seu programa com um padrão simples, que outro programa (ou o CI) entende.
 
-**Pré-requisitos.** Os capítulos 14 (erros), 18 (módulos) e 24 (os dois compiladores).
+**Pré-requisitos.** Os capítulos 14 (erros), 18 (módulos) e 24 (o compilador).
 
 ---
 
@@ -79,7 +79,7 @@ A extensão procura o `cinza` no `PATH`. Se ele estiver em outra pasta, a config
 
 **Rodar e compilar pelo editor.** A extensão traz o leitor de erros `$cinza`, que põe os erros do
 `cinza` e do `cinzac` no painel Problemas, com o link para a linha. Num arquivo `.vscode/tasks.json`
-na pasta do projeto, duas tarefas — rodar o arquivo aberto na CVM, e compilá-lo para um executável:
+na pasta do projeto, duas tarefas — rodar o arquivo aberto, e compilá-lo para um executável:
 
 ```text
 {

@@ -2712,8 +2712,7 @@ linguagem muda. Os pontos **[decidir]** são do autor e vêm antes do código.
   completa e bruta da linguagem inteira.** **Decisão do autor (2026-11-19): o congelamento só acontece
   depois de as classes genéricas (Q1a) estarem implementadas de forma segura e consistente.**
   Depois disso: um período sem mudança incompatível (a candidata a 1.0); a política de compatibilidade da 1.x escrita na spec — o que é estável (sintaxe, tipos,
-  semântica, biblioteca) e o que não é (o texto das mensagens, o desempenho, o bytecode da CVM, a
-  CIR); a regra "sem compatibilidade com versões antigas" sai do CLAUDE.md e da memória do
+  semântica, biblioteca) e o que não é (o texto das mensagens, o desempenho, a CIR); a regra "sem compatibilidade com versões antigas" sai do CLAUDE.md e da memória do
   projeto; a tag `v1.0.0` e as notas da versão.
 - [ ] Q12. Tamanho do executável do `cinzac` (registrado em 2026-11-29, a pedido do autor, para
   revisar no futuro). **A prioridade é o passo 1.**
@@ -2759,8 +2758,35 @@ linguagem muda. Os pontos **[decidir]** são do autor e vêm antes do código.
     `--gc-sections` tiraria o resto da biblioteca. Mexe em como o executável chama as nativas
     (`cz_nativa`, `cz_nativa_resolve`, a CIR e o emissor).
   - [ ] 3. Tirar o `iostream` da runtime (escrever com `fwrite` direto), para a libc++ não trazer
-    os locales. Mexe em toda a saída (o `print`, o `printf`, os erros), nos dois backends, que hoje
-    escrevem pelo mesmo `std::cout`.
+    os locales. Mexe em toda a saída (o `print`, o `printf`, os erros), que hoje escreve pelo
+    `std::cout`.
+- [x] Q13. Um backend só: o `cinzac` (decisão do autor, 2026-12-03; revê a de 2026-11-19, no P10,
+  de manter os dois). As extensões em C++ (o próximo passo depois do ternário: bibliotecas nativas
+  carregadas pelo programa, com uma ABI em C) pediriam duas implementações de tudo o que toca a
+  runtime; com um backend só, a linguagem também muda num lugar só.
+  - A CVM sai numa etapa só (`cvm/` apagada; os testes de `tests/cvm/` foram para
+    `tests/execucao/`). Ficam os dois comandos: o `cinza` (o front-end, `fmt`, `init`, `add`,
+    `remove`, `get`, `--lsp`, `--tokens`, `--ast`) e o `cinzac`, como era.
+  - `cinza prog.cinza args...` compila pelo `cinzac` (em `-O0`) num cache e roda o executável com os
+    argumentos, a entrada, a saída e o código de saída do próprio `cinza` (`rodar.cpp`). O cache
+    (`CINZA_CACHE`, ou `~/.cinza/cache`) guarda cada executável com um manifesto, que o `cinzac`
+    escreve com `--manifesto`: o SHA-256 de cada arquivo que a compilação leu (o principal, os
+    módulos, os `czm.mod`, o `czm.lock`), calculado na leitura, e os arquivos que ela procurou e não
+    achou (o `czm.mod` de cada pasta acima, até achar um; o `Math.cinza` de um `import Math;`; o
+    arquivo com o nome de um pacote) — se um deles aparecer, a compilação daria outro resultado. A
+    chave junta a versão, a pasta atual, o nome do arquivo como foi escrito (as
+    mensagens o mostram assim) e o tamanho e a data do `cinzac` e da `libcinzart.a`. A compilação
+    vai para uma pasta temporária, renomeada no fim (duas execuções ao mesmo tempo não pegam um
+    executável pela metade); ficam os 64 usados por último.
+  - A suíte: `make test` roda tudo pelo `cinza` (o `-O0`) e `make test-llvm`, pelo `cinzac` em
+    `-O2`; o CI compila os dois antes. O fuzzer e o gerador comparam o `-O0` (pelo `cinza`) com o
+    `-O2`.
+  > **Feito em 2026-12-03:** a suíte inteira passa pelo `cinza` (2148 de 2148, o total que a CVM
+  > passava), mais os testes `cache/` do `run_tests.py` (compila e guarda, roda de novo sem
+  > compilar, o programa, um módulo ou um arquivo novo invalidam, um erro não fica). Os tempos no Windows: um "olá, mundo" leva ~0,5 s na primeira vez (a compilação) e
+  > ~0,1 s nas seguintes (do cache); o `fib(30)` do medidor do livro caiu de 87 ms (CVM) para ~14 ms
+  > (`-O0`). A documentação (o README, o guia, a spec 7.4 sem o `--bytecode`, o livro: o capítulo 24
+  > reescrito como "O compilador", o 1, o prefácio e o glossário) acompanha.
 
 **Ordem sugerida.** Q1 primeiro: sem o núcleo fechado, o resto pode ter de ser refeito. O fuzzing
 do Q2 pode começar já, porque não depende de decisão (o autor pediu para começar por ele, em
@@ -2826,6 +2852,7 @@ ao passar o mouse, ir para a definição e completar nomes no servidor de lingua
 | 2026-10-04 | J2 | `Files.read_bytes(caminho) -> list<int>` e `Files.write_bytes(caminho, list<int>)`, bytes de 0 a 255 (fora disso, `ValueError`). | Decisão do autor da linguagem; formatos binários sem passar por texto UTF-8. |
 | 2026-10-03 | I4 | `menor_int % -1` dá `0` (revê A5); `-0.0` continua `-0` no `print`; decimais extremos continuam em notação científica. | Decisão do autor da linguagem; `x % -1` cabe sempre em `int`. |
 | 2026-10-03 | H3 | `exit([código])`: padrão 0, de 0 a 255; roda os `finally` pendentes e nenhum `except` o captura; encerra o caminho na análise de fluxo. | Decisão do autor da linguagem; 0–255 dá o mesmo resultado em todo sistema. |
+| 2026-12-03 | Q13 | Um backend só, o `cinzac` (revê o P10, de 2026-11-19): a CVM sai; `cinza prog.cinza` compila pelo `cinzac` num cache (manifesto com o SHA-256 dos arquivos lidos) e roda o executável; o `cinza` fica como front-end das ferramentas. Depois: o operador ternário e as extensões em C++. | Decisão do autor: as extensões em C++ pediriam tudo duas vezes; um backend só simplifica a linguagem e a runtime. |
 | 2026-11-24 | Q11 | O `dict` deixa de ser ordenado pela chave: ordem de inserção (trocar o valor não move a chave; remover e inserir de novo a põe no fim); o `==` entre dicts ignora a ordem. | Decisão do autor: o dict precisa superar o do Python; a ordem pela chave obrigava a uma árvore (cada busca, nós espalhados), e a ordem de inserção é previsível e permite a tabela de hash. |
 | 2026-11-24 | Q10 | Pacotes: repositórios git (URL + tag) e dependências locais; `czm.mod` próprio (`projeto`, `cinza`, `requer`); `czm.lock` com commit e hash; seleção mínima (major diferente é erro); cache do usuário; o `git` instalado, só por `cinza add/remove/get` (compilar nunca usa a rede); `import pacote.caminho`; dentro do pacote, o caminho a partir da raiz dele; o `CINZA_PATH` sai. | Decisão do autor: sem servidor para manter, builds reprodutíveis e uma fonte só para os módulos. |
 | 2026-11-24 | Q1f | Módulos: `module a.b;` no início de todo arquivo importável (conferido contra o caminho); a raiz é sempre a pasta do `czm.mod` (sem ele, um arquivo só; `cinza init` o cria); os `const` são calculados na compilação, sem ordem de inicialização. | Decisão do autor: o nome do módulo e a raiz do projeto precisam estar escritos, e a ordem dos `const` não pode depender de quem lê seguir os imports. |

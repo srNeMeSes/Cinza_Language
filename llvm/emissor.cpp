@@ -5,7 +5,7 @@
 // A tradução é mecânica: slots viram alloca (o mem2reg do -O2 os leva a registradores),
 // temporários viram valores SSA, os const globais viram globais internos. Cada operação
 // que pode falhar tem o caminho rápido em linha e, no desvio frio, a chamada ao runtime
-// que refaz a operação pela regra da CVM (a mesma mensagem) e o desvio para o bloco
+// que refaz a operação pela regra de operacoes.cpp (a mensagem do erro) e o desvio para o bloco
 // tratador da instrução (P8: o except de um try ou a saída de erro da função). Antes do P8,
 // é fatal).
 #include "emissor.h"
@@ -590,7 +590,7 @@ struct Emissor::Impl {
             return LLVMBuildExtractValue(b, r, 0, "r");
         }
         // ponto flutuante: divisão por zero e resultado não finito (infinito e NaN não
-        // existem na Cinza); a regra da CVM diz qual dos dois
+        // existem na Cinza); a regra de operacoes.cpp diz qual dos dois
         LLVMValueRef r = nullptr;
         switch (op) {
             case TokenType::OP_PLUS:     r = LLVMBuildFAdd(b, a, x, "r"); break;
@@ -689,7 +689,7 @@ struct Emissor::Impl {
         return LLVMBuildICmp(b, p, a, x, "cmp");
     }
 
-    // cast<T> e as promoções: o caminho rápido confere a faixa; fora dela, a regra da CVM
+    // cast<T> e as promoções: o caminho rápido confere a faixa; fora dela, a regra de operacoes.cpp
     LLVMValueRef converte(const cir::Instr& in) {
         const cir::Tipo de = tipoOp(in.args[0]), para = cf->temps[in.dst];
         LLVMValueRef a = val(in.args[0]);
@@ -1138,7 +1138,7 @@ struct Emissor::Impl {
             LLVMBuildStore(b, LLVMGetParam(fn, static_cast<unsigned>(p)), slots[p]);
         if (!f.oculta) {
             // entra na sombra da pilha. A regra das 2000 chamadas (spec 5.8) é conferida por
-            // quem chama, antes da chamada, como na CVM (a main conta como a primeira): aqui
+            // quem chama, antes da chamada (a main conta como a primeira): aqui
             // sempre há lugar
             LLVMValueRef pp = LLVMBuildStructGEP2(b, tExec, gExec, 1, "");
             LLVMValueRef prof = LLVMBuildLoad2(b, tI32, pp, "prof");
@@ -1150,8 +1150,8 @@ struct Emissor::Impl {
         }
         if (f.oculta) {
             // a função oculta (inicializador de campos, const) não tem quadro; as chamadas
-            // dela gravam a posição no quadro de quem a chamou, como o call_line que a CVM
-            // guarda no quadro seguinte ao oculto (sem chamador: num quadro de descarte)
+            // dela gravam a posição no quadro de quem a chamou (sem chamador: num quadro de
+            // descarte)
             LLVMValueRef prof = LLVMBuildLoad2(b, tI32, LLVMBuildStructGEP2(b, tExec, gExec, 1, ""), "prof");
             LLVMValueRef topo = LLVMBuildSub(b, prof, ci32(1), "");
             LLVMValueRef idx[] = {ci32(0), ci32(3), LLVMBuildSelect(b, LLVMBuildICmp(b, LLVMIntSGT, prof, ci32(0), ""),
@@ -1274,7 +1274,7 @@ struct Emissor::Impl {
         }
         LLVMBuildBr(b, termina);
         LLVMPositionBuilderAtEnd(b, termina);
-        chamaRt(rt("cz_gc_estatisticas", tVoid, {}), {});   // CINZA_GC_STATS=1, como a CVM
+        chamaRt(rt("cz_gc_estatisticas", tVoid, {}), {});   // CINZA_GC_STATS=1
         if (m.fim >= 0) LLVMBuildCall2(b, tfns[m.fim], fns[m.fim], nullptr, 0, "");
         LLVMBuildRet(b, chamaRt(rt("cz_fim", tI32, {}), {}));
     }

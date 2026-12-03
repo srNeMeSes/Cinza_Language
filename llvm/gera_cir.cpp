@@ -10,8 +10,8 @@
 // chamada. Dentro de um try, a captura: solta os temporários da instrução interrompida e
 // compara o erro com os except, na ordem.
 //
-// A ordem de avaliação e as posições dos erros são as do compilador da CVM
-// (cvm/compiler.cpp): mesma posição de token em cada operação que pode falhar.
+// A ordem de avaliação e as posições dos erros seguem a spec (capítulos 3 e 7):
+// a posição do token de cada operação que pode falhar.
 //
 // Posse (llvm/DESENHO.md 4.3). Todo slot de tipo com referência é dono do valor e começa
 // vazio; gravar nele solta o antigo depois (store.own). Um valor de expressão é
@@ -193,7 +193,7 @@ public:
         if (!cls && fn.name == "main") m.main = static_cast<int>(fi);   // main(list<string> args): o main do C dá a lista
     }
     // Os métodos, o construtor ("new Classe" no trace) e o inicializador dos campos (oculto,
-    // fora da pilha e do trace, como na CVM)
+    // fora da pilha e do trace)
     void declaraClasse(const ClassDecl& c) {
         for (const FunctionDecl* mt : metodos(c)) declara(*mt, &c);
         if (c.constructor && c.constructor->corpo_analisado) {   // Q1a: na cópia, só com um new
@@ -282,7 +282,7 @@ public:
         poe(Op::RetErro, tok);
     }
 
-    // O inicializador dos campos de uma classe (classInit da CVM): oculto, com o self
+    // O inicializador dos campos de uma classe: oculto, com o self
     // emprestado (o new segura o objeto); os campos na ordem da declaração
     void corpoInit(const ClassDecl& c) {
         comeca(init_de.at(&c));
@@ -662,7 +662,7 @@ private:
             case NodeKind::Null:       return {Operando::ausente(), false};   // Q1b
             case NodeKind::Else:       return senao(static_cast<const ElseExpr&>(e));
             case NodeKind::Call:       return chamada(static_cast<const CallExpr&>(e));
-            case NodeKind::IndexAccess: {   // list, dict e string: a regra da CVM (indexGet)
+            case NodeKind::IndexAccess: {   // list, dict e string: a regra de operacoes.cpp (indexGet)
                 const auto& ix = static_cast<const IndexAccessExpr&>(e);
                 if (ix.eh_tipo) return valor(*ix.como_tipo);   // N5: Caixa[Ponto] escrito como valor
                 const Operando o = expr(*ix.object);
@@ -765,7 +765,7 @@ private:
     Val literal(const LiteralExpr& lit) {
         if (const auto* b = std::get_if<bool>(&lit.value)) return {Operando::boolean(*b)};
         if (const auto* i = std::get_if<std::int64_t>(&lit.value)) {
-            // como o LOADI32 da CVM: o literal i32 nos 32 bits
+            // o literal i32 nos 32 bits
             if (tipoDe(lit.resolved_type, lit.token) == Tipo::I32)
                 return {Operando::i32(static_cast<std::int32_t>(*i))};
             return {Operando::i64(*i)};
@@ -815,7 +815,7 @@ private:
         naoSuportado("identificador sem resolução (erro interno)", id.token);
     }
 
-    // a + b com string de um dos lados: o outro em texto (o CONCAT da CVM)
+    // a + b com string de um dos lados: o outro em texto
     Val concatena(const Operando& a, const Operando& b, const Token& tok) {
         if (tipoOperando(a) == Tipo::Str && tipoOperando(b) == Tipo::Str)   // Q11: as duas strings, sem embrulhar
             return {chamaRt(Rt::StrConcat, {a, b}, tok), true};
@@ -844,7 +844,7 @@ private:
         if (e.op == TokenType::OP_PLUS && texto) return concatena(a, expr(*e.right), e.token);
         const Operando b = exprTipo(*e.right, t);   // o semântico já deu aos dois o mesmo tipo
         const auto op = static_cast<std::uint32_t>(e.op);
-        // list, dict, pair, struct, objeto, enum e tipo: o == da CVM (desce nos contêineres)
+        // list, dict, pair, struct, objeto, enum e tipo: o == de operacoes.cpp (desce nos contêineres)
         if ((ehRef(t) && t != Tipo::Str) || t == Tipo::Enum || t == Tipo::TipoV || t == Tipo::Opc) {
             const Operando ig = chamaRt(Rt::Igual, {embrulha(a, e.token), embrulha(b, e.token)}, e.token);
             if (e.op == TokenType::OP_EQUAL) return {ig};
@@ -1174,7 +1174,7 @@ private:
         return Val{carrega(s, tok), false};
     }
 
-    // printf/format: o texto montado como na CVM — trecho fixo, ou {expr} formatado
+    // printf/format: o texto montado — trecho fixo, ou {expr} formatado
     // (formatPart), juntados da esquerda para a direita; o printf o passa ao print
     Val interpolacao(const CallExpr& c) {
         const Token& tok = c.token;
@@ -1201,7 +1201,7 @@ private:
     }
 
     // Método embutido de list, dict ou string (spec 5.7): o objeto avaliado antes dos
-    // argumentos; a regra é o callBuiltin da CVM (add e remove mudam o objeto, que é
+    // argumentos (add e remove mudam o objeto, que é
     // compartilhado)
     Val metodo(const MethodCallExpr& mc) {
         TypeRef ot = mc.object->resolved_type;
@@ -1321,7 +1321,7 @@ private:
         chamaRt(Rt::GravaCampo, {embrulha(obj, tok), Operando::i32(static_cast<std::int32_t>(i)), embrulha(v, tok)}, tok);
     }
 
-    // new Struct(...) / new Classe(...), na ordem do compilador da CVM
+    // new Struct(...) / new Classe(...), na ordem da spec
     Val novo(const NewExpr& n) {
         const Token& tok = n.token;
         if (auto it = struct_de.find(n.class_name); it != struct_de.end()) {
@@ -1521,7 +1521,7 @@ private:
         }
     }
 
-    // ── saídas e try (desenho 5.3; o tryStmt da CVM) ─────────────────────
+    // ── saídas e try (desenho 5.3) ───────────────────────
 
     // Q1b: sair do bloco de um else (return, ou break/continue para um laço de fora dele): solta
     // os temporários das expressões interrompidas, dos blocos `de` em diante
@@ -1692,7 +1692,7 @@ private:
             return;
         }
         // a op= b: o valor primeiro, depois o valor atual do alvo (spec 5.2); a conta na
-        // posição da atribuição, como na CVM. Em string, += concatena (o valor em texto)
+        // posição da atribuição. Em string, += concatena (o valor em texto)
         if (t == Tipo::Str) {
             const Operando v = expr(*s.value);
             const Operando atual_ = carrega(slot, s.token);
@@ -1716,7 +1716,7 @@ private:
     }
 
     // x[i].c = v, o.lista[0] += v, self.p.x = v (B5): a ordem da spec 5.2, como o
-    // assignPlace da CVM — a base e os índices da esquerda para a direita, depois o valor;
+    // a base e os índices da esquerda para a direita, depois o valor;
     // só então o caminho até o lugar, o valor atual (atribuição composta) e a gravação.
     // Struct é valor: cada nível que é struct é lido como cópia, alterado e devolvido ao
     // nível de cima; list, dict e objeto são compartilhados (a mudança vale no lugar). A
@@ -1799,8 +1799,8 @@ private:
         fimInstrucao(tok);
     }
 
-    // for (T x in lista/dict): os elementos copiados no início (spec 5.5; o FORPREP da
-    // CVM), percorridos por índice; for (i64 x in list<i32>) alarga cada um
+    // for (T x in lista/dict): os elementos copiados no início (spec 5.5),
+    // percorridos por índice; for (i64 x in list<i32>) alarga cada um
     void paraColecao(const ForStmt& s) {
         TypeRef ct = s.iterable->resolved_type;
         if (!ct || !(ct->is(TK::List) || ct->is(TK::Dict))) naoSuportado("for neste tipo", s.token);
@@ -1853,7 +1853,7 @@ private:
         limpa(col, s.token);
     }
 
-    // for (T i in range(ini, fim[, passo])): conta direto, como o FORRANGE da CVM — o
+    // for (T i in range(ini, fim[, passo])): conta direto — o
     // contador em i64; o iterador na largura de `fim` (já alargado pelo widen_to)
     void paraRange(const ForStmt& s) {
         const auto& rc = static_cast<const CallExpr&>(*s.iterable);
@@ -1926,7 +1926,7 @@ private:
         entra(fimb);
     }
 
-    // for (string c in texto): um caractere UTF-8 por vez, como o FORNEXT da CVM. A string
+    // for (string c in texto): um caractere UTF-8 por vez. A string
     // é imutável: a cópia da spec 5.5 é a referência guardada num slot do laço
     void paraTexto(const ForStmt& s) {
         const std::uint32_t col = f->novoSlot(Tipo::Str), pos = f->novoSlot(Tipo::I64);
@@ -1970,7 +1970,7 @@ Modulo gera(const std::vector<Module>& modulos, const GlobalLayout& layout,
     Gerador g(m, layout);
 
     // os módulos da Cinza na ordem topológica (o principal por último): é também a ordem
-    // da inicialização dos const de cada um, como na CVM
+    // da inicialização dos const de cada um
     std::vector<const FunctionDecl*> funcoes;
     std::vector<const VarDeclStmt*> consts;
     std::vector<const ClassDecl*> classes;

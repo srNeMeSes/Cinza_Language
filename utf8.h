@@ -6,8 +6,8 @@
 
 // ============================================================================
 // UTF-8 — as strings da linguagem guardam UTF-8, e índices e tamanhos contam
-// caracteres (code points), não bytes (A10). Regras num lugar só, usadas pelo
-// CVM e pela biblioteca padrão.
+// caracteres (code points), não bytes (A10). Regras num lugar só, usadas pela
+// runtime e pela biblioteca padrão.
 // ============================================================================
 
 namespace cinza::utf8 {

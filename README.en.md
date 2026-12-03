@@ -39,14 +39,13 @@ prazo: sem prazo
 
 (A to-do list: *tarefa* is a task, *feita* means done, *prazo* is a due date.)
 
-## Two compilers
+## Two commands, one compiler
 
-- **`cinza`** runs a program right away on the CVM, Cinza's virtual machine: `cinza prog.cinza`.
 - **`cinzac`** builds a native executable through LLVM: `cinzac prog.cinza -o prog.exe` (`-O2` to
   optimize). The executable runs without Cinza installed.
-
-Both share the front-end and the runtime rules, so a program prints the same output and the same
-errors, with the same stack traces, on either one.
+- **`cinza`** runs a program: `cinza prog.cinza` compiles it with `cinzac` and runs it. The
+  executable is kept in a cache; as long as none of the program's files change, the next run does
+  not compile again.
 
 ## Documentation
 
@@ -56,11 +55,10 @@ The documentation is in Portuguese, as are the compiler's messages.
   options, the VS Code extension, building from source.
 - **[The book](livro/README.md)** — the whole language in 26 chapters and 7 appendices, with
   exercises and solutions; also as a PDF on each release page. Every program in the book runs in the
-  test suite, on both compilers.
+  test suite.
 - **[The specification](spec/README.md)** — the exact rule for each topic, with examples that are
   also tests.
-- **Design notes**: [`cvm/DESENHO.md`](cvm/DESENHO.md) (the virtual machine) and
-  [`llvm/DESENHO.md`](llvm/DESENHO.md) (the native compiler).
+- **Design notes**: [`llvm/DESENHO.md`](llvm/DESENHO.md) (the compiler).
 
 ## Platforms
 
@@ -71,10 +69,10 @@ link against; on Linux, both the tools and the generated programs are static exe
 ## Development
 
 ```console
-$ make             # cinza (the CVM)
-$ make cinzac      # the native compiler, in llvm/bin/
-$ make test        # the test suite, on the CVM
-$ make test-llvm   # the same suite, through cinzac
+$ make             # cinza
+$ make cinzac      # the compiler, in llvm/bin/
+$ make test        # the test suite, through cinza (at -O0)
+$ make test-llvm   # the same suite, through cinzac at -O2
 $ make livro       # the book as HTML and PDF, in build/livro/
 ```
 

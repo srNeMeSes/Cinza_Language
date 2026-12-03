@@ -3,14 +3,14 @@
 
 Uso: python tests/run_tests.py [--sem-vazamentos] [--cinzac [--O2] [--asan]] [binario] [filtro]
 
-Os programas rodam na CVM. Com --cinzac (P3, llvm/DESENHO.md seção 10), cada teste é
-compilado pelo cinzac (padrão: llvm/bin/cinzac.exe) e o executável roda com os mesmos
-args/stdin/env; um erro de compilação conta como a saída do teste, e o que o cinzac
-ainda não compila (código 75) é contado à parte, nem como acerto nem como falha; --O2
-compila cada teste com otimização (o padrão é -O0, mais rápido de compilar); --asan, com o
-código gerado instrumentado pelo AddressSanitizer (o cinzac de depuração, make cinzac-debug). Todo
-teste roda com
-CINZA_VAZAMENTOS=1: se sobrar um objeto do runtime ao sair, o programa termina com
+Os programas rodam pelo cinza (Q13: o backend único), que compila cada um pelo cinzac, em -O0,
+num cache (CINZA_CACHE: uma pasta temporária por execução da suíte) e roda o executável. Com
+--cinzac (P3, llvm/DESENHO.md seção 10), cada teste é compilado direto pelo cinzac (padrão:
+llvm/bin/cinzac.exe) e o executável roda com os mesmos args/stdin/env; um erro de compilação
+conta como a saída do teste; --O2 compila cada teste com otimização; --asan, com o código gerado
+instrumentado pelo AddressSanitizer (o cinzac de depuração, make cinzac-debug). O que o cinzac
+ainda não compila (código 75) é contado à parte, nem como acerto nem como falha. Todo teste roda
+com CINZA_VAZAMENTOS=1: se sobrar um objeto do runtime ao sair, o programa termina com
 código 70 e o teste falha (--sem-vazamentos desliga).
 
 Cada tests/*.cinza declara a saída esperada em comentários:
@@ -231,6 +231,9 @@ def rodar(binario, caminho):
     stdout = proc.stdout.decode("utf-8", errors="replace").replace("\r\n", "\n")
     stderr = proc.stderr.decode("utf-8", errors="replace").replace("\r\n", "\n")
     linhas = stdout.splitlines()
+    if not CINZAC and proc.returncode == NAO_SUPORTADO and "ainda não suportado: " in stderr:
+        # Q13: o cinza devolve o código do cinzac
+        return None, stderr.strip().splitlines()[-1].split("ainda não suportado: ", 1)[-1], ""
     detalhes = (
         f"    código de saída: {descrever_codigo(proc.returncode)}\n"
         f"    esperado stdout: {esperado}\n"
@@ -497,7 +500,7 @@ def confere_versao(binario):
         problemas.append(f"a spec (spec/README.md) não diz 'Versão {versao}'")
     if binario.exists():
         saida = subprocess.run([str(binario), "--version"], capture_output=True).stdout.decode("utf-8", "replace")
-        if not re.match(rf"cinzac? {re.escape(versao)} ", saida):
+        if not re.match(rf"cinzac? {re.escape(versao)}\s", saida):
             problemas.append(f"'{binario.name} --version' mostrou {saida.strip()!r}, não a versão {versao}")
     for p in problemas:
         print(f"FAIL  versão: {p}")
@@ -863,6 +866,67 @@ def testes_do_projeto(binario):
     return r
 
 
+def testes_do_cache(binario):
+    """Q13: o cache do cinza — a primeira execução compila e guarda; a segunda roda o mesmo
+    executável; muda o programa ou um módulo, compila de novo; um arquivo que passa a existir (um
+    Math.cinza no projeto, um czm.mod na pasta) também; um erro de compilação não deixa nada."""
+    r = []
+    with tempfile.TemporaryDirectory(prefix="cinza_cache_") as base:
+        base = Path(base)
+        cache, pasta = base / "cache", base / "prog"
+        (pasta / "proj").mkdir(parents=True)
+        amb = dict(os.environ, CINZA_CACHE=str(cache))
+
+        def roda(arquivo, cwd=pasta):
+            p = subprocess.run([str(binario), arquivo], cwd=cwd, capture_output=True, timeout=TIMEOUT_S, env=amb)
+            return p.returncode, p.stdout.decode("utf-8", "replace").replace("\r\n", "\n"), \
+                   p.stderr.decode("utf-8", "replace")
+
+        def entradas():
+            return sorted(p for p in cache.iterdir()) if cache.is_dir() else []
+
+        def executavel():
+            e = [p for p in entradas() if (p / "manifesto").is_file()]
+            exes = [x for d in e for x in d.iterdir() if x.name.startswith("programa")]
+            return exes[0].stat().st_mtime_ns if len(exes) == 1 else None
+
+        (pasta / "a.cinza").write_text('fn main() { print("um"); }\n', encoding="utf-8")
+        rc, out, err = roda("a.cinza")
+        r.append(("cache/a primeira vez compila e guarda", rc == 0 and out == "um\n" and len(entradas()) == 1,
+                  f"código {rc}, saída {out!r} {err.strip()!r}, entradas {entradas()}"))
+        antes = executavel()
+        rc, out, err = roda("a.cinza")
+        r.append(("cache/de novo, o mesmo executável", rc == 0 and out == "um\n" and antes and executavel() == antes,
+                  f"código {rc}, saída {out!r} {err.strip()!r}"))
+        (pasta / "czm.mod").write_text("projeto prog\n", encoding="utf-8")
+        rc, out, err = roda("a.cinza")
+        r.append(("cache/um czm.mod que aparece compila de novo", rc == 0 and out == "um\n" and executavel() != antes,
+                  f"código {rc}, saída {out!r} {err.strip()!r}"))
+        (pasta / "a.cinza").write_text('fn main() { print("dois"); }\n', encoding="utf-8")
+        rc, out, err = roda("a.cinza")
+        r.append(("cache/o programa mudou", rc == 0 and out == "dois\n", f"código {rc}, saída {out!r} {err.strip()!r}"))
+
+        (pasta / "util.cinza").write_text("module util;\npub fn n() -> i32 { return 42; }\n", encoding="utf-8")
+        (pasta / "m.cinza").write_text("import util;\nimport Math;\nfn main() { print(util.n(), Math.abs(-1)); }\n",
+                                       encoding="utf-8")
+        rc, out, err = roda("m.cinza")
+        r.append(("cache/com um módulo", rc == 0 and out == "42 1\n", f"código {rc}, saída {out!r} {err.strip()!r}"))
+        (pasta / "util.cinza").write_text("module util;\npub fn n() -> i32 { return 43; }\n", encoding="utf-8")
+        rc, out, err = roda("m.cinza")
+        r.append(("cache/o módulo mudou", rc == 0 and out == "43 1\n", f"código {rc}, saída {out!r} {err.strip()!r}"))
+        (pasta / "Math.cinza").write_text("module Math;\n", encoding="utf-8")
+        rc, out, err = roda("m.cinza")
+        r.append(("cache/um Math.cinza que aparece no projeto", rc == 1 and "nome do módulo nativo" in err,
+                  f"código {rc}, saída {out!r} {err.strip()!r}"))
+
+        n = len(entradas())
+        (pasta / "erro.cinza").write_text('fn main() { i32 x = "a"; }\n', encoding="utf-8")
+        rc, out, err = roda("erro.cinza")
+        r.append(("cache/um erro de compilação não fica", rc == 1 and "SemanticError" in err and len(entradas()) == n,
+                  f"código {rc}, {err.strip()!r}, entradas {len(entradas())} (antes {n})"))
+    return r
+
+
 def testes_do_lsp(binario):
     """Q6: o servidor de linguagem (cinza --lsp), por um cliente mínimo (tests/lsp/cliente.py): os
     erros do front-end como diagnósticos (com a coluna em UTF-16, depois de acentos), limpos quando
@@ -1066,6 +1130,14 @@ def main():
         print(f"Binário não encontrado: {binario} (rode 'make' antes)")
         return 2
 
+    # Q13: o cache do cinza (e os executáveis do --cinzac) numa pasta temporária desta execução
+    with tempfile.TemporaryDirectory(prefix="cinza_nativo_") as pasta:
+        PASTA_NATIVA = Path(pasta)
+        os.environ["CINZA_CACHE"] = str(PASTA_NATIVA / "cache")
+        return roda_suite(binario, filtro)
+
+
+def roda_suite(binario, filtro):
     # Testes em subpastas por assunto (tests/genericos/gen_modulo.cinza); ficam de fora os
     # módulos de apoio, os exemplos extraídos da spec e pastas locais (tests_adm)
     fora = {"modulos", "spec_exemplos", "tests_adm", "formatador", "lsp"}
@@ -1075,7 +1147,7 @@ def main():
               and filtro in p.relative_to(DIR_TESTES).as_posix() and eh_teste(p)]
     testes += exemplos_da_spec(filtro)
     testes += testes_do_livro(filtro)
-    so_formatador = not CINZAC and filtro and (filtro in "formatador/" or filtro in "lsp/")
+    so_formatador = not CINZAC and filtro and (filtro in "formatador/" or filtro in "lsp/" or filtro in "cache/")
     if not testes and not so_formatador and not CONFERENCIAS_LIVRO:   # Q7: um apêndice só com conferências
         print(f"Nenhum teste encontrado em {DIR_TESTES} com o filtro '{filtro}'")
         return 2
@@ -1090,6 +1162,8 @@ def main():
         extras_lista += testes_do_lsp(binario)
     if not CINZAC and "projeto" in (filtro or "projeto"):
         extras_lista += testes_do_projeto(binario)
+    if not CINZAC and "cache" in (filtro or "cache"):
+        extras_lista += testes_do_cache(binario)
     if not CINZAC and "pacote" in (filtro or "pacote"):
         extras_lista += testes_de_pacotes(binario)
         extras_lista += testes_de_pacotes_git(binario)
@@ -1103,28 +1177,28 @@ def main():
             else:
                 falhas += 1
                 print(f"FAIL  {nome}: {motivo}")
-    with tempfile.TemporaryDirectory(prefix="cinza_nativo_") as pasta:
-        PASTA_NATIVA = Path(pasta)
-        for nome, caminho in testes:
-            passou, motivo, detalhes = rodar(binario, caminho)
-            if passou is None:
-                nao_suportados[motivo] = nao_suportados.get(motivo, 0) + 1
-                print(f"NSUP  {nome}: {motivo}")
-            elif passou:
-                print(f"PASS  {nome}")
-            else:
-                falhas += 1
-                print(f"FAIL  {nome}: {motivo}")
-                if detalhes:
-                    print(detalhes)
+    for nome, caminho in testes:
+        passou, motivo, detalhes = rodar(binario, caminho)
+        if passou is None:
+            nao_suportados[motivo] = nao_suportados.get(motivo, 0) + 1
+            print(f"NSUP  {nome}: {motivo}")
+        elif passou:
+            print(f"PASS  {nome}")
+        else:
+            falhas += 1
+            print(f"FAIL  {nome}: {motivo}")
+            if detalhes:
+                print(detalhes)
 
     nsup = sum(nao_suportados.values())
-    if CINZAC and nsup:
+    if nsup:
         print("\nAinda não suportados pelo cinzac (os motivos mais comuns):")
         for motivo, n in sorted(nao_suportados.items(), key=lambda kv: -kv[1])[:10]:
             print(f"  {n:4}  {motivo}")
     total = len(testes) + extras
     resumo = f"{total - falhas - nsup} passaram, {falhas} falharam"
+    if not CINZAC and nsup:
+        resumo += f", {nsup} ainda não suportados pelo cinzac"
     if CINZAC:
         resumo += (f", {nsup} ainda não suportados ({executados_nativos} rodaram como executável "
                    f"nativo; os demais que passaram são erros de compilação, do front-end comum)")

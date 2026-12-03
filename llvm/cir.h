@@ -16,7 +16,7 @@
 //   - globais: os const do nível superior, escritos pela função de inicialização.
 //
 // As operações que podem falhar (contas, conversões, chamadas) levam a posição
-// (`pos`) do token que a CVM usa na mesma operação: erros e stack trace iguais.
+// (`pos`) do token da operação: a posição dos erros e do stack trace.
 // P4: números, bool, funções, if/while/for range, print, const globais.
 // P6: list, dict e pair (objetos do runtime, com os elementos como CzValor).
 // P7: structs (valor: guardar uma cópia emprestada a clona), objetos de classe e
@@ -176,7 +176,7 @@ enum class Rt : std::uint8_t {
     DictNovo,        // dict (valor...): chave, valor, chave, valor... (a última vence)
     ParNovo,         // par (valor a, valor b)
     ParCampo,        // valor (valor par, i32 qual): first (0) ou second (1)
-    Igual,           // bool (valor a, valor b): o == da CVM (desce nos contêineres)
+    Igual,           // bool (valor a, valor b): o == de operacoes.cpp (desce nos contêineres)
     Elementos,       // lista (valor col): a cópia dos elementos de um for (spec 5.5) — falha
     ListaTam,        // i64 (lista)
     ListaElem,       // valor (lista, i64 i): uma cópia do elemento

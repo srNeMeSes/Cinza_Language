@@ -1181,7 +1181,7 @@ static void coletaNews(const Expr* e, std::vector<const NewExpr*>& out) {
 // Q1b: os valores iniciais dos campos de uma classe (e os padrões de um struct) rodam a cada
 // criação, fora do limite de chamadas. Um `new` escrito ali que volta ao próprio tipo, direto
 // (No prox = new No()) ou por outros (A cria B, B cria A; ou por um struct), seria uma criação
-// sem fim — antes, a CVM saía sem memória e o executável nativo caía com a pilha do sistema.
+// sem fim — antes, o executável caía com a pilha do sistema.
 // Pelos outros caminhos (um construtor, um método ou uma função que cria o objeto) a recursão
 // passa por chamadas e para no StackOverflowError.
 void SemanticAnalyzer::checkConstructionCycles(const std::vector<ModuleUnit>& units) {
@@ -3312,8 +3312,8 @@ TypeRef SemanticAnalyzer::analyzeIdentifier(IdentifierExpr* expr) {
 
 // Operação binária:  left OP right
 // Seção K: na mesma família, os dois lados são promovidos ao tipo comum ANTES
-// da operação (i32 + i64: o i32 vira i64), então a CVM sempre
-// recebem operandos do mesmo tipo
+// da operação (i32 + i64: o i32 vira i64), então o backend sempre
+// recebe operandos do mesmo tipo
 TypeRef SemanticAnalyzer::analyzeBinary(BinaryExpr* expr) {
     TypeRef left_type  = analyzeExpr(expr->left.get());
     TypeRef right_type = analyzeExpr(expr->right.get());
@@ -3546,7 +3546,7 @@ TypeRef SemanticAnalyzer::analyzeCall(CallExpr* expr) {
                        "new " + expr->function_name + "(...)", expr->token);
         throwError("'" + expr->function_name + "' não é uma função", expr->token);
     }
-    // Fase 2.5: main é o ponto de entrada, chamado só pela CVM
+    // Fase 2.5: main é o ponto de entrada, chamado só pela runtime
     if (expr->function_name == "main") {
         throwError("'main' é o ponto de entrada do programa e não pode ser chamada "
                    "pelo próprio programa.", expr->token);
@@ -4676,7 +4676,7 @@ TypeRef SemanticAnalyzer::analyzePairLiteral(PairLiteralExpr* expr, TypeRef expe
 // COERÇÃO IMPLÍCITA (A2)
 //
 // isAssignable() só diz que i32 cabe em i64 (e f32 em f64); sem materializar
-// a promoção o valor chegaria à CVM com a largura menor. Literal muda
+// a promoção o valor chegaria ao backend com a largura menor. Literal muda
 // só o tipo (o valor é exato); o resto ganha um nó CastExpr.
 // ============================================================================
 
@@ -4720,8 +4720,8 @@ TypeRef SemanticAnalyzer::analyzeElse(ElseExpr* expr, TypeRef expected) {
 void SemanticAnalyzer::coerceInPlace(ExprPtr& slot, TypeRef target) {
     if (!slot || !target || slot->resolved_type == target) return;
 
-    // Q1b: um T onde se espera T?: alargado ao T de dentro e embrulhado (um cast implícito, que a
-    // CVM não precisa e o cinzac embrulha no CzValor); null e outro opcional ficam como estão
+    // Q1b: um T onde se espera T?: alargado ao T de dentro e embrulhado (um cast implícito, que o
+    // cinzac embrulha no CzValor); null e outro opcional ficam como estão
     if (target->is(TK::Optional)) {
         if (!slot->resolved_type || slot->resolved_type->is(TK::Null) ||
             slot->resolved_type->is(TK::Optional))

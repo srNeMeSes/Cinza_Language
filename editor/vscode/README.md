@@ -38,7 +38,7 @@ a extensão avisa e segue só com o destaque de sintaxe.
 
 ## Erros no painel Problemas (tarefas)
 
-O problem matcher `$cinza` lê os erros do `cinza` (CVM) e do `cinzac` (compilador nativo), no
+O problem matcher `$cinza` lê os erros do `cinza` e do `cinzac`, no
 formato `arquivo:linha:coluna: Tipo: mensagem`. Um `.vscode/tasks.json` de exemplo, na pasta do
 compilador:
 

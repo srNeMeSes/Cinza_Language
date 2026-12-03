@@ -59,7 +59,7 @@ $ source ~/.bashrc
 
 ```console
 $ cinza --version
-cinza 0.9.0 (a CVM, a máquina virtual da Cinza)
+cinza 0.9.0
 $ cinzac --version
 cinzac 0.9.0 (LLVM 20.1.8, alvo x86_64-w64-windows-gnu)
 ```
@@ -82,20 +82,23 @@ Olá, mundo!
 
 ## Os dois comandos
 
-### `cinza`: rodar na hora
+### `cinza`: rodar
 
 ```text
 cinza [opções] <arquivo.cinza> [argumentos para main...]
 ```
 
-Compila o programa para a CVM (a máquina virtual da Cinza) e roda, sem gerar arquivo. É o comando
-do dia a dia: escrever, rodar, corrigir. Os argumentos depois do arquivo chegam à
-`fn main(list<string> args)`.
+Compila o programa pelo `cinzac` e roda, sem gerar arquivo na sua pasta. É o comando do dia a dia:
+escrever, rodar, corrigir. Os argumentos depois do arquivo chegam à `fn main(list<string> args)`;
+a entrada, a saída e o código de saída são os do programa.
+
+O executável fica num cache (veja [O que fica fora do projeto](#o-que-fica-fora-do-projeto)), com
+a lista dos arquivos que a compilação leu: o programa e os módulos que ele importa. Enquanto
+nenhum deles mudar, a próxima execução roda direto, sem compilar de novo.
 
 | Opção | O que faz |
 |-------|-----------|
 | `--version` | a versão da linguagem e do `cinza` |
-| `--bytecode` | mostra o bytecode da CVM antes de rodar |
 | `--tokens`, `-t` | mostra os tokens (a saída do léxico) |
 | `--ast`, `-a` | mostra a árvore sintática |
 | `--help`, `-h` | a ajuda |
@@ -131,14 +134,18 @@ instalada: é o que se entrega.
 | `--manter-objeto` | não apaga o `.o` depois de ligar |
 | `--depuracao` | mantém os símbolos e a informação de depuração (para um depurador; o executável fica maior) |
 
-Os dois comandos aceitam o mesmo programa e dão a mesma saída, os mesmos erros e o mesmo código de
-saída (`0` deu certo; `1` um erro de compilação ou um erro não capturado; o que o programa pedir
-com `exit`).
+O `cinza` usa o `cinzac` (sem o `-O2`): os dois dão a mesma saída, os mesmos erros e o mesmo código
+de saída (`0` deu certo; `1` um erro de compilação ou um erro não capturado; o que o programa
+pedir com `exit`). O `cinza` procura o `cinzac` na própria pasta (a `bin/` do pacote) ou na
+variável `CINZA_CINZAC`.
 
 ### O que fica fora do projeto
 
 - **O cache dos pacotes**: `~/.cinza/pacotes` (no Windows, `C:\Users\<você>\.cinza\pacotes`), ou a
   pasta da variável `CINZA_PACOTES`. Apagá-lo só faz o próximo `cinza get` baixar de novo.
+- **O cache dos programas**: `~/.cinza/cache`, ou a pasta da variável `CINZA_CACHE`. Guarda os
+  executáveis dos 64 programas rodados por último pelo `cinza`; apagá-lo só faz a próxima execução
+  de cada um compilar de novo.
 
 ## A extensão do VS Code
 
@@ -161,10 +168,10 @@ Python 3 (para a suíte de testes); para o `cinzac`, do LLVM 20.
 ```console
 $ git clone https://github.com/srNeMeSes/Cinza_Language.git
 $ cd Cinza_Language
-$ make             # o cinza (a CVM), na raiz
-$ make cinzac      # o compilador nativo, em llvm/bin/
-$ make test        # a suíte de testes, pela CVM
-$ make test-llvm   # a mesma suíte, pelo cinzac
+$ make             # o cinza, na raiz
+$ make cinzac      # o compilador, em llvm/bin/ (o cinza o acha ali)
+$ make test        # a suíte de testes, pelo cinza (em -O0)
+$ make test-llvm   # a mesma suíte, pelo cinzac em -O2
 $ make livro       # o livro em HTML e PDF, em build/livro/ (precisa do Chrome ou do Edge)
 ```
 

@@ -21,13 +21,14 @@ namespace cinza {
 //   1. gc_refs = referências de cada contêiner (refs);
 //   2. desconta as referências que vêm de outros contêineres rastreados;
 //   3. quem fica com gc_refs > 0 é referenciado de fora (frames, globais,
-//      temporários da CVM): raiz. Marca tudo o que as raízes alcançam;
+//      temporários do código gerado): raiz. Marca tudo o que as raízes alcançam;
 //   4. o resto é lixo em ciclo: esvazia esses contêineres (segurando uma
 //      referência a cada um enquanto isso), e a contagem libera tudo.
 //
 // Não é preciso enumerar os temporários do C++: qualquer Ref fora dos
-// contêineres conta como referência externa. Por isso a CVM só dispara a
-// coleta em pontos seguros (NEWOBJ, cvm/vm.cpp), onde nenhum ponteiro cru
+// contêineres conta como referência externa. Por isso o código gerado só
+// dispara a coleta em pontos seguros (a criação de um objeto ou struct, no
+// llvm/cinzart.cpp), onde nenhum ponteiro cru
 // aponta para dentro de um contêiner sem um Value forte segurando o dono.
 // ============================================================================
 
@@ -185,9 +186,8 @@ inline std::size_t gcCollect() {
 // (Q11: 50 mil não mudou nada no arvores, no ciclos nem no structs_lista; o custo é por objeto)
 inline constexpr std::size_t GC_LIMIAR = 10000;
 
-// Fora de linha: o gcMaybeCollect fica dentro do laço de despacho da CVM, e um corpo grande ali
-// muda a alocação de registradores do laço inteiro (o fib, que nem cria contêineres, ficava 35%
-// mais lento)
+// Fora de linha: o gcMaybeCollect é chamado em toda criação de objeto, e um corpo grande em linha
+// ali pesa em quem chama (no laço de despacho da antiga CVM, o fib ficava 35% mais lento)
 [[gnu::noinline]] inline void gcColetaAgora() {
     gcCollectJovens();
     const std::size_t velhos = gc_registro.vivos - gc_registro.jovens;

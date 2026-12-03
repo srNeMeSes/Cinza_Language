@@ -3,14 +3,12 @@
 #include "ast.h"
 #include "semantic.h"
 #include "module_loader.h"
-#include "cvm/compiler.h"
-#include "cvm/vm.h"
 #include "plataforma.h"
 #include "versao.h"
 #include "formatador.h"
 #include "pacotes.h"       // Q10: cinza add/remove/get
 #include "lsp/servidor.h"
-#include "gc.h"            // P1: modo sem vazamento (coleta final e contagem)
+#include "rodar.h"         // Q13: o backend único (o cinzac, num cache)
 #include <cctype>
 #include <filesystem>
 #include <iostream>
@@ -194,13 +192,12 @@ void reportInternalError(const std::string& detalhe) {
 }
 
 void printHelp() {
-    std::cout << "Cinza - compilador para a CVM (máquina virtual da Cinza)\n\n";
+    std::cout << "Cinza - roda um programa (compilado pelo cinzac, num cache) e as ferramentas da linguagem\n\n";
     std::cout << "Uso:\n";
     std::cout << "  cinza [opções] <arquivo.cinza> [argumentos para main...]\n\n";
     std::cout << "Opções:\n";
     std::cout << "  --tokens, -t     Exibe tokens detalhados\n";
     std::cout << "  --ast, -a        Exibe a árvore sintática (AST)\n";
-    std::cout << "  --bytecode       Mostra o bytecode da CVM antes de executar\n";
     std::cout << "  --version        Mostra a versão da linguagem e do cinza\n";
     std::cout << "  fmt [--check] arquivo...  Formata os arquivos (o estilo da Cinza; --check só confere)\n";
     std::cout << "  init [pasta]     Cria o czm.mod: a pasta vira a raiz de um projeto (os imports partem dela)\n";
@@ -213,6 +210,9 @@ void printHelp() {
     std::cout << "Exemplo:\n";
     std::cout << "  cinza --ast exemplo.cinza\n";
     std::cout << "  cinza prog.cinza a b     (main(list<string> args) recebe [\"a\", \"b\"])\n\n";
+    std::cout << "O executável fica no cache (~/.cinza/cache, ou a pasta de CINZA_CACHE) e roda de novo sem\n";
+    std::cout << "compilar enquanto nenhum arquivo do programa mudar. O cinzac fica ao lado do cinza (ou em\n";
+    std::cout << "CINZA_CINZAC); para gerar o executável e entregar: cinzac -O2 prog.cinza -o prog\n\n";
 }
 
 static int principal(int argc, char* argv[]);
@@ -338,8 +338,6 @@ static int principal(int argc, char* argv[]) {
     std::vector<std::string> program_args;
     bool show_tokens = false;
     bool show_ast = false; // por padrão NÃO mostra AST
-    // O programa roda na CVM (cvm/DESENHO.md); --bytecode mostra o bytecode antes
-    bool show_bytecode = false;
 
     // Em UTF-8 também no Windows: o nome do arquivo e o que vai para main(args)
     const std::vector<std::string> argumentos = argumentosUtf8(argc, argv);
@@ -362,14 +360,12 @@ static int principal(int argc, char* argv[]) {
             printHelp();
             return 0;
         } else if (arg == "--version") {
-            std::cout << "cinza " CINZA_VERSAO " (a CVM, a máquina virtual da Cinza)\n";
+            std::cout << "cinza " CINZA_VERSAO "\n";
             return 0;
         } else if (arg == "--tokens" || arg == "-t") {
             show_tokens = true;
         } else if (arg == "--ast" || arg == "-a") {
             show_ast = true;
-        } else if (arg == "--bytecode") {
-            show_bytecode = true;
         } else if (!arg.empty() && arg[0] == '-') {
             std::cerr << "Erro: opção desconhecida '" << arg << "'.\n";
             printHelp();
@@ -388,6 +384,9 @@ static int principal(int argc, char* argv[]) {
     // B6: o arquivo principal aparece nos diagnósticos como foi informado,
     // com '/' como separador (igual aos módulos)
     filename = textoCaminho(caminhoUtf8(filename));
+    // Q13: o programa é compilado pelo cinzac e roda nativo; o front-end daqui só serve ao
+    // --tokens e ao --ast, que mostram as fases antes de rodar
+    if (!show_tokens && !show_ast) return rodaPrograma(filename, program_args);
     setMainFile(filename);
 
     // Arquivo inexistente é erro do usuário, não erro interno (A10)
@@ -420,11 +419,7 @@ static int principal(int argc, char* argv[]) {
         // FASE 3: ANÁLISE SEMÂNTICA
         // ====================================================================
         std::vector<ModuleUnit> units;
-        std::vector<const Program*> programs;
-        for (auto& m : modules) {
-            units.push_back(ModuleUnit{m.program.get(), m.prefix, m.imports, m.native});
-            programs.push_back(m.program.get());
-        }
+        for (auto& m : modules) units.push_back(ModuleUnit{m.program.get(), m.prefix, m.imports, m.native});
 
         SemanticAnalyzer analyzer;
         try {
@@ -446,63 +441,7 @@ static int principal(int argc, char* argv[]) {
             std::cout << std::string(80, '=') << "\n";
         }
         
-        //std::cout << "\n✓ Compilação concluída com sucesso!\n\n";
-
-        // ====================================================================
-        // FASE 4: EXECUÇÃO
-        // ====================================================================
-        //std::cout << "[4] Executando...\n";
-        //std::cout << std::string(80, '-') << "\n";
-
-        cvm::Image img;
-        try {
-            img = cvm::compile(programs, analyzer.globalLayout());
-        } catch (const cvm::Unsupported& e) {
-            diagnostics().report("CVMError", e.what(), e.loc);
-            diagnostics().flush(std::cerr);
-            return 1;
-        }
-        if (show_bytecode) std::cout << cvm::disassemble(img);
-        int codigo = 0;
-        {
-            cvm::VM vm(img);
-            try {
-                vm.run(program_args);
-            } catch (const RuntimeError& e) {
-                if (isExit(e)) {   // exit(código)
-                    std::cout.flush();
-                    codigo = std::stoi(e.message);
-                } else {
-                    // C4/B6: erro não tratado — tipo, mensagem e stack trace
-                    diagnostics().report(e.kind, e.message, e.location(), e.trace);
-                    diagnostics().flush(std::cerr);
-                    codigo = 1;
-                }
-            }
-        }   // a VM solta os registradores e os const globais
-        img = cvm::Image();   // e a imagem, as constantes
-
-        // P1: CINZA_VAZAMENTOS=1 — depois de soltar tudo e de uma última coleta de
-        // ciclos, nenhum objeto do runtime pode sobrar (llvm/DESENHO.md 2.6)
-        if (const char* v = std::getenv("CINZA_VAZAMENTOS"); v && *v) {
-            gcCollect();
-            if (gc_registro.objetos != 0) {
-                std::cout.flush();
-                std::cerr << "[vazamentos] " << gc_registro.objetos
-                          << " objeto(s) do runtime ainda vivo(s) ao sair:";
-                for (std::size_t k = 0; k < 7; ++k)
-                    if (gc_registro.por_tipo[k])
-                        std::cerr << " " << nomeGcKind(static_cast<GcKind>(k)) << " "
-                                  << gc_registro.por_tipo[k];
-                std::cerr << "\n";
-                return 70;
-            }
-        }
-        if (codigo != 0) return codigo;
-
-        //std::cout << std::string(80, '-') << "\n";
-        //std::cout << "✓ Execução concluída.\n\n";
-        
+        return rodaPrograma(filename, program_args);
     } catch (const std::bad_alloc&) {
         // memória esgotada não é bug do compilador: o programa pediu mais do que há
         std::cout.flush();

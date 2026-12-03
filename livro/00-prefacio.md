@@ -2,10 +2,9 @@
 
 ## O que é a Cinza
 
-A Cinza é uma linguagem de programação de tipos estáticos, com dois compiladores para a mesma
-linguagem: o `cinza`, que roda um programa na hora numa máquina virtual (a CVM), e o `cinzac`, que
-gera um executável nativo pelo LLVM. Os dois aceitam os mesmos programas e dão a mesma saída e os
-mesmos erros.
+A Cinza é uma linguagem de programação de tipos estáticos, compilada para código nativo pelo
+LLVM. Dois comandos a usam: o `cinza`, que roda um programa (compila e executa, guardando o
+executável num cache), e o `cinzac`, que gera o executável para entregar.
 
 A Cinza é **disciplinada**: o que pode ser conferido antes de rodar é conferido na compilação, e o
 que sobra para a execução é um erro com tipo e mensagem, nunca um valor errado em silêncio. Daí vem
@@ -25,7 +24,7 @@ escreve a mais.
 ## Para quem é este livro
 
 Para quem já programa, em qualquer linguagem, e quer aprender a Cinza a fundo: a linguagem, a
-biblioteca, os dois compiladores e o porquê de cada decisão. O livro não ensina o que é uma
+biblioteca, o compilador e o porquê de cada decisão. O livro não ensina o que é uma
 variável, um laço ou uma função; ensina como eles são na Cinza, e o que muda em relação ao que você
 já conhece. Quem vem de Python, Java, C#, C, C++, JavaScript ou Go encontra, ao longo dos capítulos,
 os quadros **Vindo de outra linguagem** e, no apêndice F, as diferenças reunidas por tema.
@@ -39,7 +38,7 @@ os quadros **Vindo de outra linguagem** e, no apêndice F, as diferenças reunid
   genéricos, módulos e pacotes.
 - **Parte IV — A biblioteca na prática** (20 a 23): arquivos, números, expressões regulares, JSON
   e datas.
-- **Parte V — Indo além** (24 a 26): os dois compiladores por dentro, as ferramentas e um projeto
+- **Parte V — Indo além** (24 a 26): o compilador por dentro, as ferramentas e um projeto
   completo.
 - **Os apêndices**: a gramática, a precedência, as palavras reservadas, a referência da
   biblioteca, as mensagens de erro, as diferenças para outras linguagens e um glossário.
@@ -79,8 +78,8 @@ fn main() {
 prog.cinza:2:7: SemanticError: Tipo incompatível na declaração de 'x': declarado 'i32', mas atribuído 'string'. Converta com cast<i32>(valor)
 ```
 
-**Todo programa com um bloco saida ou erro roda na suíte de testes da Cinza, nos dois
-compiladores**, e a suíte confere que o resultado é exatamente o mostrado. Se a linguagem mudar e um
+**Todo programa com um bloco saida ou erro roda na suíte de testes da Cinza**, sem e com o
+otimizador, e a suíte confere que o resultado é exatamente o mostrado. Se a linguagem mudar e um
 exemplo deixar de valer, a suíte acusa: o livro não fica desatualizado em silêncio. Os blocos
 **terminal** mostram o comando que se digita; os programas sem saída mostrada são trechos para ler.
 

@@ -301,6 +301,12 @@ std::string hashDaPasta(const std::string& pasta) {
     return "sha256-" + h.fim();
 }
 
+std::string sha256Hex(const std::string& dados) {
+    Sha256 h;
+    h.soma(dados.data(), dados.size());
+    return h.fim();
+}
+
 namespace {
 
 // Baixa (se ainda não estiver no cache) o pacote na tag pedida; devolve o commit

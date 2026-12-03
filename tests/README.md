@@ -39,13 +39,13 @@ código 70 e falha como "vazamento de memória" (`--sem-vazamentos` desliga a co
 | `importacao/` | `import`, módulos, `pub`, pacotes (`czm.mod`), nomes de módulos nativos |
 | `biblioteca/` | funções embutidas e módulos nativos (`Strings`, `Files`, `Math`...) |
 | `genericos/` | funções e structs genéricos (spec, capítulo 8) |
-| `cvm/` | casos específicos da máquina virtual |
-| `nativo/` | o backend nativo (`cinzac`): o que cada etapa da seção P do REVISAO passa a compilar; rodam também na CVM |
+| `execucao/` | fluxo, recursão, coleções e erros em execução (vieram da antiga máquina virtual, a CVM, que saiu no Q13) |
+| `nativo/` | o compilador (`cinzac`): o que cada etapa da seção P do REVISAO passou a compilar |
 | `gc/` | memória: coleta de ciclos, contagem de referências, cadeias longas |
 | `programas/` | programas maiores (rede neural, lista ligada) |
 | `pacotes/` | pacotes de apoio, dependências locais de `tests/` (`requer ./pacotes/saudacao` no `tests/czm.mod`); os pacotes git são testados pelo `run_tests.py`, com repositórios temporários |
 | `projetos/` | projetos de várias pastas, cada um com `czm.mod` próprio (`crud_contatos/`: CRUD de contatos em arquivo) |
-| `fuzz/` | o fuzzer (`python tests/fuzz/fuzz.py --tempo 300`: mutações dos programas da suíte contra os dois backends) e o gerador de programas válidos (`python tests/fuzz/gera.py --tempo 300`: o teste diferencial CVM × `cinzac -O0` × `cinzac -O2`); não fazem parte do `make test` |
+| `fuzz/` | o fuzzer (`python tests/fuzz/fuzz.py --tempo 300`: mutações dos programas da suíte contra o compilador) e o gerador de programas válidos (`python tests/fuzz/gera.py --tempo 300`: o teste diferencial `-O0` (pelo `cinza`) × `-O2`); não fazem parte do `make test` |
 
 O prefixo do nome (`a5_`, `k3_`, `gen_`...) é o item do `REVISAO_V2.md` que criou o teste.
 

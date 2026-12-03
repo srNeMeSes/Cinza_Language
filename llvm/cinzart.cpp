@@ -36,7 +36,7 @@ namespace {
 std::vector<CzString*>   literais;     // imortais; soltos no cz_fim
 std::vector<std::string> argumentos;   // main(list<string> args): P9
 
-// Falta de memória: erro fatal, como na CVM, com texto fixo e sem alocar
+// Falta de memória: erro fatal, com texto fixo e sem alocar
 [[noreturn]] void fatalMemoria() noexcept {
     std::fflush(stdout);
     std::fputs("Erro fatal: memória insuficiente para continuar o programa\n", stderr);
@@ -49,7 +49,7 @@ std::vector<std::string> argumentos;   // main(list<string> args): P9
     std::_Exit(1);
 }
 
-// O stack trace da sombra da pilha, no formato da CVM (VM::trace): do quadro mais
+// O stack trace da sombra da pilha (spec 7.3): do quadro mais
 // interno para fora; o mais interno com a linha do erro, cada um de fora com a linha
 // da chamada em andamento nele
 std::vector<std::string> traceAtual(int linha_erro) {
@@ -172,7 +172,7 @@ extern "C" int cz_fim() noexcept {
             auto* e = static_cast<ErrorValue*>(cz_exec.erro);
             if (e->kind == EXIT_KIND) {
                 codigo = std::stoi(e->message);
-            } else {   // erro não tratado: o mesmo relato da CVM (tipo, mensagem, stack trace)
+            } else {   // erro não tratado: o relato da spec 7.3 (tipo, mensagem, stack trace)
                 const int linha = static_cast<int>(e->line);
                 diagnostics().report(e->kind, e->message,
                                      SourceLocation{linha ? e->file_id : -1, linha,
@@ -379,13 +379,13 @@ extern "C" void cz_falha_conv(std::uint8_t de, std::uint64_t a, std::uint8_t par
 }
 
 extern "C" void cz_falha_passo(const CzPos* p) noexcept {
-    fronteira([&] {   // a mesma mensagem da nativa range e do RANGEPREP da CVM
+    fronteira([&] {   // a mesma mensagem da nativa range
         throw RuntimeError("ValueError: o passo de 'range' não pode ser 0");
     }, p);
 }
 
 extern "C" void cz_estouro(const CzFuncao* f) noexcept {
-    fronteira([&] {   // como a CVM: na posição da declaração chamada
+    fronteira([&] {   // na posição da declaração chamada
         throw RuntimeError("StackOverflowError",
                            "profundidade máxima de chamadas (" + std::to_string(CZ_PROFUNDIDADE) +
                                ") excedida ao chamar '" + f->nome + "'",
@@ -406,7 +406,7 @@ extern "C" void cz_conv_valor(CzValor* v, std::uint8_t kind, const CzPos* p) noe
 extern "C" CzObjeto* cz_erro_novo(CzObjeto* tipo, CzObjeto* msg, std::int32_t arquivo, std::int32_t linha,
                                   std::int32_t coluna) noexcept {
     CzObjeto* r = nullptr;
-    fronteira([&] {   // o NEWERROR da CVM: na posição da criação, sem stack trace
+    fronteira([&] {   // a criação de um erro: na posição da criação, sem stack trace
         auto ev     = novo<ErrorValue>();
         ev->kind    = static_cast<CzString*>(tipo)->texto;
         ev->message = msg ? static_cast<CzString*>(msg)->texto : std::string();
@@ -420,7 +420,7 @@ extern "C" CzObjeto* cz_erro_novo(CzObjeto* tipo, CzObjeto* msg, std::int32_t ar
 
 extern "C" void cz_erro_campo(CzObjeto* e, std::int32_t qual, CzValor* r) noexcept {
     *r = Value().entrega();
-    fronteira([&] {   // o ERRFIELD da CVM
+    fronteira([&] {   // o campo de um erro
         const auto* ev = static_cast<const ErrorValue*>(e);
         switch (qual) {
             case 0:  *r = Value(displayName(ev->kind)).entrega(); break;
@@ -445,7 +445,7 @@ extern "C" CzObjeto* cz_pega_erro() noexcept {
 }
 
 extern "C" void cz_lanca(CzObjeto* e, const CzPos* p) noexcept {
-    fronteira([&] {   // o THROW da CVM: relançar preserva tipo, posição e stack trace
+    fronteira([&] {   // o throw: relançar preserva tipo, posição e stack trace
         const auto* ev = static_cast<const ErrorValue*>(e);
         RuntimeError err(ev->kind, ev->message, static_cast<int>(ev->line), static_cast<int>(ev->column),
                          ev->file_id);
@@ -481,7 +481,7 @@ const std::string& textoDe(CzObjeto* s) { return static_cast<CzString*>(s)->text
 
 CzObjeto* novaString(std::string&& t) { return novo<CzString>(std::move(t)).solta(); }
 
-// Um Value que é dono de uma string, para as regras da CVM que recebem Value
+// Um Value que é dono de uma string, para as regras de operacoes.cpp que recebem Value
 Value valorDeTexto(CzObjeto* s) {
     CzValor v{};
     v.tipo = static_cast<std::uint8_t>(Value::Kind::STRING);
@@ -503,7 +503,7 @@ void metodo(std::int32_t b, const CzValor* o, std::initializer_list<const CzValo
 
 extern "C" CzObjeto* cz_concat(const CzValor* a, const CzValor* b) noexcept {
     CzObjeto* r = nullptr;
-    fronteira([&] {   // o CONCAT da CVM: string como está, o resto em texto
+    fronteira([&] {   // a concatenação: string como está, o resto em texto
         const Value x = Value::empresta(*a), y = Value::empresta(*b);
         std::string s = x.kind() == Value::Kind::STRING ? x.asString() : x.toString();
         s += y.kind() == Value::Kind::STRING ? y.asString() : y.toString();
@@ -536,7 +536,7 @@ extern "C" std::int64_t cz_str_bytes(CzObjeto* s) noexcept {
 
 extern "C" CzObjeto* cz_str_caractere(CzObjeto* s, std::int64_t pos) noexcept {
     CzObjeto* r = nullptr;
-    fronteira([&] {   // o FORNEXT da CVM: um caractere UTF-8 por vez
+    fronteira([&] {   // o for numa string: um caractere UTF-8 por vez
         const std::string& t = textoDe(s);
         const auto i = static_cast<std::size_t>(pos);
         r = novaString(t.substr(i, utf8::bytesDoCaractere(t, i)));
@@ -796,7 +796,7 @@ extern "C" void cz_tipo_de(const CzValor* x, const CzValor* estatico, CzValor* r
 }
 
 extern "C" void cz_gc_estatisticas() noexcept {
-    if (cz_exec.erro) return;   // como a CVM: o resumo só sai se a main terminou
+    if (cz_exec.erro) return;   // o resumo só sai se a main terminou
     fronteira([&] {
         if (const char* e = std::getenv("CINZA_GC_STATS"); e && *e) {
             gcCollect();

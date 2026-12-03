@@ -48,6 +48,9 @@ std::string pastaNoCache(const std::string& origem, const std::string& versao);
 // O hash do conteúdo de uma pasta (todos os arquivos, em ordem, menos .git): "sha256-<hex>"
 std::string hashDaPasta(const std::string& pasta);
 
+// Q13: o SHA-256 de um texto, em hexadecimal (o cache dos programas do cinza)
+std::string sha256Hex(const std::string& dados);
+
 // "v1.2.0" → {1, 2, 0}; false se não for uma tag semver
 bool versao(const std::string& tag, int v[3]);
 

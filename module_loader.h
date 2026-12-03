@@ -63,6 +63,17 @@ struct Module {
     std::vector<std::pair<std::string, size_t>> imports;
 };
 
+// Q13: o manifesto do cache do cinza — os arquivos que a compilação leu (o principal, os módulos,
+// os czm.mod, o czm.lock), pelo caminho canônico e com o SHA-256 do conteúdo calculado na leitura,
+// e os que ela procurou e não achou (um czm.mod nas pastas acima, um arquivo com o nome de um
+// módulo da biblioteca): se um deles aparecer, a compilação daria outro resultado
+struct ArquivoLido {
+    std::string caminho;
+    std::string sha256;   // vazio: o arquivo não existia
+};
+const std::vector<ArquivoLido>& arquivosLidos();
+void registraLido(const std::string& caminho, const std::string& conteudo);
+
 class ModuleLoader {
 public:
     // Carrega o principal e tudo o que ele importa. Devolve false se houve

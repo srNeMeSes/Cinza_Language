@@ -10,6 +10,6 @@ fn main() {
 // expect: 4
 // expect: 6
 // expect: 12
-// expect-error: tests/cvm/cvm_fluxo_erros.cinza:2:43: ZeroDivisionError: divisão por zero
-// expect-error:     em divide (tests/cvm/cvm_fluxo_erros.cinza:2)
-// expect-error:     em main (tests/cvm/cvm_fluxo_erros.cinza:6)
+// expect-error: tests/execucao/cvm_fluxo_erros.cinza:2:43: ZeroDivisionError: divisão por zero
+// expect-error:     em divide (tests/execucao/cvm_fluxo_erros.cinza:2)
+// expect-error:     em main (tests/execucao/cvm_fluxo_erros.cinza:6)

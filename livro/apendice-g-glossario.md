@@ -22,9 +22,6 @@ Numa chamada de função genérica, quase sempre é deduzido dos argumentos. (Ca
 **Bloco.** Instruções entre `{` e `}`. O corpo de toda função, `if`, laço e `try` é um bloco, e uma
 variável declarada nele vale até o `}`. (Capítulo 4.)
 
-**Bytecode.** O código da máquina virtual da CVM, para o qual o `cinza` traduz o programa antes de
-rodar (`cinza --bytecode` o mostra). (Capítulo 24.)
-
 **`cast`.** A conversão explícita entre os números, e de e para texto: `cast<f64>(n)`,
 `cast<i32>("42")`. Um valor que não cabe, ou um texto que não é número, é erro. (Capítulo 2.)
 
@@ -34,11 +31,12 @@ públicos; numa classe, todos são privados. (Capítulos 9 e 12.)
 **Campo obrigatório.** Um campo sem valor inicial (que não seja lista, dicionário ou opcional): o
 construtor precisa atribuí-lo, ou quem cria o struct precisa informá-lo. (Capítulos 9 e 12.)
 
-**`cinza`.** O comando que roda um programa na hora, na CVM; também formata (`cinza fmt`), cria
-projetos (`cinza init`) e gerencia pacotes (`cinza add`). (Capítulos 1, 18, 19, 24 e 25.)
+**`cinza`.** O comando que roda um programa: compila pelo `cinzac`, guarda o executável num cache e
+o roda; também formata (`cinza fmt`), cria projetos (`cinza init`) e gerencia pacotes
+(`cinza add`). (Capítulos 1, 18, 19, 24 e 25.)
 
-**`cinzac`.** O compilador nativo: gera um executável que roda sem a Cinza instalada.
-(Capítulo 24.)
+**`cinzac`.** O compilador: gera um executável que roda sem a Cinza instalada (`-O2` com o
+otimizador). (Capítulo 24.)
 
 **Classe.** Um tipo com campos privados e métodos; os objetos dela são compartilhados, não
 copiados. Não há herança. (Capítulo 12.)
@@ -62,9 +60,6 @@ dentro do `pub { }`; atribui os campos obrigatórios. (Capítulo 12.)
 
 **Cópia rasa.** A cópia de um struct: os campos são copiados um a um, mas um campo que é lista,
 dicionário ou objeto continua apontando para o mesmo. (Capítulo 9.)
-
-**CVM.** A máquina virtual da Cinza, onde o `cinza` roda os programas: começa na hora, sem gerar
-arquivo. (Capítulo 24.)
 
 **`czm.lock`.** O arquivo que trava a versão exata (o commit) de cada pacote do projeto, para todos
 usarem os mesmos. (Capítulo 19.)

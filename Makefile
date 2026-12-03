@@ -10,7 +10,7 @@ CXXFLAGS = -std=c++20 -O3 -Wall -Wextra -pedantic
 DEPFLAGS = -MMD -MP
 TARGET = cinza
 SOURCES = main.cpp lexer.cpp parser.cpp ast.cpp semantic.cpp operacoes.cpp natives.cpp stdlib.cpp regex.cpp plataforma.cpp module_loader.cpp pacotes.cpp biblioteca.cpp formatador.cpp lsp/servidor.cpp lsp/indice.cpp \
-          cvm/compiler.cpp cvm/vm.cpp cvm/disasm.cpp
+          rodar.cpp
 OBJECTS = $(SOURCES:.cpp=.o)
 DEPS = $(OBJECTS:.o=.d)
 
@@ -86,8 +86,9 @@ debug: CXXFLAGS = -std=c++20 -O0 -g -Wall -Wextra -fsanitize=address,undefined -
 debug: LDFLAGS := $(filter-out -static,$(LDFLAGS))
 debug: clean $(TARGET_BIN)
 
-# Roda a suíte de testes em tests/
-test: $(TARGET_BIN) $(UNIT_BIN) $(UNIT_TYPES) $(UNIT_GC)
+# Roda a suíte de testes em tests/ pelo cinza (Q13: o backend único — cada programa é compilado
+# pelo cinzac, em -O0, e roda nativo; por isso o test pede o cinzac)
+test: $(TARGET_BIN) cinzac $(UNIT_BIN) $(UNIT_TYPES) $(UNIT_GC)
 	./$(UNIT_BIN)
 	./$(UNIT_TYPES)
 	./$(UNIT_GC)
@@ -110,11 +111,11 @@ $(UNIT_GC): tests/unit_gc.cpp gc.h gc_object.h value.h
 # - Windows (Q5): o cinzac é um executável só, sem DLLs. O LLVM e o lld vão estáticos (o lld liga
 #   os programas dentro do cinzac, llvm/ligador.cpp), e por isso o cinzac e o runtime são
 #   compilados pelo clang do MSYS2 CLANG64, com a libc++ das bibliotecas do LLVM (LLVM_PREFIX
-#   troca a pasta), em objetos à parte dos da CVM (build/cinzac/). Do CLANG64 vêm também, para
+#   troca a pasta), em objetos à parte dos do cinza (build/cinzac/). Do CLANG64 vêm também, para
 #   runtime/, os arquivos de partida, a libc++ e as bibliotecas do mingw-w64.
 # - Linux (Q4): o LLVM 20 do sistema, pelo llvm-config-20 ou llvm-config (LLVM_CONFIG troca), com
 #   o compilador do projeto; os programas são ligados pelo g++. O llvm-config só roda quando o
-#   cinzac é pedido: o `make` da CVM não precisa do LLVM.
+#   cinzac é pedido: o `make` do cinza não precisa do LLVM.
 ifneq ($(OS)$(MSYSTEM),)
     LLVM_PREFIX  ?= C:/msys64/clang64
     LLVM_CONFIG  ?= $(LLVM_PREFIX)/bin/llvm-config
@@ -149,7 +150,7 @@ else
                     -Wl,-rpath,$(shell $(LLVM_CONFIG) --libdir)
     RUNTIME_LIBS  =
     RUNTIME_RT    =
-    # Q5: a distribuição do Linux (make ESTATICO=1, no Alpine, com a musl): a CVM e o cinzac
+    # Q5: a distribuição do Linux (make ESTATICO=1, no Alpine, com a musl): o cinza e o cinzac
     # estáticos, que rodam em qualquer Linux x86-64; o lld ELF dentro do cinzac, e em runtime/ a
     # musl e as bibliotecas do LLVM para o C++ (libc++, libc++abi, libunwind, compiler-rt: todas de
     # licença permissiva, como no Windows), para os programas gerados também saírem estáticos. O
@@ -236,11 +237,10 @@ $(RUNTIME_DIR)/%:
 	cp "$$($(CINZAC_CXX) -print-file-name=$*)" "$@"
 endif
 
-# A suíte pelo cinzac (compila cada teste e roda o executável); os recursos que ele
-# ainda não compila são contados à parte
+# A suíte pelo cinzac com -O2, o otimizador do LLVM (o make test já roda tudo em -O0, pelo cinza)
 test-llvm: cinzac
 	./$(CINZAC_BIN) --confere-layout
-	$(PYTHON) tests/run_tests.py --cinzac
+	$(PYTHON) tests/run_tests.py --cinzac --O2
 
 # cinzac e libcinzart com ASan/UBSan (REVISAO Q2): só no MSYS2 CLANG64, como o make debug.
 # A suíte pelo cinzac de depuração, com o código gerado também instrumentado (--asan) e os
@@ -307,10 +307,10 @@ help:
 	@echo ""
 	@echo "Targets disponíveis:"
 	@echo "  make              - Compila o projeto"
-	@echo "  make test         - Compila e roda a suíte em tests/"
+	@echo "  make test         - Compila e roda a suíte em tests/ (pelo cinza, que compila pelo cinzac)"
 	@echo "  make debug        - Recompila com -O0 -g e sanitizers"
 	@echo "  make cinzac       - Compila o cinzac (backend LLVM) em llvm/bin/"
-	@echo "  make test-llvm    - Roda a suíte pelo cinzac"
+	@echo "  make test-llvm    - Roda a suíte pelo cinzac com -O2"
 	@echo "  make test-vscode  - Confere a gramática da extensão do VS Code (editor/vscode)"
 	@echo "  make livro        - Gera o livro em HTML e PDF (build/livro/)"
 	@echo "  make cinzac-debug - cinzac e runtime com ASan/UBSan (MSYS2 CLANG64); depois make test-llvm-debug"

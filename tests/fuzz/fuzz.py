@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
-"""Fuzzing da Cinza (REVISAO_V2.md, Q2): mutações dos programas da suíte contra os dois backends.
+"""Fuzzing da Cinza (REVISAO_V2.md, Q2): mutações dos programas da suíte contra o compilador.
 
 Cada mutante (de 1 a 3 mutações num programa de tests/ ou exemplos/: apagar, duplicar, trocar ou
 inserir símbolos e linhas, enxertar linhas de outro programa, cortar o arquivo, aninhamento
 fundo, bytes inválidos) roda:
-  - no cinza (a CVM: front-end, compilação e execução), com CINZA_VAZAMENTOS=1;
+  - no cinza (o front-end, a compilação pelo cinzac em -O0 e a execução; Q13), com
+    CINZA_VAZAMENTOS=1;
   - no cinzac --emit-cir (o front-end e a tradução para a CIR);
-  - numa amostra (--diferencial), compilado pelo cinzac e executado: a saída, os erros e o
-    código de saída têm de ser os da CVM.
+  - numa amostra (--diferencial), compilado pelo cinzac em -O2 e executado: a saída, os erros e
+    o código de saída têm de ser os do -O0.
 
 Defeito é: queda do processo (código de saída do Windows/sinal), "Erro interno", travamento do
-front-end (o --emit-cir passou do tempo), vazamento (código 70) e diferença entre os backends.
+front-end (o --emit-cir passou do tempo), vazamento (código 70) e diferença entre o -O0 e o -O2.
 Erros de compilação e de execução comuns são o esperado. Cada defeito novo (por assinatura) é
 gravado em --saida, com o programa minimizado.
 
@@ -152,7 +153,7 @@ class Fuzzer:
 
     # ── execução ─────────────────────────────────────────────────────────
     def roda(self, cmd, tempo, ambiente=None):
-        env = dict(os.environ, CINZA_VAZAMENTOS="1")
+        env = dict(os.environ, CINZA_VAZAMENTOS="1", CINZA_CACHE=str(self.trabalho / "cache"))
         if ambiente:
             env.update(ambiente)
         try:
@@ -185,7 +186,7 @@ class Fuzzer:
         arq = self.trabalho / f"m{n}.cinza"
         arq.write_bytes(texto.encode("utf-8", "surrogatepass"))
         achados = []
-        rc1, out1, err1 = self.roda([str(CINZA), arq.name], self.args.tempo_cvm)
+        rc1, out1, err1 = self.roda([str(CINZA), arq.name], self.args.tempo_programa)
         d = self.defeito("cinza", rc1, out1, err1, frontend=False)
         if d:
             achados.append((d, "cinza"))
@@ -196,23 +197,23 @@ class Fuzzer:
         with self.lock:
             self.contagem["cinza"] += 1
             self.contagem["cinzac"] += 1
-        # diferencial: só programas que a CVM terminou, determinísticos, que o cinzac compila
+        # diferencial: só programas que o cinza terminou, determinísticos, que o cinzac compila
         if (rc1 is not None and not self.queda(rc1) and rc2 == 0 and not NAO_DETERMINISTICO.search(texto)
                 and diferencial):
             exe = self.trabalho / f"m{n}{EXE}"
-            rc3, _, err3 = self.roda([str(CINZAC), arq.name, "-o", exe.name], 60)
-            d = self.defeito("cinzac", rc3, "", err3, frontend=True)
+            rc3, _, err3 = self.roda([str(CINZAC), arq.name, "-o", exe.name, "-O2"], 60)
+            d = self.defeito("cinzac -O2", rc3, "", err3, frontend=True)
             if d:
                 achados.append((d, "cinzac"))
             elif rc3 == 0:
-                rc4, out4, err4 = self.roda([str(exe)], self.args.tempo_cvm * 3)
+                rc4, out4, err4 = self.roda([str(exe)], self.args.tempo_programa)
                 with self.lock:
                     self.contagem["diferencial"] += 1
-                d = self.defeito("nativo", rc4, out4, err4, frontend=False)
+                d = self.defeito("nativo -O2", rc4, out4, err4, frontend=False)
                 if d:
                     achados.append((d, "nativo"))
                 elif rc4 is not None and (rc4, out4, err4) != (rc1, out1, err1):
-                    achados.append(("diferença entre a CVM e o nativo", "diferencial"))
+                    achados.append(("diferença entre o -O0 (o cinza) e o -O2", "diferencial"))
             for f in (exe,):
                 try:
                     f.unlink()
@@ -295,12 +296,12 @@ class Fuzzer:
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Fuzzing da Cinza (os dois backends)")
+    ap = argparse.ArgumentParser(description="Fuzzing da Cinza (o cinza, o -O0 e o -O2)")
     ap.add_argument("--tempo", type=float, default=300, help="segundos de fuzzing")
     ap.add_argument("--semente", type=int, default=int(time.time()))
     ap.add_argument("--trabalhos", type=int, default=max(1, (os.cpu_count() or 2) - 2))
     ap.add_argument("--diferencial", type=float, default=0.1, help="fração compilada e comparada")
-    ap.add_argument("--tempo-cvm", type=float, default=4)
+    ap.add_argument("--tempo-programa", type=float, default=8, help="compilação e execução pelo cinza")
     ap.add_argument("--tempo-frontend", type=float, default=15)
     ap.add_argument("--tempo-minimizar", type=float, default=120)
     ap.add_argument("--saida", default=str(Path(tempfile.gettempdir()) / "cinza_fuzz_achados"))

@@ -301,7 +301,7 @@ true 5
 ```
 
 A mesma semente dá a mesma sequência **na mesma implementação**: a sequência exata não faz parte da
-especificação, e pode mudar de uma versão para outra (ou entre a CVM e o `cinzac`). Por isso o
+especificação, e pode mudar de uma versão para outra. Por isso o
 exemplo mostra que as duas listas são iguais, e não os números.
 
 Um dado justo, jogado 6000 vezes, dá perto de 1000 de cada face:

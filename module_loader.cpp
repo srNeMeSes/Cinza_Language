@@ -16,19 +16,28 @@ namespace cinza {
 
 namespace {
 
+std::string canonico(const fs::path& path) {
+    std::error_code ec;
+    fs::path c = fs::weakly_canonical(path, ec);
+    return textoCaminho(ec ? fs::absolute(path) : c);
+}
+
+std::vector<ArquivoLido>& lidos() {   // Q13: o manifesto do cache do cinza (module_loader.h)
+    static std::vector<ArquivoLido> v;
+    return v;
+}
+
+// Q13: um arquivo procurado e não achado
+void registraAusente(const fs::path& path) { lidos().push_back({canonico(path), ""}); }
+
 bool lerArquivo(const fs::path& path, std::string& out) {
     std::ifstream file(path, std::ios::binary);
     if (!file.is_open()) return false;
     std::ostringstream content;
     content << file.rdbuf();
     out = content.str();
+    lidos().push_back({canonico(path), pacotes::sha256Hex(out)});
     return true;
-}
-
-std::string canonico(const fs::path& path) {
-    std::error_code ec;
-    fs::path c = fs::weakly_canonical(path, ec);
-    return textoCaminho(ec ? fs::absolute(path) : c);
 }
 
 // Q10: o caminho para as mensagens: relativo à pasta atual quando der
@@ -148,6 +157,8 @@ long ModuleLoader::carregaProjeto(const std::string& raiz_projeto, bool do_cache
         // Q7: a mensagem mostra o que existe de fato (antes, 'tarefas/colecao' para o arquivo colecao.cinza)
         const bool pasta_igual   = fs::exists(pasta / caminhoUtf8(nome), ec);
         const bool arquivo_igual = fs::exists(pasta / caminhoUtf8(nome + ".cinza"), ec);
+        registraAusente(pasta / caminhoUtf8(nome));   // Q13: se aparecer, o pacote fica ambíguo
+        registraAusente(pasta / caminhoUtf8(nome + ".cinza"));
         if (pasta_igual || arquivo_igual)
             return erroDep("o nome do pacote '" + nome + "' é também " +
                            (pasta_igual ? std::string("uma pasta") : std::string("um arquivo")) + " do projeto ('" +
@@ -169,6 +180,13 @@ std::string ModuleLoader::pastaGit(const Dependencia& d, int file_id) {
     };
     if (!lock_lido) {
         lock_lido = true;
+        // Q13: o czm.lock entra no manifesto do cache (quem o interpreta é o pacotes::leLock)
+        {
+            const fs::path arq_lock =
+                caminhoUtf8(projetos.front().raiz.empty() ? "." : projetos.front().raiz) / "czm.lock";
+            std::string conteudo;
+            if (!lerArquivo(arq_lock, conteudo)) registraAusente(arq_lock);
+        }
         std::string msg;
         int linha = 0;
         if (!pacotes::leLock(projetos.front().raiz, lock, msg, linha)) {
@@ -213,6 +231,7 @@ std::string ModuleLoader::projectRoot(const std::string& main_path) {
     fs::path achada;
     for (fs::path p = pasta; !p.empty(); p = p.parent_path()) {
         if (fs::is_regular_file(p / "czm.mod", ec)) { achada = p; break; }
+        registraAusente(p / "czm.mod");   // Q13: um czm.mod criado aqui mudaria a raiz
         if (p == p.parent_path()) break;   // chegou à raiz do disco
     }
     if (achada.empty()) return "";   // Q1f: sem projeto
@@ -231,7 +250,9 @@ std::string ModuleLoader::resolve(const std::vector<std::string>& partes, const 
     const fs::path cand = (caminhoUtf8(raiz_projeto.empty() ? "." : raiz_projeto) / rel).lexically_normal();
     tentado = paraMostrar(cand);
     std::error_code ec;
-    return fs::is_regular_file(cand, ec) ? tentado : std::string();
+    if (fs::is_regular_file(cand, ec)) return tentado;
+    registraAusente(cand);   // Q13: import Math; com um Math.cinza criado depois seria erro
+    return "";
 }
 
 long ModuleLoader::visit(const std::string& path, const std::string& display,
@@ -442,6 +463,12 @@ long ModuleLoader::visit(const std::string& path, const std::string& display,
     indices[canon] = modules.size();
     modules.push_back(std::move(mod));
     return static_cast<long>(modules.size() - 1);
+}
+
+const std::vector<ArquivoLido>& arquivosLidos() { return lidos(); }
+
+void registraLido(const std::string& caminho, const std::string& conteudo) {
+    lidos().push_back({canonico(caminhoUtf8(caminho)), pacotes::sha256Hex(conteudo)});
 }
 
 } // namespace cinza

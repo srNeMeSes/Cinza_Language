@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
-"""Programas grandes (REVISAO_V2.md, Q2): o tempo, a memória e o resultado dos dois backends.
+"""Programas grandes (REVISAO_V2.md, Q2): o tempo, a memória e o resultado do compilador.
 
 Famílias de programas em tamanhos crescentes — muitas funções, muitas classes e structs, uma main
 de 100 mil linhas, muitas locais, aninhamento até o limite do parser (e além dele), cadeias de
-operadores, literais enormes, identificadores compridos. Para cada programa: o cinza (a CVM:
-front-end, compilação e execução) e o cinzac em -O0 e -O2 (a compilação e o executável), com o
-tempo, o pico de memória e o código de saída. A saída nativa tem de ser a da CVM.
+operadores, literais enormes, identificadores compridos. Para cada programa: o cinza (Q13: a
+compilação pelo cinzac em -O0 e a execução) e o cinzac em -O2 (a compilação e o executável), com
+o tempo, o pico de memória e o código de saída. A saída do -O2 tem de ser a do -O0.
 
-Defeito é: queda, erro interno, tempo esgotado, saída diferente entre os backends, e um tempo
+Defeito é: queda, erro interno, tempo esgotado, saída diferente entre o -O0 e o -O2, e um tempo
 que cresce bem mais que o tamanho (quadrático) de um tamanho para o seguinte. Programas além de
-um limite documentado (2000 níveis de aninhamento, 65535 registradores por função na CVM) têm de
-terminar com a mensagem desse limite, não cair.
+um limite documentado (2000 níveis de aninhamento) têm de terminar com a mensagem desse limite,
+não cair.
 
 Uso: python tests/fuzz/grandes.py [--familia nome]... [--tempo-limite 300] [--sem-o2]
 """
@@ -49,7 +49,7 @@ def linhas(n):   # uma main de n linhas com uma variável só
     return f"fn main() {{\n  i64 t = 0;\n{corpo}  print(t);\n}}\n", None
 
 
-def locais(n):   # n variáveis locais numa função (a CVM tem 65535 registradores)
+def locais(n):   # n variáveis locais numa função
     corpo = "".join(f"  i32 v{i} = {i % 100};\n" for i in range(n))
     return f"fn main() {{\n{corpo}  print(v0 + v{n - 1});\n}}\n", None
 
@@ -242,7 +242,7 @@ def resumo(rc, err):
     if rc == 0:
         return "ok"
     linha = next((l for l in err.splitlines() if l.strip()), "")
-    for marca in ("SyntaxError", "SemanticError", "LexicalError", "CVMError", "Erro interno", "Erro fatal"):
+    for marca in ("SyntaxError", "SemanticError", "LexicalError", "Erro interno", "Erro fatal"):
         if marca in linha:
             return marca + ": " + linha.split(marca, 1)[1].strip(": ")[:70]
     return f"rc={rc} " + linha[:70]
@@ -256,6 +256,7 @@ def main():
     args = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")
     pasta = Path(tempfile.mkdtemp(prefix="cinza_grandes_"))
+    os.environ["CINZA_CACHE"] = str(pasta / "cache")   # Q13: o cache do cinza
     defeitos = []
     for nome, tamanhos, gerador in FAMILIAS:
         if args.familia and nome not in args.familia:
@@ -278,12 +279,12 @@ def main():
             rc, out, err, t, mem = mede([str(CINZA), arq.name], pasta, args.tempo_limite)
             cresce("cinza", n, t)
             linha = f"{nome:20} {n:>8} ({kb:8.0f} KB)  cinza {t:6.2f} s {mem:7.0f} MB  {resumo(rc, err):28}"
-            estado_cvm = resumo(rc, err)
+            estado_o0 = resumo(rc, err)
             if esperado is not None and rc == 0 and out.strip() != esperado:
-                defeitos.append(f"{nome} {n}: a CVM imprimiu {out.strip()[:60]!r}, esperado {esperado[:60]!r}")
-            if estado_cvm.startswith(("CAIU", "TEMPO", "Erro interno", "Erro fatal")):
-                defeitos.append(f"{nome} {n}: cinza {estado_cvm}")
-            for opt in (["-O0"] if args.sem_o2 else ["-O0", "-O2"]):
+                defeitos.append(f"{nome} {n}: o cinza imprimiu {out.strip()[:60]!r}, esperado {esperado[:60]!r}")
+            if estado_o0.startswith(("CAIU", "TEMPO", "Erro interno", "Erro fatal")):
+                defeitos.append(f"{nome} {n}: cinza {estado_o0}")
+            for opt in ([] if args.sem_o2 else ["-O2"]):
                 exe = pasta / f"{nome}_{n}{opt}{EXE}"
                 rcc, _, errc, tc, memc = mede([str(CINZAC), opt, arq.name, "-o", exe.name], pasta, args.tempo_limite)
                 estado = resumo(rcc, errc)
@@ -292,9 +293,8 @@ def main():
                 if rcc == 0:
                     rn, outn, errn, tn, _ = mede([str(exe)], pasta, args.tempo_limite)
                     linha += f" (roda {tn:5.2f} s)"
-                    # um limite documentado da CVM (65535 registradores) que o nativo não tem
-                    if not estado_cvm.startswith("CVMError") and (rn, outn, errn) != (rc, out, err):
-                        defeitos.append(f"{nome} {n} {opt}: o nativo difere da CVM "
+                    if (rn, outn, errn) != (rc, out, err):
+                        defeitos.append(f"{nome} {n} {opt}: o nativo difere do -O0 (o cinza) "
                                         f"(rc {rn} x {rc}: {outn.strip()[:40]!r} x {out.strip()[:40]!r})")
                     try:
                         exe.unlink()
@@ -304,9 +304,9 @@ def main():
                     linha += f" [{estado}]"
                     if estado.startswith(("CAIU", "TEMPO", "Erro interno", "Erro fatal")):
                         defeitos.append(f"{nome} {n}: cinzac {opt} {estado}")
-                    # o cinzac tem de recusar com o mesmo erro do front-end que a CVM
-                    elif estado.split(":")[0] != estado_cvm.split(":")[0] and not estado_cvm.startswith("CVMError"):
-                        defeitos.append(f"{nome} {n}: cinzac {opt} [{estado}] e a CVM [{estado_cvm}]")
+                    # o -O2 tem de recusar com o mesmo erro do front-end que o -O0
+                    elif estado.split(":")[0] != estado_o0.split(":")[0]:
+                        defeitos.append(f"{nome} {n}: cinzac {opt} [{estado}] e o cinza [{estado_o0}]")
             print(linha, flush=True)
             arq.unlink()
     print("\n" + ("\n".join("DEFEITO  " + d for d in defeitos) if defeitos else "nenhum defeito"))

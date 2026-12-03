@@ -100,6 +100,6 @@ fn main() {
 // expect: finally roda mesmo assim
 // expect: Falha: do except
 // expect: Falha 62
-// expect-error: tests/cvm/cvm_finally.cinza:62:23: Falha: lá do fundo
-// expect-error:     em fundo (tests/cvm/cvm_finally.cinza:62)
-// expect-error:     em main (tests/cvm/cvm_finally.cinza:73)
+// expect-error: tests/execucao/cvm_finally.cinza:62:23: Falha: lá do fundo
+// expect-error:     em fundo (tests/execucao/cvm_finally.cinza:62)
+// expect-error:     em main (tests/execucao/cvm_finally.cinza:73)

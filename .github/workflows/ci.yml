@@ -1,7 +1,7 @@
-# Integração contínua (REVISAO_V2.md, Q4): a suíte nos dois backends — a CVM (`make test`) e o
-# cinzac em -O0 (`make test-llvm`) e -O2 — no Linux (GCC 15 e Clang 20) e no Windows (MSYS2, GCC
-# e o LLVM 20.1.8), a cada push e pull request. O compilador precisa do #embed (GCC 15 ou Clang 19
-# em diante) e o cinzac do LLVM 20.
+# Integração contínua (REVISAO_V2.md, Q4): a suíte pelo cinza (`make test`: cada programa compilado
+# pelo cinzac em -O0, Q13) e pelo cinzac em -O2 (`make test-llvm`) no Linux (GCC 15 e Clang 20) e
+# no Windows (MSYS2, GCC e o LLVM 20.1.8), a cada push e pull request. O compilador precisa do
+# #embed (GCC 15 ou Clang 19 em diante) e o cinzac do LLVM 20.
 name: CI
 
 on:
@@ -28,18 +28,13 @@ jobs:
           apt-get install -y --no-install-recommends llvm-20-dev
           g++ --version
           llvm-config-20 --version
-      - name: CVM
-        run: |
-          make -j"$(nproc)"
-          make test
-      - name: cinzac -O0
+      - name: cinza e cinzac
+        run: make -j"$(nproc)" all cinzac
+      - name: suíte (-O0, pelo cinza)
+        run: make test
+      - name: suíte (-O2, pelo cinzac)
         if: always()
-        run: |
-          make -j"$(nproc)" cinzac
-          make test-llvm
-      - name: cinzac -O2
-        if: always()
-        run: python3 tests/run_tests.py --cinzac --O2
+        run: make test-llvm
 
   linux-clang:
     name: Linux (Clang 20)
@@ -55,18 +50,13 @@ jobs:
           sudo ./llvm.sh 20
           sudo apt-get install -y --no-install-recommends llvm-20-dev
           clang++-20 --version
-      - name: CVM
-        run: |
-          make -j"$(nproc)" CXX=clang++-20
-          make test CXX=clang++-20
-      - name: cinzac -O0
+      - name: cinza e cinzac
+        run: make -j"$(nproc)" all cinzac CXX=clang++-20
+      - name: suíte (-O0, pelo cinza)
+        run: make test CXX=clang++-20
+      - name: suíte (-O2, pelo cinzac)
         if: always()
-        run: |
-          make -j"$(nproc)" cinzac CXX=clang++-20
-          make test-llvm CXX=clang++-20
-      - name: cinzac -O2
-        if: always()
-        run: python3 tests/run_tests.py --cinzac --O2
+        run: make test-llvm CXX=clang++-20
 
   # Q5: a distribuição do Linux — o cinza e o cinzac estáticos com a musl (Alpine), o lld dentro do
   # cinzac e os programas gerados também estáticos. O clang 20 por causa do #embed (o GCC do Alpine
@@ -116,25 +106,24 @@ jobs:
           mkdir -p /opt/lld-estatico
           find lld-build -name 'liblld*.a' -exec cp {} /opt/lld-estatico/ \;
           ls -la /opt/lld-estatico
-      - name: CVM
+      - name: cinza e cinzac
         run: |
-          make -j"$(nproc)" ESTATICO=1 CXX=/usr/lib/llvm20/bin/clang++
-          file cinza
-          make test ESTATICO=1 CXX=/usr/lib/llvm20/bin/clang++
-      - name: cinzac -O0
-        if: always()
-        run: |
-          make -j"$(nproc)" cinzac ESTATICO=1 CXX=/usr/lib/llvm20/bin/clang++ LLVM_CONFIG=/usr/lib/llvm20/bin/llvm-config \
-            LLD_LIBDIR=/opt/lld-estatico
-          file llvm/bin/cinzac
+          make -j"$(nproc)" all cinzac ESTATICO=1 CXX=/usr/lib/llvm20/bin/clang++ \
+            LLVM_CONFIG=/usr/lib/llvm20/bin/llvm-config LLD_LIBDIR=/opt/lld-estatico
+          file cinza llvm/bin/cinzac
           ls -la llvm/bin llvm/bin/runtime
           printf 'fn main() {\n  print("ação", [1, 2], {{"a", 1}});\n}\n' > /tmp/ola.cinza
           ./llvm/bin/cinzac /tmp/ola.cinza -o /tmp/ola && file /tmp/ola && /tmp/ola
+          ./cinza /tmp/ola.cinza
+      - name: suíte (-O0, pelo cinza)
+        run: |
+          make test ESTATICO=1 CXX=/usr/lib/llvm20/bin/clang++ LLVM_CONFIG=/usr/lib/llvm20/bin/llvm-config \
+            LLD_LIBDIR=/opt/lld-estatico
+      - name: suíte (-O2, pelo cinzac)
+        if: always()
+        run: |
           make test-llvm ESTATICO=1 CXX=/usr/lib/llvm20/bin/clang++ LLVM_CONFIG=/usr/lib/llvm20/bin/llvm-config \
             LLD_LIBDIR=/opt/lld-estatico
-      - name: cinzac -O2
-        if: always()
-        run: python3 tests/run_tests.py --cinzac --O2
       - name: Pacote
         run: |
           apk add --no-cache wget
@@ -197,25 +186,20 @@ jobs:
           test -f /clang64/bin/clang++.exe
           ls /clang64/bin | grep -E '^lib(LLVM|c\+\+|ffi|iconv|lzma|xml2|zstd)|zlib1'
           g++ --version
-      - name: CVM
+      - name: cinza e cinzac
+        run: make -j"$(nproc)" all cinzac LLVM_PREFIX="$(cygpath -m /clang64)"
+      # o git do runner (Git for Windows): os testes dos pacotes git (Q10) e o exemplo do
+      # Process.capture do livro (capítulo 20)
+      - name: suíte (-O0, pelo cinza)
         run: |
-          make -j"$(nproc)"
-          # o git do runner (Git for Windows), para os testes dos pacotes git (Q10)
           export PATH="$PATH:/c/Program Files/Git/cmd"
           git --version
-          make test
-      # (o git do runner também aqui: o exemplo do Process.capture do livro, capítulo 20, roda o git)
-      - name: cinzac -O0
+          make test LLVM_PREFIX="$(cygpath -m /clang64)"
+      - name: suíte (-O2, pelo cinzac)
         if: always()
         run: |
-          make -j"$(nproc)" cinzac LLVM_PREFIX="$(cygpath -m /clang64)"
           export PATH="$PATH:/c/Program Files/Git/cmd"
           make test-llvm LLVM_PREFIX="$(cygpath -m /clang64)"
-      - name: cinzac -O2
-        if: always()
-        run: |
-          export PATH="$PATH:/c/Program Files/Git/cmd"
-          python3 tests/run_tests.py --cinzac --O2
       - name: Pacote
         run: |
           pacman -S --noconfirm --needed zip

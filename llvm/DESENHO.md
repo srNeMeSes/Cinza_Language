@@ -1,5 +1,10 @@
 # Backend nativo da Cinza (LLVM) — desenho
 
+> **Desde o Q13 (2026-12-03), o único backend.** A CVM saiu: `cinza prog.cinza` compila pelo
+> `cinzac` num cache e roda o executável (`rodar.cpp`; `REVISAO_V2.md`, Q13). O texto abaixo é o
+> desenho de quando os dois conviviam; onde ele diz "como a CVM", a referência agora é a spec
+> e a suíte.
+
 Versão de revisão 2, 2026-11-18 (a revisão 1 recebeu uma revisão externa; o que mudou está na
 etapa P0 do `REVISAO_V2.md`). Nada daqui está implementado: este documento fecha os contratos
 antes do código (plano e etapas no `REVISAO_V2.md`, seção P). Onde houver uma escolha ainda
