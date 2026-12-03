@@ -48,7 +48,7 @@ Palavras-chave:
 fn  return  if  else  while  for  in  true  false
 struct  class  pub  new  const  self  enum  interface  error
 break  continue  try  except  finally  throw  import  as  module
-and  or  not  cast  null  yield
+and  or  not  cast  null  yield  extern
 ```
 
 Nomes de tipo, também reservados:

@@ -2687,7 +2687,7 @@ void SemanticAnalyzer::analyzeTry(TryStmt* stmt) {
         if (!types.isError(h.type_name)) {
             throwError("Tipo de erro desconhecido '" + h.type_name + "' no except. Tipos "
                        "embutidos: Error, ValueError, IndexError, KeyError, ZeroDivisionError, "
-                       "OverflowError, IOError, StackOverflowError, TypeError; ou declare um com "
+                       "OverflowError, IOError, StackOverflowError, TypeError, ExtensionError; ou declare um com "
                        "'error " + h.type_name + ";'.", h.token);
         }
         if (tratados.count(h.type_name)) {
@@ -2837,13 +2837,36 @@ void SemanticAnalyzer::analyzeFunctionDecl(FunctionDecl* stmt) {
         symbol_table.declare(p, param.token);
     }
 
-    if (stmt->body->node_kind == NodeKind::Block) {
+    if (stmt->is_extern) {
+        // Q15: só a assinatura (a implementação é da extensão em C++), com os tipos que a ABI 1
+        // leva nesta fase: os números, bool e string (e void no retorno)
+        auto simples = [](TypeRef t) {
+            return t->is(TK::I32) || t->is(TK::I64) || t->is(TK::F32) || t->is(TK::F64) || t->is(TK::Bool) ||
+                   t->is(TK::String);
+        };
+        const std::string dica = ": uma extern fn recebe e devolve só i32, i64, f32, f64, bool e string (as "
+                                 "coleções, os opcionais e os objetos vêm numa fase seguinte das extensões)";
+        for (const auto& param : stmt->parameters)
+            if (!simples(typeOf(param.type.get())))
+                throwError("O parâmetro '" + param.name + "' de 'extern fn " + stripModulePrefixes(stmt->name) +
+                               "' tem o tipo '" + typeOf(param.type.get())->str() + "'" + dica,
+                           param.token);
+        if (!ret_type->is(TK::Void) && !simples(ret_type))
+            throwError("O retorno de 'extern fn " + stripModulePrefixes(stmt->name) + "' tem o tipo '" +
+                           ret_type->str() + "'" + dica,
+                       stmt->return_type && stmt->return_type->token.line > 0 ? stmt->return_type->token
+                                                                              : stmt->token);
+        if (stmt->return_const)
+            throwError("Uma extern fn não devolve const: o valor que vem da extensão é novo", stmt->token);
+        if (stripModulePrefixes(stmt->name) == "main")
+            throwError("A main não pode ser extern: o programa começa em Cinza", stmt->token);
+    } else if (stmt->body->node_kind == NodeKind::Block) {
         analyzeStatements(static_cast<BlockStmt*>(stmt->body.get())->statements);
     } else {
         analyzeStmt(stmt->body.get());
     }
 
-    if (!ret_type->is(TK::Void)) {
+    if (!ret_type->is(TK::Void) && !stmt->is_extern) {
         if (!allPathsReturn(stmt->body.get())) {
             throwError(
                 "Função '" + stmt->name +

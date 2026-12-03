@@ -39,6 +39,7 @@ struct Dependencia {
     std::string origem;        // o caminho (local) ou a URL do repositório (git)
     std::string versao;        // git: a tag pedida (v1.2.0); local: vazio
     bool        local = true;
+    bool        nativo = false;   // Q15: 'nativo' na linha do requer
     size_t      projeto = 0;   // índice do projeto dela em projects()
     int         linha = 0;     // no czm.mod de quem a declara
 };
@@ -47,6 +48,7 @@ struct Dependencia {
 struct Projeto {
     std::string              raiz;      // a pasta do czm.mod (como mostrada nas mensagens)
     std::string              nome;      // projeto nome (vazio: não declarado)
+    std::string              nativo;    // Q15: a extensão em C++ dos extern deste projeto (vazio: nenhuma)
     std::vector<Dependencia> deps;
     int                      file_id = -1;   // o czm.mod, para as mensagens
     bool                     do_cache = false;   // um pacote git (no cache do usuário)
@@ -72,6 +74,16 @@ struct ArquivoLido {
     std::string sha256;   // vazio: o arquivo não existia
 };
 const std::vector<ArquivoLido>& arquivosLidos();
+
+// Q15: as extensões em C++ que o programa usa (as dos projetos com extern fn): o nome (o 'nativo'
+// do czm.mod) e o arquivo da biblioteca (nativo/<nome>.dll ou .so, na raiz do projeto)
+struct BibliotecaNativa {
+    std::string nome;
+    std::string arquivo;
+};
+std::vector<BibliotecaNativa>& bibliotecasNativas();
+void registraBiblioteca(const std::string& nome, const std::string& raiz);
+const char* extensaoDaBiblioteca();   // ".dll" ou ".so"
 void registraLido(const std::string& caminho, const std::string& conteudo);
 
 class ModuleLoader {

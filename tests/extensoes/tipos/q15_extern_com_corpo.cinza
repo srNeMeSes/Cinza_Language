@@ -1,0 +1,8 @@
+// Q15: a extern fn não tem corpo: a implementação é a da extensão
+extern fn dobro(i32 x) -> i32 {
+  return x * 2;
+}
+
+fn main() {
+}
+// expect-error: 2:31: SyntaxError: Uma extern fn não tem corpo

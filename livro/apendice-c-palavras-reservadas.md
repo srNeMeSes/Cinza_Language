@@ -2,11 +2,11 @@
 
 ## C.1 As palavras-chave
 
-Estas 33 palavras têm um papel fixo na linguagem e não podem ser nome de nada:
+Estas 34 palavras têm um papel fixo na linguagem e não podem ser nome de nada:
 
 | Para | Palavras |
 |------|----------|
-| declarar | `fn` `struct` `class` `enum` `interface` `error` `const` `pub` |
+| declarar | `fn` `struct` `class` `enum` `interface` `error` `const` `pub` `extern` |
 | módulos | `module` `import` `as` |
 | decidir e repetir | `if` `else` `while` `for` `in` `break` `continue` `return` `yield` |
 | erros | `try` `except` `finally` `throw` |

@@ -1,0 +1,7 @@
+// Q15: a biblioteca compilada fica em nativo/ na raiz do projeto; sem ela, não há programa
+extern fn f() -> i32;
+
+fn main() {
+  print(f());
+}
+// expect-error: a extensão em C++ 'falta' não foi encontrada em

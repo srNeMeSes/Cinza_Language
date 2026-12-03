@@ -21,12 +21,15 @@ struct Requer {
     std::string versao;   // git: a tag (v1.2.0); local: vazio
     std::string nome;     // o 'as nome' (vazio: o nome declarado no czm.mod do pacote)
     bool        local = true;
+    bool        nativo = false;   // Q15: a marca 'nativo' no fim da linha (o consentimento ao código C++)
     int         linha = 0;
 };
 
 // O czm.mod lido
 struct Manifesto {
     std::string         nome;     // projeto nome (vazio: não declarado)
+    std::string         nativo;   // Q15: 'nativo geo' — a extensão em C++ dos extern deste projeto
+    int                 linha_nativo = 0;
     std::vector<Requer> requer;
 };
 

@@ -1,0 +1,7 @@
+// Q15: a extensão que devolve outro tipo que o do contrato
+import geo;
+
+fn main() {
+  print(geo.tipo_errado());
+}
+// expect-error: ExtensionError: geo.tipo_errado: a extensão devolveu f64, e o contrato diz i32

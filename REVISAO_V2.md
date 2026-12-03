@@ -2827,6 +2827,15 @@ linguagem muda. Os pontos **[decidir]** são do autor e vêm antes do código.
     1.0; a visão direta das listas de números só com a representação especializada.
   - [ ] 2. `extern fn` com números, `bool` e `string`; o `ExtensionError`; o carregador; a runtime
     para a glibc; um projeto nativo local.
+    > **Feito em 2026-12-03, menos a runtime para a glibc:** o `extern` (léxico, parser, semântico),
+    > o `nativo` do `czm.mod` e a marca no `requer` (`module_loader`, `pacotes`), a ABI 1.0 pública
+    > (`extensoes/include/cinza/extensao.h`), a ponte na runtime (`llvm/extensoes.cpp`: o
+    > carregador, o `CzHost`, a conferência na partida, as conversões, o `ExtensionError`), o
+    > caminho das nativas no gerador e no emissor (`@ext:`/`@exterro:`, `cz_externa`,
+    > `cz_extensoes_confere`), a cópia da biblioteca pelo `cinzac` (e o hash no manifesto do cache),
+    > a spec (1.4, 2.4, 4.12, 7.1; o apêndice A e o C do livro) e `tests/extensoes/` (14 testes, nos
+    > dois modos; pulados no pacote estático da musl). Falta a runtime para a glibc 2.28 com as
+    > fachadas no pacote do Linux.
   - [ ] 3. `T?`, listas, dicts, `const` e as `extern class`.
   - [ ] 4. O SDK em C++, o `cinza ext init`, o capítulo do livro e a spec.
   - [ ] 5. Os pacotes nativos (`czm.mod`, `czm.lock`, `cinza get`, `cinza add --nativo`).

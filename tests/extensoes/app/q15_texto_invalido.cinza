@@ -1,0 +1,7 @@
+// Q15: um texto novo que não é UTF-8 válido é recusado
+import geo;
+
+fn main() {
+  print(geo.texto_invalido());
+}
+// expect-error: ExtensionError: geo.texto_invalido: texto_novo recebeu bytes que não são UTF-8 válido

@@ -1,0 +1,8 @@
+// Q15: um pacote com código nativo só entra com 'nativo' na linha do requer
+import geo;
+
+fn main() {
+  print(geo.par(2));
+}
+// expect-error: ImportError: a dependência '../geo' tem código nativo (a extensão em C++ 'geo')
+// expect-error: acrescente 'nativo' no fim desta linha (requer ../geo nativo)

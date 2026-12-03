@@ -185,7 +185,7 @@ RT_DIR      = build/runtime
 CINZAC_SRC  = lexer.cpp parser.cpp ast.cpp semantic.cpp module_loader.cpp pacotes.cpp biblioteca.cpp operacoes.cpp \
               natives.cpp stdlib.cpp regex.cpp plataforma.cpp llvm/cir.cpp llvm/gera_cir.cpp llvm/emissor.cpp \
               llvm/cinzac.cpp $(CINZAC_LLD)
-RUNTIME_SRC = operacoes.cpp natives.cpp stdlib.cpp regex.cpp plataforma.cpp llvm/cinzart.cpp
+RUNTIME_SRC = operacoes.cpp natives.cpp stdlib.cpp regex.cpp plataforma.cpp llvm/cinzart.cpp llvm/extensoes.cpp
 CINZAC_OBJ  = $(addprefix $(CZ_DIR)/,$(CINZAC_SRC:.cpp=.o))
 RUNTIME_OBJ = $(addprefix $(RT_DIR)/,$(RUNTIME_SRC:.cpp=.o))
 RUNTIME_ARQ = $(addprefix $(RUNTIME_DIR)/,$(RUNTIME_LIBS) $(notdir $(RUNTIME_RT)))

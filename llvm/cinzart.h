@@ -99,6 +99,12 @@ const void* cz_nativa_resolve(const char* modulo, const char* nome) noexcept;
 CZ_FALHA void cz_nativa(const void* fn, const cinza::CzValor* args, std::uint64_t n,
                         cinza::CzValor* resultado, const cinza::CzPos* p) noexcept;
 
+// Q15: uma extern fn (extensoes/DESENHO.md): como cz_nativa, pela ponte das extensões; e, na
+// partida, depois de resolver todas, a conferência dos contratos (com problema, termina o programa)
+CZ_FALHA void cz_externa(const void* fn, const cinza::CzValor* args, std::uint64_t n,
+                         cinza::CzValor* resultado, const cinza::CzPos* p) noexcept;
+void cz_extensoes_confere() noexcept;
+
 // Solta a referência que um CzValor segura (fim de um temporário embrulhado)
 void cz_solta_valor(cinza::CzValor* v) noexcept;
 // Q1b: uma cópia com posse de v (retem o que ele segura, ou clona um struct): guardar um T?

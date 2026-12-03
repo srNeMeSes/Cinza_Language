@@ -1,0 +1,13 @@
+// Q15: uma falha sem motivo vira ExtensionError (com o nome da função), capturável
+import geo;
+
+fn main() {
+  try {
+    geo.falha_muda();
+  } except (ExtensionError e) {
+    print(e.message);
+  }
+  geo.falha_muda();
+}
+// expect: geo.falha_muda: a extensão falhou sem dizer o motivo
+// expect-error: q15_extension_error.cinza:10:3: ExtensionError: geo.falha_muda: a extensão falhou sem dizer o motivo

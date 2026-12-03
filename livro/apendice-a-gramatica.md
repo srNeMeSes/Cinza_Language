@@ -36,7 +36,8 @@ modulo        = "module" nome { "." nome } ";" ;        (* o nome do arquivo: se
 import        = "import" nome { "." nome } [ "as" nome ] ";" ;
                 (* todos os imports vêm antes de qualquer declaração *)
 
-declaracao    = [ "pub" ] ( funcao | classe | struct | enum | interface | erro | constGlobal ) ;
+declaracao    = [ "pub" ] ( funcao | funcaoExterna | classe | struct | enum | interface | erro
+                          | constGlobal ) ;
 
 constGlobal   = "const" tipo nome "=" expressao ";" ;
                 (* no nível superior só há const: não existem variáveis globais mutáveis *)
@@ -44,6 +45,8 @@ constGlobal   = "const" tipo nome "=" expressao ";" ;
 funcao        = "fn" nome [ paramsTipo ] "(" [ parametros ] ")" [ retorno ] bloco ;
                 (* paramsTipo só em função do nível superior: capítulo 8 *)
 retorno       = "->" [ "const" ] tipo ;     (* -> const T: o valor devolvido, só para ler; 3.9 *)
+funcaoExterna = "extern" "fn" nome "(" [ parametros ] ")" [ "->" tipo ] ";" ;
+                (* sem corpo: a implementação é a de uma extensão em C++; seção 4.12 *)
 paramsTipo    = "[" nome { "," nome } "]" ;
 parametros    = parametro { "," parametro } ;
 parametro     = [ "const" ] tipo nome ;

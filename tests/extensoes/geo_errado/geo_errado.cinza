@@ -1,0 +1,8 @@
+// Q15: um contrato que NÃO confere com a biblioteca (a geo.c compilada como geo_errado): soma com
+// outra assinatura, uma função que a biblioteca não tem (extra) e as que ela tem e este contrato não
+// declara (todas menos soma e par)
+module geo_errado;
+
+pub extern fn soma(i64 a, i64 b) -> i64;
+pub extern fn par(i32 n) -> bool;
+pub extern fn extra() -> i32;

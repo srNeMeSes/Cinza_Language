@@ -1,0 +1,7 @@
+// Q15: extern fn só num projeto com uma extensão (nativo no czm.mod)
+extern fn f() -> i32;
+
+fn main() {
+  print(f());
+}
+// expect-error: 2:8: SemanticError: 'extern fn f' só existe num projeto com uma extensão em C++

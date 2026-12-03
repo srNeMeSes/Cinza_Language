@@ -1,0 +1,7 @@
+// Q15: NaN e infinito não existem na Cinza: vindo da extensão, é ExtensionError
+import geo;
+
+fn main() {
+  print(geo.nao_finito());
+}
+// expect-error: ExtensionError: geo.nao_finito: a extensão devolveu um número que não é finito

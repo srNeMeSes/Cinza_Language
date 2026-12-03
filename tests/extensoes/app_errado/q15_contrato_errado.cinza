@@ -1,0 +1,12 @@
+// Q15: na partida, antes da main, cada diferença entre o contrato e a extensão aparece, com as
+// duas formas (o programa nem chama as funções)
+import geo_errado;
+
+fn main() {
+  print("não chega aqui");
+}
+// expect-not: não chega aqui
+// expect-error: o contrato declara soma(i64,i64)->i64
+// expect-error: a extensão registra soma(i32,i64)->i64
+// expect-error: o contrato declara extra()->i32, e a extensão não registra 'extra'
+// expect-error: ela registra distancia(f64,f64,f64,f64)->f64, que o contrato não declara

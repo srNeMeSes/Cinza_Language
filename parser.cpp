@@ -1230,6 +1230,11 @@ StmtPtr Parser::parseStatement() {
         }
         // A8: fn e class só no nível superior (fn também dentro de class).
         // Antes, uma fn aninhada era aceita e nunca registrada.
+        if (block_depth > 0 && check(TokenType::KW_EXTERN)) {   // Q15
+            const Token ext = advance();
+            error("'extern fn' só existe no nível superior de um arquivo (o contrato de uma extensão em C++)", ext);
+            throw ParseError("extern num bloco", ext);
+        }
         if (block_depth > 0 && (check(TokenType::KW_FN) || check(TokenType::KW_CLASS) ||
                                 check(TokenType::KW_STRUCT) || check(TokenType::KW_ERROR) ||
                                 check(TokenType::KW_ENUM) || check(TokenType::KW_INTERFACE))) {
@@ -1751,7 +1756,7 @@ StmtPtr Parser::parseBlockStatement() {
 }
 
 // r: fn fname([parameters]) -> type : default -> void
-StmtPtr Parser::parseFunctionDeclaration(bool metodo) {
+StmtPtr Parser::parseFunctionDeclaration(bool metodo, bool externa) {
     const size_t inicio = current;   // N1: a declaração genérica guarda os próprios tokens
     Token fn_token = advance(); // consome 'fn'
 
@@ -1806,13 +1811,30 @@ StmtPtr Parser::parseFunctionDeclaration(bool metodo) {
         }
     }
     
-    // Corpo da função
-    StmtPtr body = parseBlockStatement();
+    // Corpo da função. Q15: uma extern fn não tem corpo (a implementação é da extensão em C++):
+    // termina em ';', e o body fica um bloco vazio
+    StmtPtr body;
+    if (externa) {
+        if (!type_params.empty())
+            error("Uma extern fn não pode ser genérica: a extensão em C++ implementa uma assinatura só",
+                  name_token);
+        if (check(TokenType::LBRACE)) {
+            error("Uma extern fn não tem corpo: a implementação é a da extensão em C++. Termine a "
+                  "declaração com ';'", peek());
+            pulaBloco();
+        } else {
+            consume(TokenType::SEMICOLON, "Esperado ';' no fim da extern fn (ela não tem corpo)");
+        }
+        body = std::make_unique<BlockStmt>(fn_token, std::vector<StmtPtr>{});
+    } else {
+        body = parseBlockStatement();
+    }
 
     auto fn = std::make_unique<FunctionDecl>(fn_token, func_name, std::move(parameters),
                                              std::move(return_type), std::move(body));
     fn->return_const = return_const;
-    if (!type_params.empty()) {
+    fn->is_extern = externa;
+    if (!type_params.empty() && !externa) {
         fn->type_params = std::move(type_params);
         fn->fonte.assign(tokens.begin() + static_cast<std::ptrdiff_t>(inicio),
                          tokens.begin() + static_cast<std::ptrdiff_t>(current));
@@ -2495,11 +2517,24 @@ Program Parser::parse() {
                 if (!check(TokenType::KW_FN) && !check(TokenType::KW_CLASS) &&
                     !check(TokenType::KW_STRUCT) && !check(TokenType::KW_ERROR) &&
                     !check(TokenType::KW_ENUM) && !check(TokenType::KW_INTERFACE) &&
-                    !check(TokenType::KW_CONST)) {
+                    !check(TokenType::KW_CONST) && !check(TokenType::KW_EXTERN)) {
                     error("'pub' no nível superior só vale antes de fn, class, struct, enum, "
-                          "interface, error ou const.", peek());
+                          "interface, error, const ou extern.", peek());
                     throw ParseError("pub inválido", peek());
                 }
+            }
+
+            // Q15: extern fn f(...) -> T; — a assinatura de uma função da extensão em C++
+            if (check(TokenType::KW_EXTERN)) {
+                const Token ext = advance();
+                if (!check(TokenType::KW_FN)) {
+                    error("'extern' só vale antes de fn: extern fn nome(...) -> tipo;", ext);
+                    throw ParseError("extern sem fn", ext);
+                }
+                StmtPtr fn = parseFunctionDeclaration(false, true);
+                fn->is_pub = is_pub;
+                statements.push_back(std::move(fn));
+                continue;
             }
 
             StmtPtr stmt = parseStatement();

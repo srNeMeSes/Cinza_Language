@@ -1,0 +1,18 @@
+// Q15: o contrato da extensão de teste (geo.c, compilada em nativo/ pelo tests/run_tests.py)
+module geo;
+
+pub error ForaDoMapa;
+
+pub extern fn distancia(f64 x1, f64 y1, f64 x2, f64 y2) -> f64;
+pub extern fn saudacao(string nome) -> string;
+pub extern fn mesmo(string s) -> string;
+pub extern fn latitude(f64 lat) -> f64;
+pub extern fn soma(i32 a, i64 b) -> i64;
+pub extern fn metade(f32 x) -> f32;
+pub extern fn par(i32 n) -> bool;
+pub extern fn falha_muda();
+pub extern fn erro_estranho();
+pub extern fn nao_finito() -> f64;
+pub extern fn tipo_errado() -> i32;
+pub extern fn texto_invalido() -> string;
+pub extern fn nada(string s);

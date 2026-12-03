@@ -655,8 +655,12 @@ public:
     // reparseando-os, com a própria AST
     std::vector<Token> type_params;
     std::vector<Token> fonte;
-    
-    FunctionDecl(const Token& tok, const std::string& fname, 
+    // Q15: extern fn — sem corpo (o body é um bloco vazio); a implementação vem da extensão em
+    // C++ `biblioteca` (o nativo do czm.mod do projeto, posto pelo ModuleLoader)
+    bool is_extern = false;
+    std::string biblioteca;
+
+    FunctionDecl(const Token& tok, const std::string& fname,
                  std::vector<Parameter> params, TypePtr ret_type, StmtPtr body_stmt)
         : Stmt(NodeKind::FunctionDecl, tok), name(fname), parameters(std::move(params)),
           return_type(std::move(ret_type)), body(std::move(body_stmt)) {}

@@ -16,6 +16,7 @@ Os tipos embutidos:
 | `IOError`            | falha ao abrir, ler ou gravar em `Files`; programa que não existe em `Process` (o fim da entrada em `input` não é erro: `null`) |
 | `StackOverflowError` | mais de 2000 chamadas aninhadas |
 | `TypeError`          | não é lançado pela linguagem (toda conferência de tipo é na compilação); existe para uso com `throw` |
+| `ExtensionError`     | uma falha numa extensão em C++ que não é um `error` declarado no contrato, e o contrato que não confere com a extensão na partida (seção 4.12) |
 
 Novos tipos de erro são declarados com `error Nome;` (seção 4.10) e também são filhos de `Error`.
 

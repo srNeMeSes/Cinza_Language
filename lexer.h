@@ -53,6 +53,7 @@ enum class TokenType {
     KW_NULL,           // null: a ausência de um valor (só num T?)
     KW_YIELD,          // yield: o valor de um bloco de else
     KW_MODULE,         // module a.b; — o nome do módulo, no início do arquivo (Q1f)
+    KW_EXTERN,         // extern fn f(...) -> T; — implementada numa extensão em C++ (Q15)
 
     // Tipos
     TYPE_I32,          // inteiro de 32 bits

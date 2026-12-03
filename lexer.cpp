@@ -37,6 +37,7 @@ const std::unordered_map<std::string, TokenType> Lexer::keywords = {
     {"null",     TokenType::KW_NULL},      // a ausência de um valor, só num T? (Q1b)
     {"yield",    TokenType::KW_YIELD},     // o valor de um bloco de else (Q1b)
     {"module",   TokenType::KW_MODULE},    // module a.b; — o nome do módulo (Q1f)
+    {"extern",   TokenType::KW_EXTERN},    // extern fn: numa extensão em C++ (Q15)
     // C1: and/or/not são sinônimos de &&, || e ! (mesmo token)
     {"and", TokenType::OP_AND},
     {"or",  TokenType::OP_OR},

@@ -1,0 +1,7 @@
+// Q15: nesta fase, uma extern fn só leva números, bool e string
+extern fn soma(list<i32> l) -> i32;
+
+fn main() {
+  print(soma([1, 2]));
+}
+// expect-error: 2:26: SemanticError: O parâmetro 'l' de 'extern fn soma' tem o tipo 'list<i32>'

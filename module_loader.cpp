@@ -103,13 +103,15 @@ long ModuleLoader::carregaProjeto(const std::string& raiz_projeto, bool do_cache
     std::string msg;
     int linha = 0;
     if (!pacotes::leManifesto(texto, m, msg, linha)) return erro(msg, linha);
-    proj.nome = m.nome;
+    proj.nome   = m.nome;
+    proj.nativo = m.nativo;
     for (const auto& r : m.requer) {
         Dependencia d;
         d.origem = r.origem;
         d.versao = r.versao;
         d.nome   = r.nome;
         d.local  = r.local;
+        d.nativo = r.nativo;
         d.linha  = r.linha;
         if (do_cache && d.local)
             return erro("um pacote git não pode ter dependências locais ('" + d.origem +
@@ -142,6 +144,17 @@ long ModuleLoader::carregaProjeto(const std::string& raiz_projeto, bool do_cache
         }
         const long sub = carregaProjeto(textoCaminho(raiz_dep), !d.local);
         if (sub < 0) return -1;
+        // Q15: o código nativo só entra com a marca 'nativo' na linha do requer (o consentimento,
+        // à vista no czm.mod); a marca de um pacote cobre as dependências nativas que ele marcou
+        const std::string& ext = projetos[static_cast<size_t>(sub)].nativo;
+        if (!ext.empty() && !d.nativo)
+            return erroDep("a dependência '" + d.origem + "' tem código nativo (a extensão em C++ '" + ext +
+                           "'), que roda com todos os privilégios do programa: para aceitá-lo, acrescente "
+                           "'nativo' no fim desta linha (requer " + d.origem +
+                           (d.local ? "" : " " + d.versao) + " nativo)", d.linha);
+        if (ext.empty() && d.nativo)
+            return erroDep("a dependência '" + d.origem + "' não tem código nativo: tire o 'nativo' desta linha",
+                           d.linha);
         std::string nome = d.nome.empty() ? projetos[static_cast<size_t>(sub)].nome : d.nome;
         if (nome.empty())
             return erroDep("a dependência '" + d.origem + "' não declara o nome no czm.mod dela ('projeto nome'): "
@@ -359,6 +372,24 @@ long ModuleLoader::visit(const std::string& path, const std::string& display,
         }
     }
 
+    // Q15: cada extern fn liga-se à extensão em C++ do projeto do arquivo (o 'nativo' do czm.mod)
+    for (const auto& s : mod.program->statements) {
+        if (s->node_kind != NodeKind::FunctionDecl) continue;
+        auto* fn = static_cast<FunctionDecl*>(s.get());
+        if (!fn->is_extern) continue;
+        const std::string ext = projeto == SEM_PROJETO ? std::string() : projetos[projeto].nativo;
+        if (ext.empty()) {
+            diagnostics().report("SemanticError",
+                                 "'extern fn " + fn->name + "' só existe num projeto com uma extensão em C++: "
+                                 "declare-a no czm.mod do projeto (nativo nome); a biblioteca fica em "
+                                 "nativo/nome" + extensaoDaBiblioteca() + ", ao lado do czm.mod",
+                                 fn->token.loc());
+            return -1;
+        }
+        fn->biblioteca = ext;
+        registraBiblioteca(ext, projetos[projeto].raiz);
+    }
+
     // Imports, em profundidade
     estados[canon] = Estado::Visitando;
     pilha.emplace_back(canon, display);
@@ -466,6 +497,26 @@ long ModuleLoader::visit(const std::string& path, const std::string& display,
 }
 
 const std::vector<ArquivoLido>& arquivosLidos() { return lidos(); }
+
+const char* extensaoDaBiblioteca() {
+#ifdef _WIN32
+    return ".dll";
+#else
+    return ".so";
+#endif
+}
+
+std::vector<BibliotecaNativa>& bibliotecasNativas() {
+    static std::vector<BibliotecaNativa> v;
+    return v;
+}
+
+void registraBiblioteca(const std::string& nome, const std::string& raiz) {
+    for (const auto& b : bibliotecasNativas())
+        if (b.nome == nome) return;
+    const fs::path arquivo = caminhoUtf8(raiz.empty() ? "." : raiz) / "nativo" / (nome + extensaoDaBiblioteca());
+    bibliotecasNativas().push_back({nome, textoCaminho(arquivo)});
+}
 
 void registraLido(const std::string& caminho, const std::string& conteudo) {
     lidos().push_back({canonico(caminhoUtf8(caminho)), pacotes::sha256Hex(conteudo)});

@@ -483,12 +483,15 @@ cinza 0.9                                 // a versão mínima da linguagem
 requer github.com/ana/json v1.2.0         // um pacote git: o repositório e uma tag
 requer github.com/bia/http v0.3.1 as web  // com outro nome
 requer ../utilidades                      // uma dependência local: uma pasta com czm.mod
+requer ../geo nativo                      // com código nativo (C++): o consentimento, seção 4.12
 ```
 
 - `projeto nome`: letras, dígitos e `_`. Opcional no projeto principal; um pacote sem nome
   precisa de um `as` em quem o usa.
 - `cinza x.y`: uma versão da linguagem acima desta é `ImportError`.
-- `requer origem [versão] [as nome]`: a origem é um caminho (começa com `./`, `../`, `/` ou uma
+- `nativo nome`: o projeto tem uma extensão em C++ (seção 4.12), a biblioteca
+  `nativo/nome.dll` (Windows) ou `nativo/nome.so` (Linux), ao lado do `czm.mod`.
+- `requer origem [versão] [as nome] [nativo]`: a origem é um caminho (começa com `./`, `../`, `/` ou uma
   letra de disco) ou um repositório git; o repositório precisa da versão, uma tag `vX.Y.Z`
   (`github.com/ana/json` vira `https://github.com/ana/json`; uma URL com esquema, ou `git@...`,
   fica como está).
@@ -543,3 +546,51 @@ compilador e é um módulo comum (com `pub class Value` e `pub enum Kind`), que 
 `<biblioteca>/Json.cinza` nos stack traces. Esses nomes são reservados: um arquivo do programa com o
 nome de um deles (`Math.cinza`, `Json.cinza`...) é erro, inclusive se estiver no caminho de busca
 de um `import Math;`.
+
+## 4.12 Extensões em C++ (`extern fn`)
+
+Uma **extensão** é uma biblioteca em C++ (ou C) que implementa funções para a Cinza. O contrato
+dela é um arquivo `.cinza` comum, com as assinaturas marcadas `extern` e sem corpo:
+
+```
+module geo;
+
+pub error ForaDoMapa;
+
+pub extern fn distancia(f64 x1, f64 y1, f64 x2, f64 y2) -> f64;
+pub extern fn saudacao(string nome) -> string;
+```
+
+O desenho completo — a ABI em C, a distribuição, os pacotes — está em `extensoes/DESENHO.md`; as
+regras que valem para o programa são estas:
+
+- **O projeto.** `extern fn` só existe num projeto cujo `czm.mod` declara a extensão (`nativo
+  geo`): a biblioteca compilada fica em `nativo/geo.dll` (Windows) ou `nativo/geo.so` (Linux), na
+  raiz do projeto. Fora disso, é `SemanticError`.
+- **A assinatura.** Sem corpo (termina em `;`), sem parâmetros de tipo, sem `-> const`. Nesta
+  versão, os parâmetros e o retorno são `i32`, `i64`, `f32`, `f64`, `bool` e `string` (e o retorno
+  pode faltar, `void`); outro tipo é `SemanticError` no contrato. `extern` só vale no nível superior.
+- **Quem usa.** Uma extern fn se chama como qualquer função do módulo (`geo.distancia(...)`).
+  Um pacote com extensão só entra com a palavra `nativo` no fim da linha do `requer`
+  (`requer ../geo nativo`): o código nativo roda com todos os privilégios do programa, e a marca
+  deixa essa escolha à vista. Sem a marca, é `ImportError`, com a linha certa na mensagem.
+- **O executável.** O `cinzac` copia a biblioteca para a pasta do executável; o programa a carrega
+  de lá — só de lá — na partida, e confere cada assinatura que ela registra contra o contrato: uma
+  função que falta, sobra ou difere é `ExtensionError` antes da `main`, com as duas formas na
+  mensagem, e o programa termina com código 1.
+- **Os erros.** Uma falha dentro da extensão chega ao programa na linha da chamada: como o `error`
+  declarado no contrato que ela nomear (`geo.ForaDoMapa`, capturado pelo nome), ou como
+  `ExtensionError` (a falha sem motivo, o nome de erro que o contrato não declara, o tipo de
+  retorno errado, um número não finito, um texto que não é UTF-8). Como em toda função, os erros
+  não fazem parte da assinatura.
+- **Os valores.** Os números, o `bool` e o `string` passam como valores; um `string` recebido pela
+  extensão vale só durante a chamada.
+
+```cinza
+extern fn f() -> i32;
+
+fn main() {
+  print(f());
+}
+// expect-error: SemanticError: 'extern fn f' só existe num projeto com uma extensão em C++
+```

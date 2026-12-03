@@ -1,6 +1,7 @@
 // Interface C do runtime (libcinzart): o que o código nativo do cinzac chama.
 // Convenções e contrato em cinzart.h e em llvm/DESENHO.md, seção 7.
 #include "cinzart.h"
+#include "extensoes.h"   // Q15
 #include "../gc.h"
 #include "../natives.h"
 #include "../plataforma.h"
@@ -247,7 +248,9 @@ public:
 extern "C" const void* cz_nativa_resolve(const char* modulo, const char* nome) noexcept {
     const void* r = nullptr;
     fronteira([&] {
-        if (!*modulo) {
+        if (modulo[0] == '@') {   // Q15: "@ext:..." e "@exterro:...", as extensões em C++
+            r = extensaoResolve(modulo, nome);
+        } else if (!*modulo) {
             r = findPrelude(nome);
         } else if (const NativeModule* m = findNativeModule(modulo)) {
             for (const NativeFn& f : m->fns)
@@ -274,6 +277,27 @@ extern "C" void cz_nativa(const void* fn, const CzValor* args, std::uint64_t n,
         for (std::uint64_t i = 0; i < n; ++i) vals.push_back(Value::empresta(args[i]));
         *resultado = nativa->impl(std::span<const Value>(vals.data(), vals.size())).entrega();
     }, p);
+}
+
+// Q15: uma extern fn, pela ponte das extensões (os argumentos como Value, como numa nativa)
+extern "C" void cz_externa(const void* fn, const CzValor* args, std::uint64_t n,
+                           CzValor* resultado, const CzPos* p) noexcept {
+    *resultado = Value().entrega();
+    fronteira([&] {
+        ArgsNaPilha<8> pequenos(args, n <= 8 ? static_cast<std::size_t>(n) : 0);
+        if (n <= 8) {
+            *resultado = extensaoChama(fn, pequenos.span()).entrega();
+            return;
+        }
+        std::vector<Value> vals;
+        vals.reserve(static_cast<std::size_t>(n));
+        for (std::uint64_t i = 0; i < n; ++i) vals.push_back(Value::empresta(args[i]));
+        *resultado = extensaoChama(fn, std::span<const Value>(vals.data(), vals.size())).entrega();
+    }, p);
+}
+
+extern "C" void cz_extensoes_confere() noexcept {
+    fronteira([&] { extensoesConfere(); });
 }
 
 extern "C" void cz_solta_valor(CzValor* v) noexcept {

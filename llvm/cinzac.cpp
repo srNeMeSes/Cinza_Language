@@ -275,6 +275,31 @@ static int principal(int argc, char* argv[]) {
         std::cerr << relato << "\n";
         return 1;
     }
+    // Q15: as extensões em C++ do programa (extensoes/DESENHO.md 6.3): cada biblioteca (nativo/<nome>
+    // na raiz do projeto dela) vai para a pasta do executável, onde o programa a procura; o
+    // manifesto do cache a inclui (trocar a biblioteca compila de novo)
+    for (const BibliotecaNativa& b : bibliotecasNativas()) {
+        std::string bytes;
+        std::error_code ec;
+        const std::filesystem::path destino =
+            std::filesystem::absolute(caminhoUtf8(saida), ec).parent_path() / caminhoUtf8(b.arquivo).filename();
+        if (!leArquivo(b.arquivo, bytes)) {
+            std::filesystem::remove(caminhoUtf8(saida), ec);
+            std::cerr << "Erro: a extensão em C++ '" << b.nome << "' não foi encontrada em '" << b.arquivo
+                      << "': o czm.mod do projeto diz 'nativo " << b.nome
+                      << "', e a biblioteca compilada fica nesse lugar.\n";
+            return 1;
+        }
+        registraLido(b.arquivo, bytes);
+        if (std::filesystem::equivalent(caminhoUtf8(b.arquivo), destino, ec)) continue;
+        std::ofstream copia(destino, std::ios::binary);
+        copia.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
+        if (!copia) {
+            std::cerr << "Erro: não foi possível copiar a extensão '" << b.nome << "' para '" << textoCaminho(destino)
+                      << "'.\n";
+            return 1;
+        }
+    }
     // Q13: o manifesto do cache do cinza — uma linha por arquivo: o SHA-256 do conteúdo na hora da
     // leitura (ou '-', para um arquivo procurado que não existia), um tab, o caminho canônico
     if (!manifesto.empty()) {

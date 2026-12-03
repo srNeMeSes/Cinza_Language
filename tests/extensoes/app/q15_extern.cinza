@@ -1,0 +1,13 @@
+// Q15: as extern fn da extensão de teste (geo.c): os números, bool e string, nos dois sentidos
+import geo;
+
+fn main() {
+  print(geo.distancia(0.ff, 0.ff, 3.ff, 4.ff), geo.metade(5.f), geo.soma(2, 40), geo.par(7), geo.par(8));
+  print(geo.saudacao("ação"), geo.mesmo("igual"));
+  geo.nada("x");
+  string s = geo.saudacao("mundo");
+  print(s.size(), s + "!");
+}
+// expect: 5 2.5 42 false true
+// expect: olá, ação igual
+// expect: 10 olá, mundo!

@@ -79,6 +79,9 @@ RE_PENDENTES = re.compile(r"<!--\s*exemplos-pendentes:\s*(.*?)\s*-->")
 # --asan do cinzac o triplica — o gc/rev_aninhamento_profundo chegava a 30 s com o ASan
 TIMEOUT_S = int(os.environ.get("CINZA_TEMPO_TESTE", "30"))
 
+# as pastas cujos testes rodam de dentro do próprio projeto (o primeiro nível abaixo delas)
+BASES_PROPRIAS = [DIR_EXEMPLOS_LIVRO]
+
 RE_EXPECT = re.compile(r"//\s*expect:\s?(.*)$")
 RE_EXPECT_ERROR = re.compile(r"//\s*expect-error:\s?(.*)$")
 RE_EXPECT_NOT = re.compile(r"//\s*expect-not:\s?(.*)$")
@@ -191,10 +194,12 @@ def rodar(binario, caminho):
     if not esperado and not erros and not codigo_esperado:
         return False, "nenhum '// expect' encontrado no arquivo", ""
 
-    # Q7: um exemplo do livro roda de dentro da pasta dele, com o nome puro (ola.cinza:2:23: ...)
-    if DIR_EXEMPLOS_LIVRO in caminho.parents:
-        partes = caminho.relative_to(DIR_EXEMPLOS_LIVRO).parts   # Q7: modelo/teste.cinza num projeto
-        pasta_teste, arquivo = DIR_EXEMPLOS_LIVRO / partes[0], "/".join(partes[1:])
+    # Q7: um exemplo do livro roda de dentro da pasta dele, com o nome puro (ola.cinza:2:23: ...);
+    # Q15: um teste de extensão também, de dentro do projeto dele (na cópia temporária)
+    base = next((b for b in BASES_PROPRIAS if b in caminho.parents), None)
+    if base is not None:
+        partes = caminho.relative_to(base).parts   # Q7: modelo/teste.cinza num projeto
+        pasta_teste, arquivo = base / partes[0], "/".join(partes[1:])
     else:
         pasta_teste, arquivo = RAIZ, str(caminho.relative_to(RAIZ))
     comando = [str(binario), arquivo] + ler_argumentos(caminho)
@@ -927,6 +932,60 @@ def testes_do_cache(binario):
     return r
 
 
+def compilador_c():
+    """Q15: o compilador de C para a extensão de teste: CINZA_CC, ou cc, gcc, clang no PATH"""
+    if os.environ.get("CINZA_CC"):
+        return os.environ["CINZA_CC"]
+    for c in ("cc", "gcc", "clang"):
+        if shutil.which(c):
+            return c
+    return None
+
+
+def testes_de_extensoes(binario):
+    """Q15 (extensoes/DESENHO.md): a extensão de teste (tests/extensoes/geo/geo.c, em C puro) é
+    compilada numa cópia temporária de tests/extensoes — como geo e como geo_errado — e cada
+    .cinza com expectativas roda de dentro do projeto dele, pelo cinza (ou pelo cinzac)."""
+    origem = DIR_TESTES / "extensoes"
+    # o pacote do Linux é estático com a musl, que não carrega .so (a runtime da glibc é a etapa
+    # seguinte): os programas com extensão não rodam com ele
+    if os.name != "nt" and (RAIZ / "llvm" / "bin" / "runtime" / "libc.a").is_file():
+        return [("extensoes/puladas: o runtime é o estático da musl, que não carrega extensões", True, "")]
+    cc = compilador_c()
+    if not cc:
+        return [("extensoes/puladas: sem compilador de C (cc, gcc ou clang; ou CINZA_CC)", True, "")]
+    r = []
+    base = Path(tempfile.mkdtemp(prefix="cinza_ext_"))
+    try:
+        destino = base / "extensoes"
+        shutil.copytree(origem, destino)
+        ext = ".dll" if os.name == "nt" else ".so"
+        for nome in ("geo", "geo_errado"):
+            saida = destino / nome / "nativo" / (nome + ext)
+            saida.parent.mkdir(parents=True, exist_ok=True)
+            cmd = [cc, "-shared", "-O2", "-I", str(RAIZ / "extensoes" / "include"), f'-DNOME="{nome}"',
+                   "-o", str(saida), str(destino / "geo" / "geo.c")]
+            if os.name != "nt":
+                cmd.insert(1, "-fPIC")
+            p = subprocess.run(cmd + ([] if os.name == "nt" else ["-lm"]), capture_output=True)
+            if p.returncode != 0:
+                return [(f"extensoes/compilar {nome}{ext}", False,
+                         f"{' '.join(cmd)}: {p.stderr.decode('utf-8', 'replace').strip()[:500]}")]
+        BASES_PROPRIAS.append(destino)
+        for caminho in sorted(destino.rglob("*.cinza")):
+            esperado, erros, _ = ler_expectativas(caminho)
+            if not (esperado or erros or ler_codigo_saida(caminho)):
+                continue   # um contrato, não um teste
+            nome = "extensoes/" + caminho.relative_to(destino).as_posix()
+            passou, motivo, detalhes = rodar(binario, caminho)
+            r.append((nome, bool(passou), motivo + ("\n" + detalhes if detalhes and not passou else "")))
+    finally:
+        if destino in BASES_PROPRIAS:
+            BASES_PROPRIAS.remove(destino)
+        shutil.rmtree(base, ignore_errors=True)
+    return r
+
+
 def testes_do_lsp(binario):
     """Q6: o servidor de linguagem (cinza --lsp), por um cliente mínimo (tests/lsp/cliente.py): os
     erros do front-end como diagnósticos (com a coluna em UTF-16, depois de acentos), limpos quando
@@ -1140,14 +1199,15 @@ def main():
 def roda_suite(binario, filtro):
     # Testes em subpastas por assunto (tests/genericos/gen_modulo.cinza); ficam de fora os
     # módulos de apoio, os exemplos extraídos da spec e pastas locais (tests_adm)
-    fora = {"modulos", "spec_exemplos", "tests_adm", "formatador", "lsp"}
+    fora = {"modulos", "spec_exemplos", "tests_adm", "formatador", "lsp", "extensoes"}   # Q15: à parte
     testes = [(p.relative_to(DIR_TESTES).as_posix(), p)
               for p in sorted(DIR_TESTES.rglob("*.cinza"))
               if not fora.intersection(p.relative_to(DIR_TESTES).parts[:-1])
               and filtro in p.relative_to(DIR_TESTES).as_posix() and eh_teste(p)]
     testes += exemplos_da_spec(filtro)
     testes += testes_do_livro(filtro)
-    so_formatador = not CINZAC and filtro and (filtro in "formatador/" or filtro in "lsp/" or filtro in "cache/")
+    so_formatador = filtro and ((not CINZAC and (filtro in "formatador/" or filtro in "lsp/" or filtro in "cache/"))
+                                or filtro in "extensoes/")
     if not testes and not so_formatador and not CONFERENCIAS_LIVRO:   # Q7: um apêndice só com conferências
         print(f"Nenhum teste encontrado em {DIR_TESTES} com o filtro '{filtro}'")
         return 2
@@ -1167,6 +1227,8 @@ def roda_suite(binario, filtro):
     if not CINZAC and "pacote" in (filtro or "pacote"):
         extras_lista += testes_de_pacotes(binario)
         extras_lista += testes_de_pacotes_git(binario)
+    if "extensoes" in (filtro or "extensoes"):   # Q15: nos dois modos
+        extras_lista += testes_de_extensoes(binario)
     if CINZAC and "tamanho" in (filtro or "tamanho"):
         extras_lista += teste_do_tamanho(binario)
     if extras_lista:

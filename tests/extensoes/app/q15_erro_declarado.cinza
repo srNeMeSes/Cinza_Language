@@ -1,0 +1,15 @@
+// Q15: o error declarado no contrato (geo.ForaDoMapa) se captura pelo nome
+import geo;
+
+fn main() {
+  try {
+    print(geo.latitude(120.ff));
+  } except (geo.ForaDoMapa e) {
+    print("fora:", e.message);
+  }
+  print(geo.latitude(-23.5ff));
+  geo.latitude(-91.ff);
+}
+// expect: fora: latitude fora de [-90, 90]
+// expect: -23.5
+// expect-error: q15_erro_declarado.cinza:11:3: ForaDoMapa: latitude fora de [-90, 90]

@@ -548,7 +548,7 @@
         },
         {
           "name": "storage.modifier.cinza",
-          "match": "\\b(pub|const)\\b"
+          "match": "\\b(pub|const|extern)\\b"
         },
         {
           "name": "storage.type.cinza",

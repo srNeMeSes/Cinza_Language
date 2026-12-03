@@ -1,0 +1,7 @@
+// Q15: um nome de erro que o contrato não declara vira ExtensionError, nunca outro tipo em silêncio
+import geo;
+
+fn main() {
+  geo.erro_estranho();
+}
+// expect-error: ExtensionError: geo.erro_estranho: o erro 'Inventado' não está declarado no contrato: o tipo não existe

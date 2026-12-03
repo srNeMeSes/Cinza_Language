@@ -998,6 +998,7 @@ private:
                                            Operando::i32(c.token.column)}, c.token), true};
         }
 
+        if (c.target && c.target->is_extern) return chamaExterna(c);   // Q15: a extensão em C++
         if (c.target) {   // função da Cinza: argumentos emprestados, na ordem; resultado com posse
             auto it = funcao_de.find(c.target);
             if (it == funcao_de.end()) naoSuportado("chamada a '" + c.function_name + "'", c.token);
@@ -1034,6 +1035,38 @@ private:
         return desembrulha(Operando::temp(r), ret, c.token);
     }
 
+    // Q15: uma extern fn — pela ponte da runtime (cz_externa), como uma nativa: o "módulo" é
+    // "@ext:<biblioteca>	<prefixo do módulo do contrato>" e o nome é a assinatura canônica
+    Val chamaExterna(const CallExpr& c) {
+        const FunctionDecl& fn = *c.target;
+        std::vector<Operando> args;
+        for (const auto& a : c.arguments) args.push_back(embrulha(expr(*a), a->token));
+        const Tipo ret = c.resolved_type ? tipoDe(c.resolved_type, c.token) : Tipo::Void;
+        const std::uint32_t r = temp(Op::ChamaNativa, Tipo::Valor, std::move(args), c.token, registraExterna(fn));
+        return desembrulha(Operando::temp(r), ret, c.token);
+    }
+
+public:
+    static std::string prefixoDe(const std::string& nome) {
+        const std::size_t k = nome.rfind("::");
+        return k == std::string::npos ? std::string() : nome.substr(0, k);
+    }
+    // a assinatura canônica (extensoes/DESENHO.md 4.2): distancia(f64,f64,f64,f64)->f64
+    std::uint32_t registraExterna(const FunctionDecl& fn) {
+        const std::size_t k = fn.name.rfind("::");
+        std::string sig = k == std::string::npos ? fn.name : fn.name.substr(k + 2);
+        sig += "(";
+        for (std::size_t i = 0; i < fn.parameters.size(); ++i)
+            sig += (i ? "," : "") + TypeChecker::fromAst(fn.parameters[i].type.get())->str();
+        sig += ")->" + TypeChecker::fromAst(fn.return_type.get())->str();
+        return m.nativa("@ext:" + fn.biblioteca + "	" + prefixoDe(fn.name), sig);
+    }
+    // os error declarados no contrato: o C++ os lança pelo nome
+    void registraErroExterno(const std::string& biblioteca, const std::string& tipo) {
+        m.nativa("@exterro:" + biblioteca, tipo);
+    }
+
+private:
     // Q11: um elemento de lista lido ou gravado em linha: sem referência (número, bool, enum) ou
     // um ponteiro que não é struct (o struct numa lista é clonado na saída: fica com o runtime)
     static bool elemDireto(Tipo t) { return ehNumero(t) || t == Tipo::Bool || t == Tipo::Enum; }
@@ -2005,11 +2038,18 @@ Modulo gera(const std::vector<Module>& modulos, const GlobalLayout& layout,
     for (const Module& mod : modulos) {
     if (mod.native || !mod.program) continue;
     const Program& prog = *mod.program;
+    // Q15: o módulo é um contrato de extensão? (tem extern fn) — todas as extern fn e os error
+    // dele entram na tabela, chamados ou não: a partida confere o contrato inteiro
+    std::string biblioteca;
+    for (const auto& s : prog.statements)
+        if (s->node_kind == NodeKind::FunctionDecl && static_cast<const FunctionDecl*>(s.get())->is_extern)
+            biblioteca = static_cast<const FunctionDecl*>(s.get())->biblioteca;
     for (const auto& s : prog.statements) {
         switch (s->node_kind) {
             case NodeKind::FunctionDecl: {
                 const auto* fn = static_cast<const FunctionDecl*>(s.get());
-                if (fn->type_params.empty()) funcoes.push_back(fn);   // N2: só as cópias
+                if (fn->is_extern) g.registraExterna(*fn);
+                else if (fn->type_params.empty()) funcoes.push_back(fn);   // N2: só as cópias
                 break;
             }
             case NodeKind::VarDecl: consts.push_back(static_cast<const VarDeclStmt*>(s.get())); break;
@@ -2024,7 +2064,10 @@ Modulo gera(const std::vector<Module>& modulos, const GlobalLayout& layout,
                 break;
             case NodeKind::EnumDecl: g.registraEnum(*static_cast<const EnumDecl*>(s.get())); break;
             case NodeKind::InterfaceDecl: break;   // as tabelas saem das classes
-            case NodeKind::ErrorDecl: break;   // só um nome de tipo: nada a gerar
+            case NodeKind::ErrorDecl:   // só um nome de tipo: nada a gerar (Q15: num contrato, o nome vai à tabela)
+                if (!biblioteca.empty())
+                    g.registraErroExterno(biblioteca, static_cast<const ErrorDecl*>(s.get())->name);
+                break;
             default: naoSuportado(nomeDeclaracao(s->node_kind), s->token);
         }
     }

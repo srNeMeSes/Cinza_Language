@@ -1,6 +1,7 @@
 # Extensões em C++ — desenho (Q15, fase 1)
 
-Versão de revisão 2, 2026-12-03. Este documento fecha os contratos antes do código. É a fase 1
+Versão de revisão 2, 2026-12-03. **A fase 2 entrou no mesmo dia** (a seção 11 diz o que falta).
+Este documento fecha os contratos antes do código. É a fase 1
 do plano combinado com o autor (o modelo B, dinâmico; o contrato num `.cinza`; uma ABI em C
 versionada com um SDK em C++ por cima; a marca `nativo` nos pacotes). As cinco escolhas que
 ficaram abertas na revisão 1 foram decididas pelo autor no mesmo dia, todas como recomendado
@@ -308,7 +309,7 @@ recurso fica previsto na ABI (um bit) e só é ligado quando a representação e
 
 O executável gerado pelo `cinzac` leva uma tabela de cada extensão que o programa usa: o nome da
 biblioteca, as assinaturas que o contrato declara (funções, construtores, métodos) e os nomes dos
-`error` declarados. Na partida (`cz_inicio`), antes da `main`:
+`error` declarados. Na partida, antes da `main`:
 
 1. carrega a biblioteca (seção 6.3) e procura `cz_extensao_1`;
 2. chama-a com o `CzHost`; confere o `tamanho`, a versão menor mínima e o nome;
@@ -316,13 +317,13 @@ biblioteca, as assinaturas que o contrato declara (funções, construtores, mét
    as que o programa não chama. Falta, sobra ou diferença é erro, com as duas formas:
 
    ```text
-   ExtensionError: a extensão 'geo' (geo.dll) não cumpre o contrato geo.cinza:
+   ExtensionError: a extensão 'geo' não cumpre o contrato:
        o contrato declara distancia(f64,f64,f64,f64)->f64
        a extensão registra distancia(f64,f64)->f64
    ```
 
 4. guarda os ponteiros das funções numa tabela; cada chamada no código gerado é uma chamada pela
-   tabela (`cz_externa(i, args, n, &r, &pos)`), como as nativas da biblioteca hoje (`cz_nativa`).
+   tabela (`cz_externa`), como as nativas da biblioteca (`cz_nativa`).
 
 Um erro na partida termina o programa com código 1, antes de ele fazer qualquer coisa.
 
@@ -339,11 +340,14 @@ Um erro na partida termina o programa com código 1, antes de ele fazer qualquer
   corpo.
 - **Semântico**: as regras da seção 2.2; o contrato vira um módulo como os outros (as chamadas
   conferidas como as de qualquer função); o projeto nativo vem do `czm.mod`.
-- **CIR e emissor**: uma operação `ChamaExterna` (o índice na tabela, os argumentos já como
-  `CzValor` da ABI, a posição), e as tabelas das extensões no executável (seção 4.7). O código das
-  conversões fica na runtime (`cz_externa`), um lugar só.
-- **Runtime** (`llvm/cinzart.cpp` e um arquivo novo, `extensoes.cpp`): o carregador, o `CzHost`,
-  as conversões, os objetos extern (um `GcKind` novo, sem rastreio), o `ExtensionError`.
+- **CIR e emissor** (feito na fase 2): uma extern fn usa o caminho das nativas da biblioteca. Na
+  tabela das nativas do módulo, o "módulo" dela é `@ext:<biblioteca>	<prefixo do contrato>` e o
+  nome é a assinatura canônica; cada `error` de um contrato entra como `@exterro:<biblioteca>`.
+  Todas as extern fn do contrato entram na tabela, chamadas ou não (a partida confere o contrato
+  inteiro). O emissor chama `cz_externa` no lugar de `cz_nativa` para elas, e, depois de resolver
+  a tabela, `cz_extensoes_confere`. As conversões ficam na runtime, num lugar só.
+- **Runtime** (`llvm/extensoes.cpp`, na libcinzart): o carregador, o `CzHost`, as conversões, o
+  `ExtensionError`; na fase 3, os objetos extern (um `GcKind` novo, sem rastreio).
 - **LSP e formatador**: leem o contrato como qualquer arquivo; nada é carregado.
 - **`cinza`** (o cache): a entrada do cache guarda também as bibliotecas (cópias), e o manifesto
   as inclui pelo hash — trocar a `.dll` invalida a entrada.
@@ -500,6 +504,16 @@ requer ../geo nativo
 | 5 | Os pacotes nativos: o `nativo` no `czm.mod`, os binários no `czm.lock`, o `cinza get` baixando ou compilando, o `cinza add --nativo`, as transitivas | sim: o ecossistema |
 
 Cada fase entra com os testes dela e a parte dela na spec e no livro.
+
+**Situação (2026-12-03).** Da fase 2, entrou tudo menos a runtime para a glibc: a `extern fn` com
+os números, `bool` e `string`; o `ExtensionError`; o `nativo` no `czm.mod` e a marca no `requer`;
+o carregador, o `CzHost` (`erro`, `texto_bytes`, `texto_novo`) e a conferência do contrato na
+partida; a cópia da biblioteca para a pasta do executável (e para o cache do `cinza`, com o hash no
+manifesto); a spec (4.12, 7.1, 2.4, 1.4); os testes `tests/extensoes/` (uma extensão em C puro,
+compilada pelo `tests/run_tests.py` com o compilador de C do sistema, nos dois modos). Funciona no
+Windows e nos builds do Linux com a glibc (os do código-fonte); o pacote estático do Linux (musl)
+ainda não carrega extensões — a mensagem diz isso, e a suíte pula esses testes nele. Falta, para
+fechar a fase 2: a runtime para a glibc 2.28 com as fachadas no pacote do Linux (seção 6.2).
 
 ## 12. As decisões da revisão 2
 

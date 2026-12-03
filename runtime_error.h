@@ -20,7 +20,8 @@ namespace cinza {
 inline const std::vector<std::string>& builtinErrorKinds() {
     static const std::vector<std::string> kinds = {
         "Error", "ValueError", "IndexError", "KeyError", "ZeroDivisionError",
-        "OverflowError", "IOError", "StackOverflowError", "TypeError"
+        "OverflowError", "IOError", "StackOverflowError", "TypeError",
+        "ExtensionError"   // Q15: uma falha numa extensão em C++ que não é um error declarado
     };
     return kinds;
 }

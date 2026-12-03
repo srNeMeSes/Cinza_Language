@@ -191,9 +191,20 @@ bool leManifesto(const std::string& texto, Manifesto& m, std::string& erro, int&
             tem_cinza = true;
             lerNumeros(CINZA_VERSAO, atual, 3);
             if (menor(atual, pedida)) return falha(std::string("o projeto pede a Cinza ") + w[1] + ", e esta é a " + CINZA_VERSAO);
+        } else if (w[0] == "nativo") {   // Q15
+            if (w.size() != 2 || !nomeValido(w[1]))
+                return falha("'nativo' leva o nome da extensão em C++ do projeto (letras, dígitos e _): nativo geo");
+            if (!m.nativo.empty()) return falha("'nativo' repetido no czm.mod (um projeto tem uma extensão só)");
+            m.nativo = w[1];
+            m.linha_nativo = n;
         } else if (w[0] == "requer") {
             Requer r;
             r.linha = n;
+            // Q15: 'nativo' no fim: o consentimento ao código C++ do pacote
+            if (w.size() > 2 && w.back() == "nativo") {
+                r.nativo = true;
+                w.pop_back();
+            }
             if (w.size() < 2) return falha("'requer' leva a origem: requer ../caminho, ou requer url v1.2.0");
             r.origem = w[1];
             r.local  = origemLocal(r.origem);
@@ -207,8 +218,8 @@ bool leManifesto(const std::string& texto, Manifesto& m, std::string& erro, int&
             }
             if (k < w.size()) {
                 if (w[k] != "as" || k + 2 != w.size() || !nomeValido(w[k + 1]))
-                    return falha("depois da origem" + std::string(r.local ? "" : " e da versão") + " só vem 'as nome': requer " +
-                                 r.origem + (r.local ? "" : " " + r.versao) + " as outro");
+                    return falha("depois da origem" + std::string(r.local ? "" : " e da versão") + " só vêm 'as nome' e "
+                                 "'nativo': requer " + r.origem + (r.local ? "" : " " + r.versao) + " as outro");
                 r.nome = w[k + 1];
             }
             for (const auto& ja : m.requer)
@@ -217,7 +228,7 @@ bool leManifesto(const std::string& texto, Manifesto& m, std::string& erro, int&
                                  std::to_string(n) + ")");
             m.requer.push_back(std::move(r));
         } else {
-            return falha("declaração desconhecida no czm.mod: '" + w[0] + "' (valem projeto, cinza e requer)");
+            return falha("declaração desconhecida no czm.mod: '" + w[0] + "' (valem projeto, cinza, nativo e requer)");
         }
     }
     return true;

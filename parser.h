@@ -180,7 +180,7 @@ private:
     StmtPtr parseForStatement();
     StmtPtr parseReturnStatement();
     StmtPtr parseBlockStatement();
-    StmtPtr parseFunctionDeclaration(bool metodo = false);
+    StmtPtr parseFunctionDeclaration(bool metodo = false, bool externa = false);   // Q15: extern fn
     StmtPtr parseClassDeclaration();   // class Name { fields... pub { methods... } }
     
     // ========================================================================

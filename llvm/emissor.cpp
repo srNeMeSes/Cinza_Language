@@ -795,7 +795,9 @@ struct Emissor::Impl {
                 }
                 LLVMValueRef res = reserva(tValor, "res");
                 LLVMValueRef fnptr = LLVMBuildLoad2(b, tPtr, nativas[in.aux], "nativa");
-                chamaRt(rt("cz_nativa", tVoid, {tPtr, tPtr, tI64, tPtr, tPtr}),
+                // Q15: uma extern fn vai pela ponte das extensões (a mesma assinatura)
+                const bool externa = cm->nativas[in.aux].modulo.rfind("@ext:", 0) == 0;
+                chamaRt(rt(externa ? "cz_externa" : "cz_nativa", tVoid, {tPtr, tPtr, tI64, tPtr, tPtr}),
                         {fnptr, vetor, ci64(static_cast<std::int64_t>(in.args.size())), res, posicao(in.pos)});
                 confereErro();
                 temps[in.dst] = LLVMBuildLoad2(b, tValor, res, "resultado");
@@ -1204,10 +1206,15 @@ struct Emissor::Impl {
                     {global(LLVMTypeOf(arr), "cz.literais.tab", arr, true),
                      ci64(static_cast<std::int64_t>(m.literais.size())), tabela_literais});
         }
-        for (std::size_t i = 0; i < m.nativas.size(); ++i)
+        bool extensoes = false;
+        for (std::size_t i = 0; i < m.nativas.size(); ++i) {
             LLVMBuildStore(b, chamaRt(rt("cz_nativa_resolve", tPtr, {tPtr, tPtr}),
                                       {nomes_nativas[i].first, nomes_nativas[i].second}),
                            nativas[i]);
+            extensoes = extensoes || m.nativas[i].modulo.rfind("@ext", 0) == 0;
+        }
+        // Q15: as extensões carregadas e conferidas contra os contratos, antes da main
+        if (extensoes) chamaRt(rt("cz_extensoes_confere", tVoid, {}), {});
         // os descritores e os tipos do programa
         auto textos = [&](const std::vector<std::string>& v, const std::string& nome) {
             std::vector<LLVMValueRef> ps;

@@ -1,0 +1,5 @@
+// Q15: extern só no nível superior
+fn main() {
+  extern fn f() -> i32;
+}
+// expect-error: 3:3: SyntaxError: 'extern fn' só existe no nível superior
