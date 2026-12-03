@@ -505,15 +505,16 @@ requer ../geo nativo
 
 Cada fase entra com os testes dela e a parte dela na spec e no livro.
 
-**Situação (2026-12-03).** Da fase 2, entrou tudo menos a runtime para a glibc: a `extern fn` com
-os números, `bool` e `string`; o `ExtensionError`; o `nativo` no `czm.mod` e a marca no `requer`;
-o carregador, o `CzHost` (`erro`, `texto_bytes`, `texto_novo`) e a conferência do contrato na
-partida; a cópia da biblioteca para a pasta do executável (e para o cache do `cinza`, com o hash no
-manifesto); a spec (4.12, 7.1, 2.4, 1.4); os testes `tests/extensoes/` (uma extensão em C puro,
-compilada pelo `tests/run_tests.py` com o compilador de C do sistema, nos dois modos). Funciona no
-Windows e nos builds do Linux com a glibc (os do código-fonte); o pacote estático do Linux (musl)
-ainda não carrega extensões — a mensagem diz isso, e a suíte pula esses testes nele. Falta, para
-fechar a fase 2: a runtime para a glibc 2.28 com as fachadas no pacote do Linux (seção 6.2).
+**Situação (2026-12-03): a fase 2 está completa.** A `extern fn` com os números, `bool` e `string`;
+o `ExtensionError`; o `nativo` no `czm.mod` e a marca no `requer`; o carregador, o `CzHost` (`erro`,
+`texto_bytes`, `texto_novo`) e a conferência do contrato na partida; a cópia da biblioteca para a
+pasta do executável (e para o cache do `cinza`, com o hash no manifesto); a spec (4.12, 7.1, 2.4,
+1.4); os testes `tests/extensoes/` (uma extensão em C puro, compilada pelo `tests/run_tests.py` com
+o compilador de C do sistema, nos dois modos). No Linux, a runtime para a glibc 2.28
+(`make runtime-glibc`, num contêiner manylinux_2_28) com as fachadas geradas por
+`distribuicao/fachadas_glibc.py`: o `cinzac` estático do pacote liga um programa com extensão
+dinamicamente à glibc. O CI confere tudo no Windows, nos builds do Linux com a glibc e no pacote do
+Linux rodando num AlmaLinux 8 (glibc 2.28).
 
 ## 12. As decisões da revisão 2
 

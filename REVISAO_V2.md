@@ -2825,7 +2825,7 @@ linguagem muda. Os pontos **[decidir]** são do autor e vêm antes do código.
     não o compilador do sistema, para ligar no Linux; binários no release do pacote primeiro,
     compilar a fonte como segundo caminho; a ABI experimental até a 1.0, congelando a ABI 1 na
     1.0; a visão direta das listas de números só com a representação especializada.
-  - [ ] 2. `extern fn` com números, `bool` e `string`; o `ExtensionError`; o carregador; a runtime
+  - [x] 2. `extern fn` com números, `bool` e `string`; o `ExtensionError`; o carregador; a runtime
     para a glibc; um projeto nativo local.
     > **Feito em 2026-12-03, menos a runtime para a glibc:** o `extern` (léxico, parser, semântico),
     > o `nativo` do `czm.mod` e a marca no `requer` (`module_loader`, `pacotes`), a ABI 1.0 pública
@@ -2834,8 +2834,12 @@ linguagem muda. Os pontos **[decidir]** são do autor e vêm antes do código.
     > caminho das nativas no gerador e no emissor (`@ext:`/`@exterro:`, `cz_externa`,
     > `cz_extensoes_confere`), a cópia da biblioteca pelo `cinzac` (e o hash no manifesto do cache),
     > a spec (1.4, 2.4, 4.12, 7.1; o apêndice A e o C do livro) e `tests/extensoes/` (14 testes, nos
-    > dois modos; pulados no pacote estático da musl). Falta a runtime para a glibc 2.28 com as
-    > fachadas no pacote do Linux.
+    > dois modos). **E a runtime para a glibc 2.28** (no mesmo dia): `make runtime-glibc` num
+    > contêiner manylinux_2_28 (a libcinzart, a libstdc++ e a libgcc estáticas, os arquivos de
+    > partida da glibc e as fachadas de `distribuicao/fachadas_glibc.py`, só com os símbolos e as
+    > versões); o `cinzac` estático liga com ela os programas com extensão. O CI: o job linux-glibc
+    > a monta, o linux-estatico a põe no pacote e confere a ligação, e o linux-extensoes roda os
+    > testes de extensão pelo pacote num AlmaLinux 8 (glibc 2.28) — 14 de 14, nos dois modos.
   - [ ] 3. `T?`, listas, dicts, `const` e as `extern class`.
   - [ ] 4. O SDK em C++, o `cinza ext init`, o capítulo do livro e a spec.
   - [ ] 5. Os pacotes nativos (`czm.mod`, `czm.lock`, `cinza get`, `cinza add --nativo`).
