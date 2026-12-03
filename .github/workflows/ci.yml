@@ -189,7 +189,7 @@ jobs:
     container: almalinux:8
     steps:
       - name: gcc, python e git
-        run: dnf install -y gcc python3 git tar gzip file
+        run: dnf install -y gcc python3.11 git tar gzip file   # o python3 do AlmaLinux 8 é o 3.6
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v4
         with:
@@ -200,8 +200,8 @@ jobs:
           cd /tmp/pacote && tar xzf cinza-*.tar.gz && cd -
           bin=$(echo /tmp/pacote/cinza-*/bin)
           ldd --version | head -1
-          python3 tests/run_tests.py "$bin/cinza" extensoes/
-          python3 tests/run_tests.py --cinzac "$bin/cinzac" extensoes/
+          python3.11 tests/run_tests.py "$bin/cinza" extensoes/
+          python3.11 tests/run_tests.py --cinzac "$bin/cinzac" extensoes/
 
   windows:
     name: Windows (MSYS2, GCC e LLVM 20)
