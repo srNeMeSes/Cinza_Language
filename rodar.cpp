@@ -66,10 +66,17 @@ std::string identidade(const std::string& cinzac, const std::string& arquivo) {
     std::error_code ec;
     s << CINZA_VERSAO << '\n' << textoCaminho(fs::current_path(ec)) << '\n' << arquivo << '\n';
     const fs::path c = caminhoUtf8(cinzac);
-    for (const fs::path& f : {c, c.parent_path() / "runtime" / "libcinzart.a"}) {
+    // Q15: e a runtime da glibc, com que o cinzac do Linux liga os programas com extensão
+    for (const fs::path& f : {c, c.parent_path() / "runtime" / "libcinzart.a",
+                              c.parent_path() / "runtime-glibc" / "libcinzart.a"}) {
         const auto tam = fs::file_size(f, ec);
         const auto data = fs::last_write_time(f, ec).time_since_epoch().count();
         s << textoCaminho(f) << ' ' << (ec ? 0 : tam) << ' ' << data << '\n';
+    }
+    // as variáveis que mudam a ligação no cinzac
+    for (const char* v : {"CINZA_LIGACAO", "CINZA_GXX"}) {
+        std::string x;
+        if (ambienteUtf8(v, x)) s << v << '=' << x << '\n';
     }
     return s.str();
 }

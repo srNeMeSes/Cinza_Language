@@ -2860,6 +2860,23 @@ linguagem muda. Os pontos **[decidir]** são do autor e vêm antes do código.
     > —, com as linhas `nativo ... binario sha256-...` / `... fonte` no `czm.lock`; a compilação confere
     > a biblioteca contra o lock; `cinza add --nativo`. Testes em `tests/run_tests.py` (o add que
     > recusa, a fonte compilada, o binário baixado, o binário adulterado). A spec 4.11, o capítulo 27.
+  > **Revisão de 2026-12-04** (pedida pelo autor, depois do Q13 ao Q15), com o que achou e corrigiu:
+  > - o cache do `cinza` não levava na chave a `runtime-glibc/libcinzart.a` (no Linux, um programa
+  >   com extensão podia rodar o executável antigo depois de atualizar só ela) nem as variáveis que
+  >   mudam a ligação (`CINZA_LIGACAO`, `CINZA_GXX`);
+  > - o `cinza get` conferia a marca `nativo` por pacote, não por linha: um pacote pedido por dois,
+  >   um deles sem a marca, passava no `get` (a compilação o pegava depois); agora cada linha
+  >   `requer` é conferida (com teste);
+  > - o servidor de linguagem acumulava, a cada análise, o registro dos arquivos lidos e das
+  >   bibliotecas nativas (feito para o manifesto do cache, num processo curto): a memória dele
+  >   crescia sem fim; agora o registro é zerado antes de cada análise;
+  > - a plataforma (`windows-x64`/`linux-x64`) e a extensão da biblioteca estavam definidas em dois
+  >   lugares; ficou uma fonte só;
+  > - no AlmaLinux 8 (o CI), sem a libstdc++ estática, o `cinza ext build` falhava; agora ele liga a
+  >   dinâmica e avisa (o desenho, seção 6.2, explica);
+  > - o teste do tamanho do "olá, mundo" (Q12) aplicava o limite também com `CINZA_GXX` (a ligação
+  >   externa do `make test-llvm-debug`, com o ASan): falhava ali sem ser defeito; agora, como o
+  >   comentário dele já dizia, a ligação externa só mostra o tamanho.
 
 **Ordem sugerida.** Q1 primeiro: sem o núcleo fechado, o resto pode ter de ser refeito. O fuzzing
 do Q2 pode começar já, porque não depende de decisão (o autor pediu para começar por ele, em

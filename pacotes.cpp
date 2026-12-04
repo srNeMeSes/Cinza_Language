@@ -518,8 +518,6 @@ int resolveEGrava(const std::string& raiz) {
         fs::path    pasta;
         std::string quem;       // a cadeia de quem pediu, para as mensagens
         bool        do_cache;   // um pacote git
-        bool        nativo_ok = true;   // Q15: a linha do requer que o trouxe diz 'nativo'
-        std::string linha;              // essa linha, para a mensagem
     };
     std::vector<NaFila> fila{{caminhoUtf8(raiz), "o projeto", false}};
     struct Nativo {   // Q15: um pacote com código nativo (a extensão em C++), para a lista
@@ -527,6 +525,12 @@ int resolveEGrava(const std::string& raiz) {
         bool        git;
     };
     std::map<std::string, Nativo> nativos;   // a pasta → o pacote
+    struct Aresta {   // Q15: cada linha requer, para conferir a marca 'nativo' de cada uma
+        std::string quem, origem, linha;
+        fs::path    pasta;   // a local; num pacote git, vem da versão escolhida
+        bool        local, nativo;
+    };
+    std::vector<Aresta> arestas;
     std::map<std::string, std::string> commits;
     std::set<std::string> baixados;   // os que vieram do repositório nesta execução (não do cache)
     std::string erro;
@@ -544,17 +548,11 @@ int resolveEGrava(const std::string& raiz) {
         const std::string& quem = item.quem;
         Manifesto m;
         if (!leManifestoDe(pasta, m, erro)) { std::cerr << "cinza get: " << erro << "\n"; return 1; }
-        // Q15: o código nativo só entra com a marca 'nativo' na linha do requer
-        if (!m.nativo.empty() && quem != "o projeto") {
-            if (!item.nativo_ok) {
-                std::cerr << "cinza get: " << quem << " tem código nativo (a extensão em C++ '" << m.nativo
-                          << "'), que roda com todos os privilégios do programa: para aceitá-lo, a linha do requer "
-                             "termina em 'nativo' (" << item.linha << " nativo), ou use cinza add <origem> --nativo\n";
-                return 1;
-            }
-            nativos[textoCaminho(pasta)] = {m.nativo, quem, item.do_cache};
-        }
+        // Q15: o código nativo do projeto, para a lista (a marca de cada linha é conferida no fim)
+        if (!m.nativo.empty() && quem != "o projeto") nativos[textoCaminho(pasta)] = {m.nativo, quem, item.do_cache};
         for (const auto& r : m.requer) {
+            arestas.push_back({quem, r.origem, "requer " + r.origem + (r.local ? "" : " " + r.versao),
+                               (pasta / caminhoUtf8(r.origem)).lexically_normal(), r.local, r.nativo});
             if (r.local && item.do_cache) {
                 std::cerr << "cinza get: " << quem << " tem uma dependência local ('" << r.origem
                           << "'): um pacote git não pode ter (fora da máquina do autor, o caminho não existe)\n";
@@ -565,7 +563,7 @@ int resolveEGrava(const std::string& raiz) {
                 const fs::path dep = (pasta / caminhoUtf8(r.origem)).lexically_normal();
                 const std::string c = textoCaminho(fs::weakly_canonical(dep, ec));
                 if (locais_lidos.insert(c).second)
-                    fila.push_back({dep, quem + " → " + r.origem, false, r.nativo, "requer " + r.origem});
+                    fila.push_back({dep, quem + " → " + r.origem, false});
                 continue;
             }
             int v[3];
@@ -589,8 +587,7 @@ int resolveEGrava(const std::string& raiz) {
             std::string commit;
             if (!baixa(r.origem, r.versao, commit, erro, &baixados)) { std::cerr << "cinza get: " << erro << "\n"; return 1; }
             commits[r.origem + "@" + r.versao] = commit;
-            fila.push_back({caminhoUtf8(pastaNoCache(r.origem, r.versao)), quem + " → " + r.origem + " " + r.versao, true,
-                            r.nativo, "requer " + r.origem + " " + r.versao});
+            fila.push_back({caminhoUtf8(pastaNoCache(r.origem, r.versao)), quem + " → " + r.origem + " " + r.versao, true});
         }
     }
     std::ostringstream lock;
@@ -619,6 +616,20 @@ int resolveEGrava(const std::string& raiz) {
             }
         }
         lock << "pacote " << origem << " " << e.versao << " " << commit << " " << hash << "\n";
+    }
+    // Q15: o código nativo só entra com a marca 'nativo' em cada linha do requer que o traz (um
+    // pacote pedido por dois, um sem a marca, também é recusado)
+    for (const auto& a : arestas) {
+        if (a.nativo) continue;
+        const fs::path alvo = a.local ? a.pasta : caminhoUtf8(pastaNoCache(a.origem, escolha[a.origem].versao));
+        Manifesto am;
+        std::string e2;
+        if (!leManifestoDe(alvo, am, e2) || am.nativo.empty()) continue;
+        std::cerr << "cinza get: '" << a.origem << "' tem código nativo (a extensão em C++ '" << am.nativo
+                  << "'), que roda com todos os privilégios do programa, e a linha '" << a.linha << "' de " << a.quem
+                  << " não diz 'nativo': para aceitá-lo, a linha termina em 'nativo', ou use cinza add <origem> "
+                     "--nativo\n";
+        return 1;
     }
     std::map<std::string, std::string> versoes;
     for (const auto& [o, e] : escolha) versoes[o] = e.versao;

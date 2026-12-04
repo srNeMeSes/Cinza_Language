@@ -89,6 +89,9 @@ void registraBiblioteca(const std::string& nome, const std::string& raiz, const 
 const char* extensaoDaBiblioteca();   // ".dll" ou ".so"
 std::string plataformaDaBiblioteca();  // "windows-x64" ou "linux-x64"
 void registraLido(const std::string& caminho, const std::string& conteudo);
+// Zera o registro dos arquivos lidos e das bibliotecas nativas: um processo que analisa muitas vezes
+// (o servidor de linguagem) o chama antes de cada análise, para ele não crescer sem fim
+void limpaRegistroDaCompilacao();
 
 class ModuleLoader {
 public:

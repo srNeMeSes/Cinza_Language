@@ -572,6 +572,11 @@ std::string plataformaDaBiblioteca() {
 #endif
 }
 
+void limpaRegistroDaCompilacao() {
+    lidos().clear();
+    bibliotecasNativas().clear();
+}
+
 void registraLido(const std::string& caminho, const std::string& conteudo) {
     lidos().push_back({canonico(caminhoUtf8(caminho)), pacotes::sha256Hex(conteudo)});
 }

@@ -390,7 +390,10 @@ não carrega `.so`**. A proposta:
   **estática e escondida** (`-static-libstdc++ -static-libgcc`, e um script de versão que só
   exporta `cz_extensao_1`); a runtime a carrega com `RTLD_NOW | RTLD_LOCAL`. Duas bibliotecas do
   C++ no mesmo processo (a libc++ do executável, a libstdc++ da extensão) convivem porque nenhum
-  símbolo de uma é visto pela outra e nenhum objeto do C++ cruza a fronteira.
+  símbolo de uma é visto pela outra e nenhum objeto do C++ cruza a fronteira. (O `cinza ext build`
+  faz assim; num sistema sem a libstdc++ estática instalada — no RHEL e derivados, o pacote
+  `libstdc++-static` —, ele liga a dinâmica e avisa: a extensão funciona, mas passa a depender da
+  libstdc++ do sistema. Para publicar um binário, instale a estática.)
 - **[decidido]** As fachadas, e não o compilador do sistema: ligar os programas com extensão pelo
   `cc` (como a ligação externa do `--asan` já faz) exigiria um compilador instalado no Linux só
   para quem usa extensões, a dependência que o Q5 tirou. (Num build do código-fonte no Linux,

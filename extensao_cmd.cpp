@@ -1,5 +1,6 @@
 // Q15, fase 4: cinza ext init e cinza ext build (extensao_cmd.h)
 #include "extensao_cmd.h"
+#include "module_loader.h"   // extensaoDaBiblioteca, plataformaDaBiblioteca
 #include "pacotes.h"
 #include "plataforma.h"
 #include "versao.h"
@@ -15,12 +16,6 @@ namespace fs = std::filesystem;
 namespace cinza {
 
 namespace {
-
-#ifdef _WIN32
-constexpr const char* EXTENSAO = ".dll";
-#else
-constexpr const char* EXTENSAO = ".so";
-#endif
 
 bool nomeValido(const std::string& n) {
     if (n.empty() || !(std::isalpha(static_cast<unsigned char>(n[0])) || n[0] == '_')) return false;
@@ -199,7 +194,7 @@ int build(const std::vector<std::string>& args) {
         return 1;
     }
     fs::create_directories(raiz / "nativo", ec);
-    const fs::path saida = raiz / "nativo" / (m.nativo + EXTENSAO);
+    const fs::path saida = raiz / "nativo" / (m.nativo + extensaoDaBiblioteca());
     std::string erro_c;
     if (!compilaExtensao(textoCaminho(raiz), m.nativo, textoCaminho(saida), erro_c)) {
         std::cerr << "cinza ext build: " << erro_c << "\n";
@@ -211,15 +206,10 @@ int build(const std::vector<std::string>& args) {
 
 }  // namespace
 
-std::string plataformaAtual() {
-#ifdef _WIN32
-    return "windows-x64";
-#else
-    return "linux-x64";
-#endif
-}
+// uma fonte só para os dois (module_loader.cpp): o pacote, o lock e a compilação concordam
+std::string plataformaAtual() { return plataformaDaBiblioteca(); }
 
-std::string extensaoDaPlataforma() { return EXTENSAO; }
+std::string extensaoDaPlataforma() { return extensaoDaBiblioteca(); }
 
 bool compilaExtensao(const std::string& raiz_projeto, const std::string& nome, const std::string& saida,
                      std::string& erro) {

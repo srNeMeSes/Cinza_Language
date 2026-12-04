@@ -832,8 +832,9 @@ def teste_do_tamanho(binario):
         # o limite é o da ligação embutida (o lld, com a runtime e as bibliotecas de runtime/: a dos
         # pacotes); ligado pelo g++ ou pelo clang do sistema (o build do Linux a partir da fonte), o
         # tamanho depende da libstdc++ de lá, e o teste só o mostra
+        # (com CINZA_GXX — o make test-llvm-debug, com o ASan — a ligação também é externa)
         runtime = Path(binario).resolve().parent / "runtime"
-        if not ((runtime / "crt1.o").is_file() or (runtime / "crt2.o").is_file()):
+        if os.environ.get("CINZA_GXX") or not ((runtime / "crt1.o").is_file() or (runtime / "crt2.o").is_file()):
             return [(f"tamanho/olá, mundo: {tamanho} bytes (ligado pelo compilador do sistema: sem limite)",
                      True, "")]
         return [(f"tamanho/olá, mundo: {tamanho} bytes (limite {LIMITE_OLA_MUNDO})", tamanho <= LIMITE_OLA_MUNDO,
@@ -1017,6 +1018,17 @@ def pacotes_nativos(binario, base, cxx):
         rc, _, e = roda("main.cinza")
         r.append(("extensoes/pacote nativo: o binário adulterado no cache é recusado",
                   rc == 1 and "não confere com o hash do czm.lock" in e, f"{rc} {e[-300:]!r}"))
+
+    # cada linha que traz o pacote nativo precisa da marca: um pacote local que o pede sem ela é
+    # recusado, mesmo com o projeto o pedindo com a marca (antes, a segunda linha não era conferida)
+    (pasta / "b").mkdir()
+    (pasta / "b" / "czm.mod").write_text(f"projeto b\ncinza 0.9\nrequer {url} v1.0.0\n", encoding="utf-8")
+    (pasta / "b" / "b.cinza").write_text("module b;\npub fn x() -> i32 { return 1; }\n", encoding="utf-8")
+    with open(app / "czm.mod", "a", encoding="utf-8") as f:
+        f.write("requer ../b\n")
+    rc, _, e = roda("get")
+    r.append(("extensoes/pacote nativo: cada linha requer precisa da marca (a de um pacote local também)",
+              rc == 1 and f"a linha 'requer {url} v1.0.0'" in e and "não diz 'nativo'" in e, f"{rc} {e[-400:]!r}"))
     return r
 
 

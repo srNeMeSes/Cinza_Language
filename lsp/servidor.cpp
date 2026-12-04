@@ -179,6 +179,7 @@ void analisa(const std::string& uri) {
     const std::string caminho = deUri(uri);
     const std::string codigo = documentos[uri];
     setMainFile(caminho);
+    limpaRegistroDaCompilacao();   // o registro do manifesto do cache não cresce a cada análise
     {
         ModuleLoader carregador;
         if (carregador.load(caminho, codigo)) {
