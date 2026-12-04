@@ -1,0 +1,43 @@
+// Q15, fase 4: uma extensão escrita com o SDK em C++ (sdk.cpp): funções, coleções, opcionais,
+// erros e uma classe C++ (o construtor, os métodos, o destrutor chamado pela runtime)
+import sdk;
+
+fn usa_pilhas() {
+  sdk.Pilha p = new sdk.Pilha("trabalho");
+  p.empilha(1);
+  p.empilha(2);
+  p.empilha(3);
+  print(p.nome(), p.tamanho(), p.itens(), p.desempilha() else -1, p.tamanho());
+  sdk.Pilha q = sdk.pilha_de([10, 20]);
+  print(q.nome(), sdk.soma_pilha(q), sdk.soma_pilha(p), sdk.pilhas_vivas());
+}
+
+fn main() {
+  print(sdk.hipotenusa(3.ff, 4.ff), sdk.grita("ação"), sdk.soma([1, 2, 3]));
+  print(sdk.separa("a,b,,c", ","), sdk.frequencia(["x", "y", "x"]));
+  print(sdk.posicao(["a", "b"], "b") else -1, sdk.posicao(["a"], "z") else -1);
+  list<i32> l = [1, 2];
+  sdk.dobra(l);
+  print(l, sdk.total({{"a", 1}, {"b", 2}}));
+  try {
+    sdk.raiz(-4.ff);
+  } except (sdk.Negativo e) {
+    print("negativo:", e.message);
+  }
+  try {
+    sdk.falha();
+  } except (ExtensionError e) {
+    print(e.message);
+  }
+  usa_pilhas();
+  print(sdk.pilhas_vivas());
+}
+// expect: 5 AçãO! 6
+// expect: ["a", "b", "", "c"] {"x": 2, "y": 1}
+// expect: 1 -1
+// expect: [2, 4, 0] 3
+// expect: negativo: raiz de -4
+// expect: sdk.falha: deu errado no C++
+// expect: trabalho 3 [1, 2, 3] 3 2
+// expect: de lista 30 3 2
+// expect: 0

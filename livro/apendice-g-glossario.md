@@ -100,6 +100,13 @@ eles tinham. As da Cinza são estáveis. (Capítulo 7.)
 **Expressão.** O que tem um valor: `1 + 2`, `nome`, `soma(a, b)`, `x else 0`. Compare com
 **instrução**. (Capítulo 3.)
 
+**Extensão.** Uma biblioteca em C++ que implementa funções e classes para a Cinza, declaradas num
+contrato com `extern fn` e `extern class`; criada com `cinza ext init`, compilada com `cinza ext
+build`. Quem a usa marca o pacote com `nativo` no `requer`. (Capítulo 27.)
+
+**`extern`.** A palavra das declarações implementadas por uma extensão em C++: `extern fn`, sem
+corpo, e `extern class`, sem campos. (Capítulo 27.)
+
 **Família numérica.** Os inteiros (`i32`, `i64`) e os de ponto flutuante (`f32`, `f64`). Numa conta,
 as famílias não se misturam sem `cast`. (Capítulo 2.)
 

@@ -189,7 +189,7 @@ jobs:
     container: almalinux:8
     steps:
       - name: gcc, python e git
-        run: dnf install -y gcc python3.11 git tar gzip file   # o python3 do AlmaLinux 8 é o 3.6
+        run: dnf install -y gcc gcc-c++ python3.11 git tar gzip file   # o python3 do AlmaLinux 8 é o 3.6
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v4
         with:

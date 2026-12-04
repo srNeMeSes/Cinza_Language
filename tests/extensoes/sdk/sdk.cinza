@@ -1,0 +1,30 @@
+// Q15, fase 4: o contrato da extensão do SDK (sdk.cpp): os tipos C++ viram estes (extensao.hpp)
+module sdk;
+
+pub error Negativo;
+
+pub extern fn hipotenusa(f64 a, f64 b) -> f64;
+pub extern fn grita(string s) -> string;
+pub extern fn soma(const list<i64> l) -> i64;
+pub extern fn separa(string s, string sep) -> list<string>;
+pub extern fn frequencia(const list<string> ps) -> dict<string, i32>;
+pub extern fn posicao(const list<string> l, string x) -> i32?;
+pub extern fn dobra(list<i32> l);
+pub extern fn total(const dict<string, i32> d) -> i32;
+pub extern fn raiz(f64 x) -> f64;
+pub extern fn falha() -> i32;
+pub extern fn pilhas_vivas() -> i32;
+
+pub extern class Pilha {
+  pub {
+    Pilha(string nome);
+    fn empilha(i32 x);
+    fn desempilha() -> i32?;
+    fn tamanho() -> i32;
+    fn nome() -> string;
+    fn itens() -> list<i32>;
+  }
+}
+
+pub extern fn pilha_de(const list<i32> l) -> Pilha;
+pub extern fn soma_pilha(Pilha p) -> i32;

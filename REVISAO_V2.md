@@ -2847,7 +2847,12 @@ linguagem muda. Os pontos **[decidir]** são do autor e vêm antes do código.
     > métodos e do construtor funções que chamam a extensão; a runtime guarda no objeto o dado C++
     > e a função que o destrói, e a chama ao liberá-lo. `tests/extensoes/` (22 testes, nos dois
     > modos) e `tests/formatador/q15_extern`; a spec 4.12 e a gramática (2.4, apêndice A).
-  - [ ] 4. O SDK em C++, o `cinza ext init`, o capítulo do livro e a spec.
+  - [x] 4. O SDK em C++, o `cinza ext init`, o capítulo do livro e a spec.
+    > **Feito em 2026-12-04:** `extensoes/include/cinza/extensao.hpp` (C++17, só cabeçalho; as
+    > assinaturas deduzidas dos tipos C++, as coleções sem copiar, as classes, as fábricas, os
+    > erros); `cinza ext init` e `cinza ext build` (`extensao_cmd.cpp`); o SDK no pacote
+    > (`include/`); `tests/extensoes/sdk` (uma extensão em C++ pelo SDK) e o teste do fluxo `ext
+    > init`/`ext build`; o capítulo 27 do livro (com as soluções), o glossário, o `INSTALAR.md`.
   - [ ] 5. Os pacotes nativos (`czm.mod`, `czm.lock`, `cinza get`, `cinza add --nativo`).
 
 **Ordem sugerida.** Q1 primeiro: sem o núcleo fechado, o resto pode ter de ser refeito. O fuzzing

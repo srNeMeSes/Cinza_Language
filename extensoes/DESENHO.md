@@ -526,6 +526,16 @@ que a extensão põe numa coleção ou devolve, recusa alterar um `const`, e seg
 chamada o que ela leu de dentro de uma coleção. Uma extern class sem construtor só tem os objetos
 das fábricas (`new` é erro).
 
+**Situação (2026-12-04): a fase 4 está completa.** O SDK `extensoes/include/cinza/extensao.hpp`
+(C++17, só cabeçalho): `CINZA_EXTENSAO(nome, m)`, `m.funcao`, `m.classe<T>(...).construtor<...>()
+.metodo(...)`; a assinatura canônica deduzida dos tipos C++ (a tabela da seção 3.1, com
+`cz::Lista`/`cz::ListaConst` e `cz::Dict`/`cz::DictConst` para trabalhar na coleção da Cinza sem
+copiar, e `std::unique_ptr<T>` para as fábricas); as funções da ABI saem de uma tabela fixa de
+1024 trampolins; `cz::Erro` e qualquer exceção viram o erro da Cinza. O `cinza ext init` cria o
+projeto (o `czm.mod` com `nativo`, o contrato, o C++ e um teste) e o `cinza ext build` o compila em
+`nativo/` com o compilador do sistema (`CINZA_CXX`, `CINZA_CXXFLAGS`) e o SDK da instalação (o
+pacote leva `include/`). O livro ganhou o capítulo 27.
+
 ## 12. As decisões da revisão 2
 
 Decididas pelo autor em 2026-12-03, todas como recomendado na revisão 1:

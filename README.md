@@ -48,12 +48,13 @@ prazo: sem prazo
 
 - **[Instalar e usar](INSTALAR.md)** — os pacotes, o `PATH`, os dois comandos e as opções, a
   extensão do VS Code, compilar do código-fonte.
-- **[O livro](livro/README.md)** — a linguagem do começo ao fim, em 26 capítulos e 7 apêndices, com
+- **[O livro](livro/README.md)** — a linguagem do começo ao fim, em 27 capítulos e 7 apêndices, com
   exercícios e soluções; também em PDF, na página de cada release. Todo programa do livro roda na
   suíte de testes.
 - **[A especificação](spec/README.md)** — a regra exata de cada assunto, com exemplos que também são
   testes.
-- **Notas de desenho**: [`llvm/DESENHO.md`](llvm/DESENHO.md) (o compilador).
+- **Notas de desenho**: [`llvm/DESENHO.md`](llvm/DESENHO.md) (o compilador) e
+  [`extensoes/DESENHO.md`](extensoes/DESENHO.md) (as extensões em C++: a ABI, o SDK, a distribuição).
 
 ## Plataformas
 

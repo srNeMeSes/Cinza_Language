@@ -942,6 +942,16 @@ def compilador_c():
     return None
 
 
+def compilador_cxx():
+    """Q15: o compilador de C++ para a extensão do SDK: CINZA_CXX, ou c++, g++, clang++ no PATH"""
+    if os.environ.get("CINZA_CXX"):
+        return os.environ["CINZA_CXX"]
+    for c in ("c++", "g++", "clang++"):
+        if shutil.which(c):
+            return c
+    return None
+
+
 def testes_de_extensoes(binario):
     """Q15 (extensoes/DESENHO.md): a extensão de teste (tests/extensoes/geo/geo.c, em C puro) é
     compilada numa cópia temporária de tests/extensoes — como geo e como geo_errado — e cada
@@ -973,6 +983,36 @@ def testes_de_extensoes(binario):
             if p.returncode != 0:
                 return [(f"extensoes/compilar {nome}{ext}", False,
                          f"{' '.join(cmd)}: {p.stderr.decode('utf-8', 'replace').strip()[:500]}")]
+        # a extensão do SDK (C++17): as mesmas opções do cinza ext build
+        cxx = compilador_cxx()
+        if cxx:
+            saida = destino / "sdk" / "nativo" / ("sdk" + ext)
+            saida.parent.mkdir(parents=True, exist_ok=True)
+            cmd = [cxx, "-std=c++17", "-shared", "-O2", "-I", str(RAIZ / "extensoes" / "include"), "-o", str(saida),
+                   str(destino / "sdk" / "sdk.cpp")]
+            cmd += ["-static"] if os.name == "nt" else ["-fPIC", "-fvisibility=hidden", "-static-libstdc++",
+                                                        "-static-libgcc", "-Wl,--exclude-libs,ALL"]
+            p = subprocess.run(cmd, capture_output=True)
+            if p.returncode != 0:
+                return [("extensoes/compilar sdk" + ext, False,
+                         f"{' '.join(cmd)}: {p.stderr.decode('utf-8', 'replace').strip()[:1500]}")]
+        else:
+            r.append(("extensoes/sdk pulado: sem compilador de C++ (c++, g++ ou clang++; ou CINZA_CXX)", True, ""))
+            shutil.rmtree(destino / "app_sdk", ignore_errors=True)
+        # cinza ext init + ext build + rodar o teste gerado (o fluxo de quem escreve uma extensão)
+        if cxx and not CINZAC:
+            amb = dict(os.environ, CINZA_CXX=cxx)
+            pi = subprocess.run([str(binario), "ext", "init", "demo"], cwd=base, capture_output=True, env=amb)
+            pb = subprocess.run([str(binario), "ext", "build"], cwd=base / "demo", capture_output=True, env=amb)
+            pt = subprocess.run([str(binario), "teste.cinza"], cwd=base / "demo", capture_output=True, env=amb,
+                                timeout=TIMEOUT_S * 4)
+            saida = pt.stdout.decode("utf-8", "replace").replace("\r\n", "\n")
+            esperado = "olá, mundo! 6 4\n15\nerro: raiz de um número negativo\n"
+            ok = pi.returncode == 0 and pb.returncode == 0 and pt.returncode == 0 and saida == esperado
+            detalhe = "" if ok else (f"init {pi.returncode}, build {pb.returncode}: "
+                                     f"{pb.stderr.decode('utf-8', 'replace').strip()[-800:]}; teste {pt.returncode}: "
+                                     f"{saida!r} {pt.stderr.decode('utf-8', 'replace').strip()[:400]}")
+            r.append(("extensoes/cinza ext init e ext build (o projeto gerado compila e roda)", ok, detalhe))
         BASES_PROPRIAS.append(destino)
         for caminho in sorted(destino.rglob("*.cinza")):
             esperado, erros, _ = ler_expectativas(caminho)

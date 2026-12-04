@@ -21,6 +21,7 @@ Cada pacote traz:
 ```text
 cinza-<versão>-<sistema>/
 ├── bin/          o cinza, o cinzac e a pasta runtime/ (o que o cinzac liga nos programas)
+├── include/      o SDK das extensões em C++ (cinza/extensao.h e cinza/extensao.hpp)
 ├── livro/        o livro, em Markdown
 ├── spec/         a especificação da linguagem
 ├── LICENSE, README.md (e README.en.md), INSTALAR.md (este guia) e LICENCAS-TERCEIROS.md
@@ -113,6 +114,8 @@ E os subcomandos:
 | `cinza add <./caminho> [as nome]` | acrescenta uma dependência local |
 | `cinza remove <nome>` | tira uma dependência |
 | `cinza get` | escolhe as versões, baixa os pacotes para o cache e grava o `czm.lock` |
+| `cinza ext init <nome> [pasta]` | cria um projeto de extensão em C++: o `czm.mod` com `nativo`, o contrato, o C++ (pelo SDK, `include/cinza/extensao.hpp`) e um teste (livro, capítulo 27) |
+| `cinza ext build` | compila o C++ do projeto em `nativo/`, com o compilador de C++ do sistema (`c++`, `g++` ou `clang++`, ou o da variável `CINZA_CXX`) |
 | `cinza --lsp` | o servidor de linguagem, que a extensão do VS Code usa |
 
 ### `cinzac`: o executável

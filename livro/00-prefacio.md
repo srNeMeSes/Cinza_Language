@@ -38,8 +38,8 @@ os quadros **Vindo de outra linguagem** e, no apêndice F, as diferenças reunid
   genéricos, módulos e pacotes.
 - **Parte IV — A biblioteca na prática** (20 a 23): arquivos, números, expressões regulares, JSON
   e datas.
-- **Parte V — Indo além** (24 a 26): o compilador por dentro, as ferramentas e um projeto
-  completo.
+- **Parte V — Indo além** (24 a 27): o compilador por dentro, as ferramentas, um projeto
+  completo e as extensões em C++.
 - **Os apêndices**: a gramática, a precedência, as palavras reservadas, a referência da
   biblioteca, as mensagens de erro, as diferenças para outras linguagens e um glossário.
 

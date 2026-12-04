@@ -53,12 +53,13 @@ The documentation is in Portuguese, as are the compiler's messages.
 
 - **[Installing and using](INSTALAR.md)** — the packages, `PATH`, both commands and their
   options, the VS Code extension, building from source.
-- **[The book](livro/README.md)** — the whole language in 26 chapters and 7 appendices, with
+- **[The book](livro/README.md)** — the whole language in 27 chapters and 7 appendices, with
   exercises and solutions; also as a PDF on each release page. Every program in the book runs in the
   test suite.
 - **[The specification](spec/README.md)** — the exact rule for each topic, with examples that are
   also tests.
-- **Design notes**: [`llvm/DESENHO.md`](llvm/DESENHO.md) (the compiler).
+- **Design notes**: [`llvm/DESENHO.md`](llvm/DESENHO.md) (the compiler) and
+  [`extensoes/DESENHO.md`](extensoes/DESENHO.md) (C++ extensions: the ABI, the SDK, distribution).
 
 ## Platforms
 

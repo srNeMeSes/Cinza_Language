@@ -1,0 +1,20 @@
+#ifndef CINZA_EXTENSAO_CMD_H
+#define CINZA_EXTENSAO_CMD_H
+
+#include <string>
+#include <vector>
+
+namespace cinza {
+
+// Q15, fase 4 (extensoes/DESENHO.md): os comandos das extensões em C++.
+//   cinza ext init <nome> [pasta]   um projeto de extensão pronto para compilar: o czm.mod com
+//                                   `nativo <nome>`, o contrato <nome>.cinza, o C++ em cpp/ (pelo
+//                                   SDK, cinza/extensao.hpp) e um teste.cinza
+//   cinza ext build                 compila o cpp/ do projeto (a pasta do czm.mod) em
+//                                   nativo/<nome>.dll ou .so, com o compilador de C++ do sistema
+//                                   (CINZA_CXX, ou c++, g++, clang++) e o SDK desta instalação
+int comandoExt(const std::vector<std::string>& args);
+
+}  // namespace cinza
+
+#endif

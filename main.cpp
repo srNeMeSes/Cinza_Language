@@ -9,6 +9,7 @@
 #include "pacotes.h"       // Q10: cinza add/remove/get
 #include "lsp/servidor.h"
 #include "rodar.h"         // Q13: o backend único (o cinzac, num cache)
+#include "extensao_cmd.h"  // Q15: cinza ext init / build
 #include <cctype>
 #include <filesystem>
 #include <iostream>
@@ -205,6 +206,8 @@ void printHelp() {
     std::cout << "  add <./caminho> [as nome]      Adiciona uma dependência local\n";
     std::cout << "  remove <nome>    Tira a dependência do czm.mod\n";
     std::cout << "  get              Escolhe as versões, baixa os pacotes git para o cache e grava o czm.lock\n";
+    std::cout << "  ext init <nome>  Cria um projeto de extensão em C++ (o contrato, o C++ pelo SDK, um teste)\n";
+    std::cout << "  ext build        Compila o C++ do projeto da extensão em nativo/ (o compilador do sistema)\n";
     std::cout << "  --lsp            O servidor de linguagem (LSP), pela entrada e saída padrão\n";
     std::cout << "  --help, -h       Exibe esta ajuda\n\n";
     std::cout << "Exemplo:\n";
@@ -343,6 +346,8 @@ static int principal(int argc, char* argv[]) {
     const std::vector<std::string> argumentos = argumentosUtf8(argc, argv);
     if (argumentos.size() > 1 && argumentos[1] == "fmt") return formatar(argumentos);
     if (argumentos.size() > 1 && argumentos[1] == "init") return iniciaProjeto(argumentos);   // Q1f
+    if (argumentos.size() > 1 && argumentos[1] == "ext")   // Q15: as extensões em C++
+        return comandoExt(std::vector<std::string>(argumentos.begin() + 2, argumentos.end()));
     if (argumentos.size() > 1 && (argumentos[1] == "add" || argumentos[1] == "remove" || argumentos[1] == "get")) {
         const std::vector<std::string> resto(argumentos.begin() + 2, argumentos.end());   // Q10
         if (argumentos[1] == "add") return pacotes::comandoAdd(resto);
