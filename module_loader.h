@@ -52,6 +52,7 @@ struct Projeto {
     std::vector<Dependencia> deps;
     int                      file_id = -1;   // o czm.mod, para as mensagens
     bool                     do_cache = false;   // um pacote git (no cache do usuário)
+    std::string              origem, versao;     // Q15: o de um pacote git (a pasta nativa no cache)
 };
 
 struct Module {
@@ -82,8 +83,11 @@ struct BibliotecaNativa {
     std::string arquivo;
 };
 std::vector<BibliotecaNativa>& bibliotecasNativas();
-void registraBiblioteca(const std::string& nome, const std::string& raiz);
+// `arquivo` vazio: nativo/<nome> na raiz do projeto (um projeto local); senão, o da pasta nativa do
+// cache (um pacote git, fase 5)
+void registraBiblioteca(const std::string& nome, const std::string& raiz, const std::string& arquivo = "");
 const char* extensaoDaBiblioteca();   // ".dll" ou ".so"
+std::string plataformaDaBiblioteca();  // "windows-x64" ou "linux-x64"
 void registraLido(const std::string& caminho, const std::string& conteudo);
 
 class ModuleLoader {
@@ -125,7 +129,7 @@ private:
     std::vector<pacotes::Travado> lock;
     // A pasta no cache da dependência git `d` (conferida pelo czm.lock e pelo hash); vazia com o
     // erro já relatado
-    std::string pastaGit(const Dependencia& d, int file_id);
+    std::string pastaGit(const Dependencia& d, int file_id, std::string* versao = nullptr);
 
     // Carrega um arquivo e (recursivamente) seus imports; devolve o índice
     // em modules, ou -1 em caso de erro. `code` só vem pronto no principal;

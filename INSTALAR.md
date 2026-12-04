@@ -110,7 +110,7 @@ E os subcomandos:
 |------------|-----------|
 | `cinza fmt [--check] arquivo...` | formata os arquivos no estilo da Cinza; `--check` só confere (sai com 1 se algum mudaria) |
 | `cinza init [pasta]` | cria o `czm.mod`: a pasta vira a raiz de um projeto (os `import` partem dela) |
-| `cinza add <url> [versão] [as nome]` | acrescenta um pacote git ao projeto (sem versão: a última tag) |
+| `cinza add <url> [versão] [as nome] [--nativo]` | acrescenta um pacote git ao projeto (sem versão: a última tag); `--nativo` aceita um pacote com código nativo (uma extensão em C++, livro, capítulo 27) |
 | `cinza add <./caminho> [as nome]` | acrescenta uma dependência local |
 | `cinza remove <nome>` | tira uma dependência |
 | `cinza get` | escolhe as versões, baixa os pacotes para o cache e grava o `czm.lock` |

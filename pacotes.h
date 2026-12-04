@@ -44,6 +44,17 @@ struct Travado {
 // Lê o czm.lock da raiz do projeto (sem o arquivo: vazio e true)
 bool leLock(const std::string& raiz, std::vector<Travado>& out, std::string& erro, int& linha);
 
+// Q15, fase 5: a biblioteca de um pacote git com código nativo, numa plataforma — baixada do
+// release do pacote (`binario`, com o hash dela) ou compilada da fonte pelo cinza get (`fonte`)
+struct TravadoNativo {
+    std::string origem, versao, plataforma, modo, hash;
+};
+bool leLockNativos(const std::string& raiz, std::vector<TravadoNativo>& out, std::string& erro, int& linha);
+// A pasta das bibliotecas de um pacote git no cache (ao lado da do pacote, fora do hash dele)
+std::string pastaNativaNoCache(const std::string& origem, const std::string& versao);
+// "sha256-<hex>" do conteúdo de um arquivo (vazio se não existir)
+std::string hashDoArquivo(const std::string& caminho);
+
 // A pasta do cache (CINZA_PACOTES, ou ~/.cinza/pacotes) e a de um pacote nele
 std::string pastaDoCache();
 std::string pastaNoCache(const std::string& origem, const std::string& versao);

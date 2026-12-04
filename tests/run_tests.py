@@ -952,6 +952,74 @@ def compilador_cxx():
     return None
 
 
+def pacotes_nativos(binario, base, cxx):
+    """Q15, fase 5: um pacote git com código nativo (o projeto do cinza ext init, num repositório
+    temporário): o cinza add sem --nativo recusa; com ele, o cinza get compila a fonte (a linha
+    'nativo ... fonte' no czm.lock) e o programa roda; com um binário publicado (CINZA_NATIVO_BASE,
+    pelo curl), o get o baixa e grava o hash; um binário adulterado no cache é recusado."""
+    r = []
+    pasta = base / "nat"
+    (pasta / "repos").mkdir(parents=True)
+    (pasta / "app").mkdir()
+    amb = dict(os.environ, CINZA_CXX=cxx, CINZA_PACOTES=str(pasta / "cache"), CINZA_CACHE=str(pasta / "cc"))
+
+    def roda(*args, extra=None, cwd=None):
+        p = subprocess.run([str(binario), *args], cwd=cwd or (pasta / "app"), capture_output=True,
+                           env=dict(amb, **(extra or {})), timeout=TIMEOUT_S * 4)
+        return p.returncode, p.stdout.decode("utf-8", "replace").replace("\r\n", "\n"), \
+            p.stderr.decode("utf-8", "replace")
+
+    def git(*args):
+        subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "core.autocrlf=false", *args],
+                       cwd=pasta / "repos" / "geo", capture_output=True, check=True)
+
+    roda("ext", "init", "geo", cwd=pasta / "repos")
+    git("init", "-q")
+    git("add", "-A")
+    git("commit", "-qm", "v1")
+    git("tag", "v1.0.0")
+    url = "file://" + (pasta / "repos" / "geo").as_posix()
+    app = pasta / "app"
+    (app / "czm.mod").write_text("projeto app\ncinza 0.9\n", encoding="utf-8")
+    (app / "main.cinza").write_text('import geo;\nfn main() {\n  print(geo.ola("app"), geo.soma([4, 5]));\n}\n',
+                                    encoding="utf-8")
+    plat = "windows-x64" if os.name == "nt" else "linux-x64"
+    ext = ".dll" if os.name == "nt" else ".so"
+
+    rc, _, e = roda("add", url, "v1.0.0")
+    mod = (app / "czm.mod").read_text(encoding="utf-8")
+    r.append(("extensoes/pacote nativo: o add sem --nativo recusa",
+              rc == 1 and "tem código nativo" in e and "--nativo" in e and "requer" not in mod, f"{rc} {e[-300:]!r}"))
+
+    rc, o, e = roda("add", url, "v1.0.0", "--nativo")
+    lock = (app / "czm.lock").read_text(encoding="utf-8") if (app / "czm.lock").exists() else ""
+    rc2, o2, e2 = roda("main.cinza")
+    r.append(("extensoes/pacote nativo: o get compila a fonte e o programa roda",
+              rc == 0 and f"nativo {url} v1.0.0 {plat} fonte" in lock and "código nativo (C++): geo" in o and
+              rc2 == 0 and o2 == "olá, app! 9\n", f"{rc} {e[-400:]!r} {lock!r} | {rc2} {o2!r} {e2[-300:]!r}"))
+
+    if shutil.which("curl"):
+        biblioteca = next((pasta / "cache").glob("*.nativo/geo" + ext))
+        rel = pasta / "rel" / "v1.0.0"
+        rel.mkdir(parents=True)
+        shutil.copy(biblioteca, rel / f"geo-v1.0.0-{plat}{ext}")
+        shutil.rmtree(pasta / "cache")
+        (app / "czm.lock").unlink()
+        base_url = "file:///" + (pasta / "rel").as_posix().lstrip("/")
+        rc, o, e = roda("get", extra={"CINZA_NATIVO_BASE": base_url})
+        lock = (app / "czm.lock").read_text(encoding="utf-8") if (app / "czm.lock").exists() else ""
+        rc2, o2, e2 = roda("main.cinza")
+        r.append(("extensoes/pacote nativo: o get baixa o binário do release (o hash no czm.lock)",
+                  rc == 0 and f"nativo {url} v1.0.0 {plat} binario sha256-" in lock and rc2 == 0 and
+                  o2 == "olá, app! 9\n", f"{rc} {e[-400:]!r} {lock!r} | {rc2} {o2!r} {e2[-300:]!r}"))
+        with open(next((pasta / "cache").glob("*.nativo/geo" + ext)), "ab") as f:
+            f.write(b"x")
+        rc, _, e = roda("main.cinza")
+        r.append(("extensoes/pacote nativo: o binário adulterado no cache é recusado",
+                  rc == 1 and "não confere com o hash do czm.lock" in e, f"{rc} {e[-300:]!r}"))
+    return r
+
+
 def testes_de_extensoes(binario):
     """Q15 (extensoes/DESENHO.md): a extensão de teste (tests/extensoes/geo/geo.c, em C puro) é
     compilada numa cópia temporária de tests/extensoes — como geo e como geo_errado — e cada
@@ -993,6 +1061,9 @@ def testes_de_extensoes(binario):
             cmd += ["-static"] if os.name == "nt" else ["-fPIC", "-fvisibility=hidden", "-static-libstdc++",
                                                         "-static-libgcc", "-Wl,--exclude-libs,ALL"]
             p = subprocess.run(cmd, capture_output=True)
+            if p.returncode != 0 and os.name != "nt":   # sem a libstdc++ estática: a dinâmica (como o ext build)
+                p = subprocess.run([x for x in cmd if x not in ("-static-libstdc++", "-static-libgcc")],
+                                   capture_output=True)
             if p.returncode != 0:
                 return [("extensoes/compilar sdk" + ext, False,
                          f"{' '.join(cmd)}: {p.stderr.decode('utf-8', 'replace').strip()[:1500]}")]
@@ -1013,6 +1084,8 @@ def testes_de_extensoes(binario):
                                      f"{pb.stderr.decode('utf-8', 'replace').strip()[-800:]}; teste {pt.returncode}: "
                                      f"{saida!r} {pt.stderr.decode('utf-8', 'replace').strip()[:400]}")
             r.append(("extensoes/cinza ext init e ext build (o projeto gerado compila e roda)", ok, detalhe))
+            if shutil.which("git"):
+                r += pacotes_nativos(binario, base, cxx)
         BASES_PROPRIAS.append(destino)
         for caminho in sorted(destino.rglob("*.cinza")):
             esperado, erros, _ = ler_expectativas(caminho)

@@ -1,4 +1,5 @@
 #include "pacotes.h"
+#include "extensao_cmd.h"   // Q15: a compilação de uma extensão
 #include "plataforma.h"
 #include "versao.h"
 #include <algorithm>
@@ -249,7 +250,7 @@ bool leLock(const std::string& raiz, std::vector<Travado>& out, std::string& err
         std::istringstream campos(linha);
         std::vector<std::string> w;
         for (std::string x; campos >> x;) w.push_back(x);
-        if (w.empty()) continue;
+        if (w.empty() || w[0] == "nativo") continue;   // Q15: leLockNativos
         if (w.size() != 5 || w[0] != "pacote") {
             erro = "linha inválida no czm.lock (ele é gerado pelo cinza get: apague-o e rode cinza get)";
             linha_erro = n;
@@ -258,6 +259,43 @@ bool leLock(const std::string& raiz, std::vector<Travado>& out, std::string& err
         out.push_back({w[1], w[2], w[3], w[4]});
     }
     return true;
+}
+
+// Q15: nativo <origem> <versão> <plataforma> binario sha256-<hash>  |  ... fonte
+bool leLockNativos(const std::string& raiz, std::vector<TravadoNativo>& out, std::string& erro, int& linha_erro) {
+    const fs::path arquivo = caminhoUtf8(raiz.empty() ? "." : raiz) / "czm.lock";
+    std::error_code ec;
+    if (!fs::exists(arquivo, ec)) return true;
+    std::string texto;
+    if (!lerArquivo(arquivo, texto)) { erro = "não foi possível ler o czm.lock"; linha_erro = 1; return false; }
+    std::istringstream linhas(texto);
+    std::string linha;
+    int n = 0;
+    while (std::getline(linhas, linha)) {
+        ++n;
+        std::istringstream campos(semComentario(linha));
+        std::vector<std::string> w;
+        for (std::string x; campos >> x;) w.push_back(x);
+        if (w.empty() || w[0] != "nativo") continue;
+        const bool ok = (w.size() == 6 && w[4] == "binario") || (w.size() == 5 && w[4] == "fonte");
+        if (!ok) {
+            erro = "linha 'nativo' inválida no czm.lock (ele é gerado pelo cinza get: apague-o e rode cinza get)";
+            linha_erro = n;
+            return false;
+        }
+        out.push_back({w[1], w[2], w[3], w[4], w.size() == 6 ? w[5] : std::string()});
+    }
+    return true;
+}
+
+std::string pastaNativaNoCache(const std::string& origem, const std::string& versao) {
+    return pastaNoCache(origem, versao) + ".nativo";
+}
+
+std::string hashDoArquivo(const std::string& caminho) {
+    std::string conteudo;
+    if (!lerArquivo(caminhoUtf8(caminho), conteudo)) return "";
+    return "sha256-" + sha256Hex(conteudo);
 }
 
 std::string pastaDoCache() {
@@ -373,6 +411,99 @@ bool leManifestoDe(const fs::path& raiz, Manifesto& m, std::string& erro) {
     return true;
 }
 
+// Q15, fase 5 (extensoes/DESENHO.md 7.1): o binário de uma extensão no release do pacote — no
+// GitHub, <repositório>/releases/download/<versão>/<nome>-<versão>-<plataforma>.dll (ou .so); a
+// variável CINZA_NATIVO_BASE troca o começo (<base>/<versão>/<arquivo>), para outros servidores e
+// para os testes. Baixado pelo curl; false se não houver (ou não der)
+bool baixaBinario(const std::string& origem, const std::string& versao, const std::string& nome,
+                  const std::string& destino, std::string& url) {
+    const std::string arquivo = nome + "-" + versao + "-" + plataformaAtual() + extensaoDaPlataforma();
+    std::string base;
+    if (ambienteUtf8("CINZA_NATIVO_BASE", base) && !base.empty()) {
+        url = base + "/" + versao + "/" + arquivo;
+    } else {
+        std::string u = urlDe(origem);
+        if (u.rfind("https://github.com/", 0) != 0) return false;
+        if (u.size() > 4 && u.compare(u.size() - 4, 4, ".git") == 0) u.resize(u.size() - 4);
+        url = u + "/releases/download/" + versao + "/" + arquivo;
+    }
+    std::error_code ec;
+    fs::create_directories(caminhoUtf8(destino).parent_path(), ec);
+    const std::string temp = destino + ".baixando";
+    int codigo = 0;
+    std::string saida;
+    if (!executa({"curl", "-fsSL", "-o", temp, url}, codigo, &saida) || codigo != 0) {
+        fs::remove(caminhoUtf8(temp), ec);
+        return false;
+    }
+    fs::remove(caminhoUtf8(destino), ec);
+    fs::rename(caminhoUtf8(temp), caminhoUtf8(destino), ec);
+    return !ec;
+}
+
+std::string linhaNativo(const TravadoNativo& t) {
+    return "nativo " + t.origem + " " + t.versao + " " + t.plataforma + " " + t.modo +
+           (t.hash.empty() ? "" : " " + t.hash) + "\n";
+}
+
+// A biblioteca de cada pacote git com código nativo, nesta plataforma: a do czm.lock, se ainda
+// confere; senão, o binário do release (o hash vai para o lock) ou a fonte compilada aqui. As
+// linhas das outras plataformas continuam no lock
+bool preparaNativos(const std::string& raiz, const std::map<std::string, std::string>& versoes,
+                    std::ostringstream& lock) {
+    std::vector<TravadoNativo> antigos;
+    std::string erro;
+    int linha = 0;
+    if (!leLockNativos(raiz, antigos, erro, linha)) {
+        std::cerr << "cinza get: czm.lock:" << linha << ": " << erro << "\n";
+        return false;
+    }
+    const std::string plat = plataformaAtual();
+    for (const auto& [origem, versao] : versoes) {
+        Manifesto pm;
+        std::string e;
+        if (!leManifestoDe(caminhoUtf8(pastaNoCache(origem, versao)), pm, e) || pm.nativo.empty()) continue;
+        const std::string lib =
+            textoCaminho(caminhoUtf8(pastaNativaNoCache(origem, versao)) / (pm.nativo + extensaoDaPlataforma()));
+        const TravadoNativo* aqui = nullptr;
+        for (const auto& t : antigos) {
+            if (t.origem != origem || t.versao != versao) continue;
+            if (t.plataforma == plat) aqui = &t;
+            else lock << linhaNativo(t);
+        }
+        TravadoNativo novo{origem, versao, plat, "", ""};
+        const std::string atual = hashDoArquivo(lib);
+        std::string url;
+        if (aqui && !atual.empty() && (aqui->modo == "fonte" || aqui->hash == atual)) {
+            novo = *aqui;
+        } else if (aqui && aqui->modo == "binario") {
+            if (!baixaBinario(origem, versao, pm.nativo, lib, url) || hashDoArquivo(lib) != aqui->hash) {
+                std::cerr << "cinza get: o binário da extensão '" << pm.nativo << "' de '" << origem << "' " << versao
+                          << " para " << plat << " não confere com o hash do czm.lock (ou não foi possível baixá-lo de "
+                          << "novo" << (url.empty() ? "" : " de " + url) << "). Se a mudança é esperada, tire a linha "
+                          << "'nativo' dele do czm.lock e rode 'cinza get'\n";
+                return false;
+            }
+            novo = *aqui;
+        } else if (baixaBinario(origem, versao, pm.nativo, lib, url)) {
+            novo.modo = "binario";
+            novo.hash = hashDoArquivo(lib);
+            std::cout << "extensão " << pm.nativo << " (" << origem << " " << versao << "): o binário de " << url << "\n";
+        } else {
+            std::string erro_c;
+            if (!compilaExtensao(pastaNoCache(origem, versao), pm.nativo, lib, erro_c)) {
+                std::cerr << "cinza get: o pacote '" << origem << "' " << versao << " tem código nativo (a extensão '"
+                          << pm.nativo << "'), sem um binário para " << plat << (url.empty() ? "" : " em " + url)
+                          << ", e a compilação da fonte não deu certo: " << erro_c << "\n";
+                return false;
+            }
+            novo.modo = "fonte";
+        }
+        lock << linhaNativo(novo);
+    }
+    return true;
+}
+
 // A seleção das versões (a maior pedida em cada major; majors diferentes são erro) e o czm.lock
 int resolveEGrava(const std::string& raiz) {
     struct Escolha {
@@ -387,8 +518,15 @@ int resolveEGrava(const std::string& raiz) {
         fs::path    pasta;
         std::string quem;       // a cadeia de quem pediu, para as mensagens
         bool        do_cache;   // um pacote git
+        bool        nativo_ok = true;   // Q15: a linha do requer que o trouxe diz 'nativo'
+        std::string linha;              // essa linha, para a mensagem
     };
     std::vector<NaFila> fila{{caminhoUtf8(raiz), "o projeto", false}};
+    struct Nativo {   // Q15: um pacote com código nativo (a extensão em C++), para a lista
+        std::string nome, quem;
+        bool        git;
+    };
+    std::map<std::string, Nativo> nativos;   // a pasta → o pacote
     std::map<std::string, std::string> commits;
     std::set<std::string> baixados;   // os que vieram do repositório nesta execução (não do cache)
     std::string erro;
@@ -406,6 +544,16 @@ int resolveEGrava(const std::string& raiz) {
         const std::string& quem = item.quem;
         Manifesto m;
         if (!leManifestoDe(pasta, m, erro)) { std::cerr << "cinza get: " << erro << "\n"; return 1; }
+        // Q15: o código nativo só entra com a marca 'nativo' na linha do requer
+        if (!m.nativo.empty() && quem != "o projeto") {
+            if (!item.nativo_ok) {
+                std::cerr << "cinza get: " << quem << " tem código nativo (a extensão em C++ '" << m.nativo
+                          << "'), que roda com todos os privilégios do programa: para aceitá-lo, a linha do requer "
+                             "termina em 'nativo' (" << item.linha << " nativo), ou use cinza add <origem> --nativo\n";
+                return 1;
+            }
+            nativos[textoCaminho(pasta)] = {m.nativo, quem, item.do_cache};
+        }
         for (const auto& r : m.requer) {
             if (r.local && item.do_cache) {
                 std::cerr << "cinza get: " << quem << " tem uma dependência local ('" << r.origem
@@ -416,7 +564,8 @@ int resolveEGrava(const std::string& raiz) {
                 std::error_code ec;
                 const fs::path dep = (pasta / caminhoUtf8(r.origem)).lexically_normal();
                 const std::string c = textoCaminho(fs::weakly_canonical(dep, ec));
-                if (locais_lidos.insert(c).second) fila.push_back({dep, quem + " → " + r.origem, false});
+                if (locais_lidos.insert(c).second)
+                    fila.push_back({dep, quem + " → " + r.origem, false, r.nativo, "requer " + r.origem});
                 continue;
             }
             int v[3];
@@ -440,11 +589,13 @@ int resolveEGrava(const std::string& raiz) {
             std::string commit;
             if (!baixa(r.origem, r.versao, commit, erro, &baixados)) { std::cerr << "cinza get: " << erro << "\n"; return 1; }
             commits[r.origem + "@" + r.versao] = commit;
-            fila.push_back({caminhoUtf8(pastaNoCache(r.origem, r.versao)), quem + " → " + r.origem + " " + r.versao, true});
+            fila.push_back({caminhoUtf8(pastaNoCache(r.origem, r.versao)), quem + " → " + r.origem + " " + r.versao, true,
+                            r.nativo, "requer " + r.origem + " " + r.versao});
         }
     }
     std::ostringstream lock;
-    lock << "// czm.lock: gerado pelo cinza get (não edite): a versão, o commit e o hash de cada pacote\n";
+    lock << "// czm.lock: gerado pelo cinza get (não edite): a versão, o commit e o hash de cada pacote; e, de\n"
+            "// cada pacote com código nativo, a biblioteca de cada plataforma (do release, com o hash; ou da fonte)\n";
     for (const auto& [origem, e] : escolha) {
         std::string hash = hashDaPasta(pastaNoCache(origem, e.versao));
         std::string& commit = commits[origem + "@" + e.versao];
@@ -468,6 +619,18 @@ int resolveEGrava(const std::string& raiz) {
             }
         }
         lock << "pacote " << origem << " " << e.versao << " " << commit << " " << hash << "\n";
+    }
+    std::map<std::string, std::string> versoes;
+    for (const auto& [o, e] : escolha) versoes[o] = e.versao;
+    if (!preparaNativos(raiz, versoes, lock)) return 1;
+    if (!nativos.empty()) {   // Q15: todo o código nativo do projeto, direto e transitivo, à vista
+        std::cout << "código nativo (C++):";
+        bool primeiro = true;
+        for (const auto& [pasta, n] : nativos) {
+            std::cout << (primeiro ? " " : ", ") << n.nome << " (" << n.quem << ")";
+            primeiro = false;
+        }
+        std::cout << "\n";
     }
     const fs::path arquivo = caminhoUtf8(raiz) / "czm.lock";
     std::error_code ec;
@@ -534,9 +697,16 @@ int comandoGet(const std::vector<std::string>& args) {
     return raiz.empty() ? 1 : resolveEGrava(raiz);
 }
 
-int comandoAdd(const std::vector<std::string>& args) {
-    // cinza add <origem> [versão] [as nome]
-    if (args.empty() || args.size() > 4) { std::cerr << "Uso: cinza add <url ou ./caminho> [versão] [as nome]\n"; return 2; }
+int comandoAdd(const std::vector<std::string>& args_) {
+    // cinza add <origem> [versão] [as nome] [--nativo]
+    std::vector<std::string> args = args_;
+    const auto marca = std::find(args.begin(), args.end(), "--nativo");   // Q15: aceita o código nativo
+    const bool nativo = marca != args.end();
+    if (nativo) args.erase(marca);
+    if (args.empty() || args.size() > 4) {
+        std::cerr << "Uso: cinza add <url ou ./caminho> [versão] [as nome] [--nativo]\n";
+        return 2;
+    }
     const std::string raiz = raizOuErro("add");
     if (raiz.empty()) return 1;
     Requer r;
@@ -571,7 +741,8 @@ int comandoAdd(const std::vector<std::string>& args) {
     std::string texto;
     lerArquivo(caminhoUtf8(raiz) / "czm.mod", texto);
     std::vector<std::string> linhas = linhasDe(texto);
-    const std::string nova = "requer " + r.origem + (r.local ? "" : " " + r.versao) + (r.nome.empty() ? "" : " as " + r.nome);
+    const std::string nova = "requer " + r.origem + (r.local ? "" : " " + r.versao) +
+                             (r.nome.empty() ? "" : " as " + r.nome) + (nativo ? " nativo" : "");
     bool trocou = false;
     for (auto& l : linhas) {
         std::istringstream campos(semComentario(l));

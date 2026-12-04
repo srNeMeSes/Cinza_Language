@@ -536,6 +536,18 @@ projeto (o `czm.mod` com `nativo`, o contrato, o C++ e um teste) e o `cinza ext 
 `nativo/` com o compilador do sistema (`CINZA_CXX`, `CINZA_CXXFLAGS`) e o SDK da instalação (o
 pacote leva `include/`). O livro ganhou o capítulo 27.
 
+**Situação (2026-12-04): a fase 5 está completa — o Q15 inteiro.** O `cinza get` confere a marca
+`nativo` de cada `requer` que traz um pacote com extensão (sem ela, recusa e sugere o `--nativo`),
+mostra todo o código nativo do projeto (direto e transitivo) e prepara a biblioteca de cada pacote
+git com extensão numa pasta ao lado da dele no cache (`<pacote>@<versão>.nativo/`): o binário do
+release (seção 7.1; `CINZA_NATIVO_BASE` troca o endereço; baixado pelo `curl`) ou, sem ele, a fonte
+compilada como no `cinza ext build`. O `czm.lock` ganhou as linhas `nativo <origem> <versão>
+<plataforma> binario sha256-<hash>` e `... fonte` (uma por plataforma; as das outras continuam), e a
+compilação recusa a biblioteca sem a linha desta plataforma, fora do cache ou com outro hash. O
+`cinza add` aceita `--nativo`. Ficou para depois: compilar sozinho, no `get`, as dependências locais
+com extensão (o autor roda o `cinza ext build` nelas) e a extensão de teste congelada da ABI 1 no CI
+(seção 8: começa quando a ABI congelar, na 1.0).
+
 ## 12. As decisões da revisão 2
 
 Decididas pelo autor em 2026-12-03, todas como recomendado na revisão 1:

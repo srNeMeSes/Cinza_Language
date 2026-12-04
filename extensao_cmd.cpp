@@ -198,6 +198,33 @@ int build(const std::vector<std::string>& args) {
         std::cerr << "cinza ext build: o czm.mod de '" << textoCaminho(raiz) << "' não declara uma extensão (nativo nome)\n";
         return 1;
     }
+    fs::create_directories(raiz / "nativo", ec);
+    const fs::path saida = raiz / "nativo" / (m.nativo + EXTENSAO);
+    std::string erro_c;
+    if (!compilaExtensao(textoCaminho(raiz), m.nativo, textoCaminho(saida), erro_c)) {
+        std::cerr << "cinza ext build: " << erro_c << "\n";
+        return 1;
+    }
+    std::cout << "pronto: " << textoCaminho(saida) << "\n";
+    return 0;
+}
+
+}  // namespace
+
+std::string plataformaAtual() {
+#ifdef _WIN32
+    return "windows-x64";
+#else
+    return "linux-x64";
+#endif
+}
+
+std::string extensaoDaPlataforma() { return EXTENSAO; }
+
+bool compilaExtensao(const std::string& raiz_projeto, const std::string& nome, const std::string& saida,
+                     std::string& erro) {
+    std::error_code ec;
+    const fs::path raiz = caminhoUtf8(raiz_projeto);
     std::vector<std::string> fontes;
     for (const auto& e : fs::recursive_directory_iterator(raiz / "cpp", ec)) {
         const std::string x = e.path().extension().string();
@@ -205,25 +232,23 @@ int build(const std::vector<std::string>& args) {
     }
     std::sort(fontes.begin(), fontes.end());
     if (fontes.empty()) {
-        std::cerr << "cinza ext build: não há fontes C++ em '" << textoCaminho(raiz / "cpp") << "'\n";
-        return 1;
+        erro = "não há fontes C++ em '" + textoCaminho(raiz / "cpp") + "'";
+        return false;
     }
     const std::string sdk = pastaDoSdk();
     if (sdk.empty()) {
-        std::cerr << "cinza ext build: o SDK (cinza/extensao.hpp) não foi encontrado junto do cinza\n";
-        return 1;
+        erro = "o SDK (cinza/extensao.hpp) não foi encontrado junto do cinza";
+        return false;
     }
     std::string cxx;
     if (!ambienteUtf8("CINZA_CXX", cxx) || cxx.empty())
         for (const char* c : {"c++", "g++", "clang++"})
             if (!(cxx = noPath(c)).empty()) break;
     if (cxx.empty()) {
-        std::cerr << "cinza ext build: não achei um compilador de C++ (c++, g++ ou clang++ no PATH; ou a variável "
-                     "CINZA_CXX)\n";
-        return 1;
+        erro = "não achei um compilador de C++ (c++, g++ ou clang++ no PATH; ou a variável CINZA_CXX)";
+        return false;
     }
-    fs::create_directories(raiz / "nativo", ec);
-    const std::string saida = textoCaminho(raiz / "nativo" / (m.nativo + EXTENSAO));
+    fs::create_directories(caminhoUtf8(saida).parent_path(), ec);
     std::vector<std::string> cmd{cxx, "-std=c++17", "-shared", "-O2", "-I", sdk, "-o", saida};
     cmd.insert(cmd.end(), fontes.begin(), fontes.end());
 #ifdef _WIN32
@@ -238,21 +263,30 @@ int build(const std::vector<std::string>& args) {
         std::istringstream partes(extras);
         for (std::string x; partes >> x;) cmd.push_back(x);
     }
-    std::cout << "compilando " << m.nativo << ":";
+    std::cout << "compilando " << nome << ":";
     for (const auto& x : cmd) std::cout << " " << x;
     std::cout << "\n";
     std::cout.flush();
-    const int r = executaProcesso(cmd);
-    if (r != 0) {
-        std::cerr << "cinza ext build: a compilação falhou" << (r < 0 ? " (não foi possível executar o compilador)" : "")
-                  << "\n";
-        return 1;
+    int r = executaProcesso(cmd);
+#ifndef _WIN32
+    if (r > 0) {
+        // sem a libstdc++ estática instalada (no RHEL e derivados, o pacote libstdc++-static): a da
+        // extensão fica dinâmica — funciona, mas a extensão passa a depender da libstdc++ do sistema
+        std::vector<std::string> sem;
+        for (const auto& x : cmd)
+            if (x != "-static-libstdc++" && x != "-static-libgcc") sem.push_back(x);
+        std::cout << "(a ligação estática da libstdc++ falhou: de novo, com a dinâmica)\n";
+        std::cout.flush();
+        r = executaProcesso(sem);
     }
-    std::cout << "pronto: " << saida << "\n";
-    return 0;
+#endif
+    if (r != 0) {
+        erro = std::string("a compilação de '") + nome + "' falhou" +
+               (r < 0 ? " (não foi possível executar o compilador)" : "");
+        return false;
+    }
+    return true;
 }
-
-}  // namespace
 
 int comandoExt(const std::vector<std::string>& args) {
     if (!args.empty() && args[0] == "init") return init({args.begin() + 1, args.end()});

@@ -518,7 +518,7 @@ dois pacotes do mesmo `czm.mod` não podem ter o mesmo nome (`as` resolve) — t
 
 | Comando | O que faz |
 |---|---|
-| `cinza add <repositório> [versão] [as nome]` | Põe (ou troca) a linha `requer` no `czm.mod`; sem versão, a maior tag `vX.Y.Z` do repositório. Depois, o mesmo que `get` |
+| `cinza add <repositório> [versão] [as nome] [--nativo]` | Põe (ou troca) a linha `requer` no `czm.mod`; sem versão, a maior tag `vX.Y.Z` do repositório; `--nativo` aceita o código nativo do pacote (a marca `nativo` na linha, seção 4.12). Depois, o mesmo que `get` |
 | `cinza add <./caminho> [as nome]` | Uma dependência local |
 | `cinza remove <nome ou origem>` | Tira a linha do `czm.mod`. Depois, o mesmo que `get` |
 | `cinza get` | Escolhe as versões, baixa as que faltam para o cache e grava o `czm.lock` |
@@ -532,10 +532,21 @@ dois pacotes do mesmo `czm.mod` não podem ter o mesmo nome (`as` resolve) — t
 - **O `czm.lock`.** Gerado pelo `get`, ao lado do `czm.mod` (e versionado com ele): uma linha
   `pacote <origem> <versão> <commit> sha256-<hash>` por pacote git; o hash é o do conteúdo
   baixado. Se uma tag já travada no lock passa a apontar para outro conteúdo, o `get` recusa.
+- **Os pacotes com código nativo** (seção 4.12). O `get` confere a marca `nativo` de cada linha
+  `requer` que traz um pacote com extensão (sem ela, recusa, sugerindo o `--nativo`), mostra todo o
+  código nativo do projeto, direto e transitivo, e prepara a biblioteca de cada pacote git com
+  extensão, numa pasta ao lado da dele no cache: primeiro o binário publicado no release do pacote
+  (no GitHub, `<repositório>/releases/download/<versão>/<nome>-<versão>-<plataforma>.dll` ou `.so`,
+  com a plataforma `windows-x64` ou `linux-x64`; a variável `CINZA_NATIVO_BASE` troca o começo do
+  endereço, `<base>/<versão>/<arquivo>`), baixado pelo `curl`; sem ele, a fonte do pacote (`cpp/`),
+  compilada com o compilador de C++ do sistema. O lock ganha uma linha por pacote e plataforma:
+  `nativo <origem> <versão> <plataforma> binario sha256-<hash>` (o hash do binário baixado) ou
+  `nativo <origem> <versão> <plataforma> fonte`. Um binário já travado que muda é recusado.
 - **Na compilação**, cada pacote git vem do `czm.lock` do projeto principal e do cache. É
   `ImportError`, com a sugestão de rodar `cinza get`: o pacote fora do lock, o lock com uma versão
   menor que a pedida ou de outra major, a versão fora do cache, e o conteúdo no cache diferente do
-  hash do lock.
+  hash do lock; num pacote com código nativo, também a biblioteca sem a linha `nativo` desta
+  plataforma no lock, fora do cache, ou (a baixada) diferente do hash do lock.
 
 ### Módulos nativos
 

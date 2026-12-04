@@ -2809,7 +2809,7 @@ linguagem muda. Os pontos **[decidir]** são do autor e vêm antes do código.
   > `ternario` da CIR (como o `senao`: o resultado num slot da instrução). Testes: `tests/ternario/`
   > (16, nos dois modos) e o `tests/formatador/q14_ternario`. A spec (2.4, 5.2, 5.3) e o livro
   > (a seção 3.7 nova, com a 3.8 e a 3.9 renumeradas; o capítulo 4; os apêndices A, B, C e E).
-- [ ] Q15. Extensões em C++ (decisão do autor, 2026-12-03): bibliotecas para a Cinza escritas em C++,
+- [x] Q15. Extensões em C++ (decisão do autor, 2026-12-03): bibliotecas para a Cinza escritas em C++,
   como o pybind11 faz para o Python. O desenho fica em `extensoes/DESENHO.md`. Decidido: o modelo
   dinâmico (DLL/`.so` carregada na partida); o contrato num `.cinza` (`pub extern fn ...;`, `pub
   extern class X { pub { ... } }`), que o semântico e o editor leem sem carregar código nativo; uma
@@ -2853,7 +2853,13 @@ linguagem muda. Os pontos **[decidir]** são do autor e vêm antes do código.
     > erros); `cinza ext init` e `cinza ext build` (`extensao_cmd.cpp`); o SDK no pacote
     > (`include/`); `tests/extensoes/sdk` (uma extensão em C++ pelo SDK) e o teste do fluxo `ext
     > init`/`ext build`; o capítulo 27 do livro (com as soluções), o glossário, o `INSTALAR.md`.
-  - [ ] 5. Os pacotes nativos (`czm.mod`, `czm.lock`, `cinza get`, `cinza add --nativo`).
+  - [x] 5. Os pacotes nativos (`czm.mod`, `czm.lock`, `cinza get`, `cinza add --nativo`).
+    > **Feito em 2026-12-04:** o `cinza get` confere a marca `nativo`, mostra o código nativo direto e
+    > transitivo e prepara a biblioteca de cada pacote git com extensão — o binário do release
+    > (`<nome>-<versão>-<plataforma>.dll|.so`, pelo `curl`; `CINZA_NATIVO_BASE`) ou a fonte compilada
+    > —, com as linhas `nativo ... binario sha256-...` / `... fonte` no `czm.lock`; a compilação confere
+    > a biblioteca contra o lock; `cinza add --nativo`. Testes em `tests/run_tests.py` (o add que
+    > recusa, a fonte compilada, o binário baixado, o binário adulterado). A spec 4.11, o capítulo 27.
 
 **Ordem sugerida.** Q1 primeiro: sem o núcleo fechado, o resto pode ter de ser refeito. O fuzzing
 do Q2 pode começar já, porque não depende de decisão (o autor pediu para começar por ele, em

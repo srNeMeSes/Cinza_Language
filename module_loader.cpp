@@ -131,6 +131,7 @@ long ModuleLoader::carregaProjeto(const std::string& raiz_projeto, bool do_cache
     for (size_t k = 0; k < projetos[idx].deps.size(); ++k) {
         const Dependencia d = projetos[idx].deps[k];
         fs::path raiz_dep;
+        std::string versao_git;   // Q15: a do czm.lock
         std::error_code ec;
         if (d.local) {
             raiz_dep = (pasta / caminhoUtf8(d.origem)).lexically_normal();
@@ -138,12 +139,16 @@ long ModuleLoader::carregaProjeto(const std::string& raiz_projeto, bool do_cache
                 return erroDep("a dependência '" + d.origem + "' não é um projeto: não há '" +
                                paraMostrar(raiz_dep / "czm.mod") + "'", d.linha);
         } else {
-            const std::string p = pastaGit(d, file_id);
+            const std::string p = pastaGit(d, file_id, &versao_git);
             if (p.empty()) return -1;
             raiz_dep = caminhoUtf8(p);
         }
         const long sub = carregaProjeto(textoCaminho(raiz_dep), !d.local);
         if (sub < 0) return -1;
+        if (!d.local) {   // Q15: a pasta nativa de um pacote git, no cache
+            projetos[static_cast<size_t>(sub)].origem = d.origem;
+            projetos[static_cast<size_t>(sub)].versao = versao_git;
+        }
         // Q15: o código nativo só entra com a marca 'nativo' na linha do requer (o consentimento,
         // à vista no czm.mod); a marca de um pacote cobre as dependências nativas que ele marcou
         const std::string& ext = projetos[static_cast<size_t>(sub)].nativo;
@@ -186,7 +191,7 @@ long ModuleLoader::carregaProjeto(const std::string& raiz_projeto, bool do_cache
 // Q10: uma dependência git na compilação: a versão vem do czm.lock do projeto principal (escolhida
 // pelo cinza get entre todos os pedidos), a pasta do cache do usuário, e o conteúdo precisa ter o
 // hash gravado no lock. Nada é baixado aqui: o que faltar, o cinza get resolve.
-std::string ModuleLoader::pastaGit(const Dependencia& d, int file_id) {
+std::string ModuleLoader::pastaGit(const Dependencia& d, int file_id, std::string* versao) {
     auto erro = [&](const std::string& msg) {
         diagnostics().report("ImportError", msg, {file_id, d.linha, 1});
         return std::string();
@@ -229,6 +234,7 @@ std::string ModuleLoader::pastaGit(const Dependencia& d, int file_id) {
         return erro("o conteúdo de '" + d.origem + "' " + t->versao + " no cache (" + pasta +
                     ") não confere com o hash do czm.lock: o cache foi alterado, ou a tag foi movida no "
                     "repositório; apague a pasta e rode 'cinza get'");
+    if (versao) *versao = t->versao;
     return pasta;
 }
 
@@ -393,7 +399,37 @@ long ModuleLoader::visit(const std::string& path, const std::string& display,
             for (const auto& mt : cls->pub_methods)
                 if (mt->node_kind == NodeKind::FunctionDecl) static_cast<FunctionDecl*>(mt.get())->biblioteca = ext;
         }
-        registraBiblioteca(ext, projetos[projeto].raiz);
+        const Projeto& pr = projetos[projeto];
+        if (!pr.do_cache) {
+            registraBiblioteca(ext, pr.raiz);
+            continue;
+        }
+        // Q15, fase 5: num pacote git, a biblioteca que o cinza get preparou (do release, conferida
+        // pelo hash do czm.lock; ou compilada da fonte), na pasta nativa do cache
+        const std::string arq = textoCaminho(caminhoUtf8(pacotes::pastaNativaNoCache(pr.origem, pr.versao)) /
+                                             (ext + extensaoDaBiblioteca()));
+        std::vector<pacotes::TravadoNativo> nat;
+        std::string erro_lock;
+        int linha_lock = 0;
+        pacotes::leLockNativos(projetos.front().raiz, nat, erro_lock, linha_lock);
+        const pacotes::TravadoNativo* t = nullptr;
+        for (const auto& x : nat)
+            if (x.origem == pr.origem && x.versao == pr.versao && x.plataforma == plataformaDaBiblioteca()) t = &x;
+        std::error_code ec_arq;
+        const std::string falta =
+            !t ? "o czm.lock não tem a biblioteca dela para " + plataformaDaBiblioteca()
+            : !fs::is_regular_file(caminhoUtf8(arq), ec_arq) ? "a biblioteca não está no cache (" + arq + ")"
+            : t->modo == "binario" && pacotes::hashDoArquivo(arq) != t->hash
+                ? "a biblioteca no cache (" + arq + ") não confere com o hash do czm.lock"
+                : "";
+        if (!falta.empty()) {
+            diagnostics().report("ImportError",
+                                 "o pacote '" + pr.origem + "' " + pr.versao + " tem código nativo (a extensão '" + ext +
+                                     "'), e " + falta + ": rode 'cinza get'",
+                                 s->token.loc());
+            return -1;
+        }
+        registraBiblioteca(ext, pr.raiz, arq);
     }
 
     // Imports, em profundidade
@@ -517,11 +553,23 @@ std::vector<BibliotecaNativa>& bibliotecasNativas() {
     return v;
 }
 
-void registraBiblioteca(const std::string& nome, const std::string& raiz) {
+void registraBiblioteca(const std::string& nome, const std::string& raiz, const std::string& arquivo) {
     for (const auto& b : bibliotecasNativas())
         if (b.nome == nome) return;
-    const fs::path arquivo = caminhoUtf8(raiz.empty() ? "." : raiz) / "nativo" / (nome + extensaoDaBiblioteca());
-    bibliotecasNativas().push_back({nome, textoCaminho(arquivo)});
+    if (!arquivo.empty()) {
+        bibliotecasNativas().push_back({nome, arquivo});
+        return;
+    }
+    const fs::path a = caminhoUtf8(raiz.empty() ? "." : raiz) / "nativo" / (nome + extensaoDaBiblioteca());
+    bibliotecasNativas().push_back({nome, textoCaminho(a)});
+}
+
+std::string plataformaDaBiblioteca() {
+#ifdef _WIN32
+    return "windows-x64";
+#else
+    return "linux-x64";
+#endif
 }
 
 void registraLido(const std::string& caminho, const std::string& conteudo) {

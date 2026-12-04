@@ -15,6 +15,13 @@ namespace cinza {
 //                                   (CINZA_CXX, ou c++, g++, clang++) e o SDK desta instalação
 int comandoExt(const std::vector<std::string>& args);
 
+// Compila o cpp/ de um projeto de extensão (a pasta do czm.mod) na biblioteca `saida`, com o
+// compilador de C++ do sistema e o SDK desta instalação (o ext build e o cinza get, fase 5)
+bool compilaExtensao(const std::string& raiz_projeto, const std::string& nome, const std::string& saida,
+                     std::string& erro);
+std::string plataformaAtual();         // "windows-x64" ou "linux-x64"
+std::string extensaoDaPlataforma();    // ".dll" ou ".so"
+
 }  // namespace cinza
 
 #endif

@@ -241,6 +241,23 @@ privilégios do programa, e a marca deixa essa escolha à vista no `czm.mod` —
 Um pacote que depende de outro com código nativo marca a linha dele também; quem usa o primeiro
 aceita os dois.
 
+Com um pacote git, o `cinza add` escreve a marca com `--nativo` (sem ele, recusa e diz por quê), e o
+`cinza get` mostra todo o código nativo do projeto e prepara a biblioteca:
+
+```console
+$ cinza add github.com/fulano/geo v1.2.0 --nativo
+extensão geo (github.com/fulano/geo v1.2.0): o binário de https://github.com/fulano/geo/releases/...
+código nativo (C++): geo (o projeto → github.com/fulano/geo v1.2.0)
+1 pacote(s) no czm.lock
+requer github.com/fulano/geo v1.2.0 nativo
+```
+
+O `get` procura primeiro um **binário publicado** no release do pacote — o autor anexa
+`geo-v1.2.0-windows-x64.dll` e `geo-v1.2.0-linux-x64.so` ao release da tag — e grava o hash dele no
+`czm.lock`, como faz com a fonte dos pacotes (capítulo 19). Sem o binário, ele **compila a fonte**
+do pacote (o `cpp/` dele) com o compilador de C++ do sistema, como o `cinza ext build`. Quem usa um
+pacote com binários publicados não precisa de compilador.
+
 Daí em diante, a extensão é um módulo como os outros:
 
 ```cinza
@@ -356,7 +373,8 @@ Repare em:
   (`cinza/extensao.hpp`) deduz as assinaturas dos tipos C++, e a runtime as confere na partida.
 - Uma exceção vira um erro da Cinza: um `error` do contrato pelo nome (`cz::Erro("Tipo", ...)`), ou
   um `ExtensionError`.
-- Quem usa o pacote escreve `requer ... nativo`; o executável leva a biblioteca na pasta dele.
+- Quem usa o pacote escreve `requer ... nativo` (`cinza add ... --nativo`); o `cinza get` baixa o
+  binário do release do pacote ou compila a fonte; o executável leva a biblioteca na pasta dele.
 
 ## Exercícios
 
