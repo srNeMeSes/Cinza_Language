@@ -269,7 +269,7 @@ algo existente sem pedir ou apagar uma pasta com conteúdo pela função errada 
 | `make_dir(string caminho)` | cria a pasta e as intermediárias; já existir não é erro (um arquivo com o nome é) |
 | `list_dir(string caminho) -> list<string>` | os nomes do que há na pasta, em ordem alfabética |
 | `delete_dir(string caminho)` | apaga uma pasta **vazia** |
-| `delete_tree(string caminho)` | apaga uma pasta e todo o seu conteúdo |
+| `delete_tree(string caminho)` | apaga uma pasta e todo o seu conteúdo; um link dentro dela (simbólico ou, no Windows, uma junção) é apagado sem entrar nele — o que ele aponta fica intacto —, e `delete_tree` num link apaga só o link |
 | `current_dir() -> string` | a pasta em que o programa foi executado (caminho completo) |
 | `modified(string caminho) -> i64` | o instante da última modificação (um instante de `Time`) |
 
@@ -620,10 +620,12 @@ Nome vazio ou com `=` lança `ValueError`.
 
 Roda outro programa e espera ele terminar, **sem shell**: o programa e a lista de argumentos vão
 como estão — espaços, aspas, `*`, `|`, `%PATH%` e `$HOME` não têm significado nenhum (sem injeção
-de comando, e igual em todo sistema). O programa é procurado como o sistema procura (no `PATH`;
-no Windows, antes dele, na pasta do executável em execução, na pasta atual e nas do sistema, e
-`.exe` pode ser omitido). A entrada e a saída de erro do
-programa são as do terminal; o que a Cinza já imprimiu sai antes do que ele imprimir.
+de comando, e igual em todo sistema). Um nome com pasta (`./ferramenta`, `C:/bin/x.exe`) é usado
+como está; um nome sem pasta é procurado nas pastas **absolutas** do `PATH` — no Windows, antes
+delas, na pasta do executável em execução e nas do sistema, e `.exe` pode ser omitido. A **pasta
+atual nunca entra na busca** (nem por uma entrada relativa do `PATH`, como `.`): um programa com o
+nome de outro, deixado na pasta de um projeto, não roda no lugar dele. A entrada e a saída de erro
+do programa são as do terminal; o que a Cinza já imprimiu sai antes do que ele imprimir.
 
 | Função | Descrição |
 |--------|-----------|
@@ -635,7 +637,9 @@ que cai dá um código negativo, como `-1073741819`); nos outros, de `0` a `255`
 programa foi terminado pelo sinal `n`. Programa que não existe ou não pode ser executado lança
 `IOError`; nome vazio, ou um argumento com o caractere nulo, `ValueError`. Um script `.bat` ou `.cmd`
 o Windows só roda pelo `cmd`, com as regras de shell dele — por isso é `ValueError`, e precisa ser
-pedido explicitamente: `Process.run("cmd", ["/c", "instala.bat"])`.
+pedido explicitamente: `Process.run("cmd", ["/c", "instala.bat"])`. O nome é conferido como o
+Windows o lê: `"instala.bat "` e `"instala.bat."` (pontos e espaços no fim) também são o script, e
+no Windows só rodam executáveis `.exe` e `.com`.
 
 ```
 import Process;

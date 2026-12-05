@@ -173,7 +173,7 @@ Arquivos e pastas; cada função faz a operação inteira (não há "abrir" e "f
 | `make_dir(string caminho)` | cria a pasta e as intermediárias |
 | `list_dir(string caminho) -> list<string>` | os nomes do que há na pasta, em ordem alfabética |
 | `delete_dir(string caminho)` | apaga uma pasta **vazia** |
-| `delete_tree(string caminho)` | apaga uma pasta e todo o seu conteúdo |
+| `delete_tree(string caminho)` | apaga uma pasta e todo o seu conteúdo (um link dentro dela sai sem entrar nele) |
 | `current_dir() -> string` | a pasta em que o programa foi executado (caminho completo) |
 | `modified(string caminho) -> i64` | o instante da última modificação (um instante de `Time`) |
 

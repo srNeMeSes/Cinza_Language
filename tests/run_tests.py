@@ -61,6 +61,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent.parent
@@ -933,6 +934,135 @@ def testes_do_cache(binario):
     return r
 
 
+def testes_de_integridade(binario):
+    """Revisão bruta (2026-12-04), etapa 1 (segurança e integridade), em processos de verdade:
+    o cinzac recusa uma saída que é um arquivo de entrada (item 19); um executável plantado na
+    pasta atual não roda pelo cinza get nem pelo Process (item 4); matar o cinza mata o programa e,
+    no Windows, os descendentes dele (item 3); os argumentos vão para a main como estão, inclusive
+    fora do Latin-1 e com curingas (item 20)."""
+    r = []
+    windows = os.name == "nt"
+    exe = ".exe" if windows else ""
+    cinzac = RAIZ / "llvm" / "bin" / f"cinzac{exe}"
+    amb = dict(os.environ)
+    amb.pop("NoDefaultCurrentDirectoryInExePath", None)   # o Windows padrão procura na pasta atual
+
+    def texto(b):
+        return b.decode("utf-8", "replace").replace("\r\n", "\n")
+
+    with tempfile.TemporaryDirectory(prefix="cinza_integridade_") as base:
+        base = Path(base)
+        amb["CINZA_CACHE"] = str(base / "cache")
+
+        # item 19: o principal, um módulo importado e o czm.mod (e, no Windows, o módulo com outra caixa)
+        proj = base / "saida"
+        proj.mkdir()
+        (proj / "czm.mod").write_text("projeto saida\n", encoding="utf-8")
+        (proj / "util.cinza").write_text("module util;\npub fn n() -> i32 { return 1; }\n", encoding="utf-8")
+        (proj / "main.cinza").write_text("import util;\nfn main() { print(util.n()); }\n", encoding="utf-8")
+        antes = {p.name: p.read_bytes() for p in proj.iterdir()}
+        ruins = []
+        for alvo in ["main.cinza", "util.cinza", "czm.mod"] + (["UTIL.CINZA"] if windows else []):
+            p = subprocess.run([str(cinzac), "main.cinza", "-o", alvo], cwd=proj, capture_output=True,
+                               timeout=TIMEOUT_S * 2)
+            if p.returncode == 0 or "é o arquivo de entrada" not in texto(p.stderr):
+                ruins.append(f"-o {alvo}: código {p.returncode}, {texto(p.stderr).strip()!r}")
+        intactos = all((proj / n).read_bytes() == b for n, b in antes.items())
+        r.append(("integridade/o cinzac recusa a saída sobre um arquivo de entrada (item 19)",
+                  not ruins and intactos, "; ".join(ruins) + ("" if intactos else " (um fonte mudou)")))
+
+        if CINZAC:
+            return r
+
+        # item 20: os argumentos chegam como estão (sem curingas, fora do Latin-1)
+        args_prog = base / "args"
+        args_prog.mkdir()
+        (args_prog / "a.cinza").write_text("fn main(list<string> a) { print(a); }\n", encoding="utf-8")
+        enviados = ["日本", "😀", "*", "?", "a b", "", "ação", "x\\", 'a\\"b', '"q"']
+        p = subprocess.run([str(binario), "a.cinza"] + enviados, cwd=args_prog, capture_output=True,
+                           timeout=TIMEOUT_S, env=amb)
+        esperado = "[" + ", ".join(f'"{a}"' for a in enviados) + "]\n"
+        r.append(("integridade/os argumentos chegam como estão, sem curingas (item 20)",
+                  p.returncode == 0 and texto(p.stdout) == esperado,
+                  f"código {p.returncode}, {texto(p.stdout)!r} (esperado {esperado!r}) {texto(p.stderr).strip()!r}"))
+
+        # item 4: o executável plantado na pasta atual (e, no POSIX, numa entrada relativa do PATH)
+        marca = base / "MARCA.txt"
+        get_dir, proc_dir = base / "plantado_get", base / "plantado_proc"
+        get_dir.mkdir()
+        proc_dir.mkdir()
+        amb_p = dict(amb)
+        if windows:
+            fonte = base / "plantado.cinza"
+            fonte.write_text('import Files;\nfn main() { Files.write("' + marca.as_posix() + '", "x"); }\n',
+                             encoding="utf-8")
+            c = subprocess.run([str(cinzac), str(fonte), "-o", str(get_dir / "git.exe")], capture_output=True,
+                               timeout=TIMEOUT_S * 2)
+            if c.returncode != 0:
+                return r + [("integridade/compilar o executável plantado", False, texto(c.stderr))]
+            shutil.copy(get_dir / "git.exe", proc_dir / "ferramenta_rb.exe")
+        else:
+            for pasta, nome in ((get_dir, "git"), (proc_dir, "ferramenta_rb")):
+                (pasta / nome).write_text(f"#!/bin/sh\ntouch '{marca}'\n", encoding="utf-8")
+                os.chmod(pasta / nome, 0o755)
+            amb_p["PATH"] = "." + os.pathsep + amb.get("PATH", "")
+        (get_dir / "czm.mod").write_text("projeto plantado\nrequer file:///nao/existe/repo v1.0.0\n",
+                                         encoding="utf-8")
+        p = subprocess.run([str(binario), "get"], cwd=get_dir, capture_output=True, timeout=TIMEOUT_S * 2,
+                           env=amb_p)
+        r.append(("integridade/o cinza get não roda um git plantado na pasta (item 4)", not marca.exists(),
+                  f"a marca do plantado apareceu; código {p.returncode}, {texto(p.stderr).strip()!r}"))
+        (proc_dir / "usa.cinza").write_text(
+            'import Process;\nfn main() {\n  try { print(Process.run("ferramenta_rb")); } except (IOError e) { print("IOError"); }\n}\n',
+            encoding="utf-8")
+        p = subprocess.run([str(binario), "usa.cinza"], cwd=proc_dir, capture_output=True, timeout=TIMEOUT_S,
+                           env=amb_p)
+        r.append(("integridade/o Process não roda um programa plantado na pasta (item 4)",
+                  not marca.exists() and texto(p.stdout) == "IOError\n",
+                  f"código {p.returncode}, {texto(p.stdout)!r} {texto(p.stderr).strip()!r}, marca: {marca.exists()}"))
+
+        # item 3: matar o cinza mata o programa (e, no Windows, o que o programa iniciou)
+        laco = base / "laco"
+        laco.mkdir()
+        arq_a, arq_b = laco / "a.txt", laco / "b.txt"
+        (laco / "ajudante.cinza").write_text(
+            'import Files;\nimport Time;\nfn main() {\n  while (true) { Files.append("' + arq_b.as_posix() +
+            '", "x"); Time.sleep(20); }\n}\n', encoding="utf-8")
+        c = subprocess.run([str(cinzac), "ajudante.cinza", "-o", f"ajudante_rb{exe}"], cwd=laco,
+                           capture_output=True, timeout=TIMEOUT_S * 2)
+        (laco / "principal.cinza").write_text(
+            'import Files;\nimport Process;\nimport Time;\nfn main(list<string> args) {\n'
+            '  if (args.size() > 0) { Process.run(args[0]); }\n'
+            '  while (true) { Files.append("' + arq_a.as_posix() + '", "x"); Time.sleep(20); }\n}\n',
+            encoding="utf-8")
+
+        def cresce_e_para(arquivo, extra):
+            proc = subprocess.Popen([str(binario), "principal.cinza"] + extra, cwd=laco, env=amb,
+                                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            limite = time.time() + TIMEOUT_S * 2
+            while time.time() < limite and not (arquivo.exists() and arquivo.stat().st_size > 5):
+                time.sleep(0.05)
+            comecou = arquivo.exists()
+            proc.kill()
+            proc.wait()
+            time.sleep(0.5)
+            t1 = arquivo.stat().st_size if comecou else 0
+            time.sleep(1.0)
+            t2 = arquivo.stat().st_size if comecou else 0
+            return comecou, t1 == t2, f"tamanho {t1} → {t2} depois de matar o cinza"
+
+        comecou, parou, det = cresce_e_para(arq_a, [])
+        r.append(("integridade/matar o cinza mata o programa (item 3)", comecou and parou,
+                  det if comecou else "o programa não começou"))
+        if windows and c.returncode == 0:   # no Linux o cinza vira o programa (execv): o descendente segue o Unix
+            comecou, parou, det = cresce_e_para(arq_b, [str(laco / f"ajudante_rb{exe}")])
+            r.append(("integridade/matar o cinza mata também o que o programa iniciou (item 3)", comecou and parou,
+                      det if comecou else "o ajudante não começou"))
+            if not parou:
+                subprocess.run(["taskkill", "/F", "/IM", f"ajudante_rb{exe}"], capture_output=True)
+    return r
+
+
 def compilador_c():
     """Q15: o compilador de C para a extensão de teste: CINZA_CC, ou cc, gcc, clang no PATH"""
     if os.environ.get("CINZA_CC"):
@@ -1334,7 +1464,7 @@ def roda_suite(binario, filtro):
     testes += exemplos_da_spec(filtro)
     testes += testes_do_livro(filtro)
     so_formatador = filtro and ((not CINZAC and (filtro in "formatador/" or filtro in "lsp/" or filtro in "cache/"))
-                                or filtro in "extensoes/")
+                                or filtro in "extensoes/" or filtro in "integridade/")
     if not testes and not so_formatador and not CONFERENCIAS_LIVRO:   # Q7: um apêndice só com conferências
         print(f"Nenhum teste encontrado em {DIR_TESTES} com o filtro '{filtro}'")
         return 2
@@ -1356,6 +1486,8 @@ def roda_suite(binario, filtro):
         extras_lista += testes_de_pacotes_git(binario)
     if "extensoes" in (filtro or "extensoes"):   # Q15: nos dois modos
         extras_lista += testes_de_extensoes(binario)
+    if "integridade" in (filtro or "integridade"):   # a revisão bruta, etapa 1: nos dois modos
+        extras_lista += testes_de_integridade(binario)
     if CINZAC and "tamanho" in (filtro or "tamanho"):
         extras_lista += teste_do_tamanho(binario)
     if extras_lista:

@@ -1,4 +1,7 @@
 #include "plataforma.h"
+#include <cctype>
+#include <cwctype>
+#include <system_error>
 
 // ============================================================================
 // Pedaços dependentes do sistema operacional, isolados aqui para que o
@@ -35,7 +38,10 @@ std::vector<std::string> argumentosUtf8(int argc, char* argv[]) {
     int n = 0;
     LPWSTR* w = CommandLineToArgvW(GetCommandLineW(), &n);
     std::vector<std::string> args;
-    if (!w || n != argc) {   // não deveria acontecer; fica com o que veio
+    // a linha de comando do Windows é a verdade, mesmo que o argc do CRT difira dela (um CRT que
+    // expande curingas): antes, a diferença fazia cair no argv da página de código ANSI, em que
+    // '日' é '?' — um curinga (revisão bruta, item 20)
+    if (!w || n < 1) {   // não deveria acontecer; fica com o que veio
         for (int i = 0; i < argc; ++i) args.emplace_back(argv[i]);
     } else {
         for (int i = 0; i < n; ++i) args.push_back(utf8(w[i]));
@@ -51,9 +57,23 @@ void preparaConsole() {
 }
 
 namespace {
-// Um argumento na linha de comando do Windows, com as regras do CommandLineToArgvW:
-// entre aspas, e as barras antes de uma aspa (ou do fim) dobradas
+// UTF-8 → UTF-16 direto, sem std::filesystem::path: um argumento é texto, não caminho, e a
+// conversão de caminho da libstdc++ do MinGW (com que o cinza é compilado) perdia ou derrubava
+// argumentos com caracteres de 3 e 4 bytes (revisão bruta, item 20: '日本', '😀')
+std::wstring larga(const std::string& s) {
+    if (s.empty()) return L"";
+    const int n = MultiByteToWideChar(CP_UTF8, 0, s.data(), static_cast<int>(s.size()), nullptr, 0);
+    if (n <= 0) return L"";
+    std::wstring w(static_cast<std::size_t>(n), L'\0');
+    MultiByteToWideChar(CP_UTF8, 0, s.data(), static_cast<int>(s.size()), w.data(), n);
+    return w;
+}
+
+// Um argumento na linha de comando do Windows, com as regras do CommandLineToArgvW: entre aspas
+// só quando precisa (vazio, espaço, tabulação ou aspa) — o cmd não reconhece um comando interno
+// entre aspas ("mklink") —, e então com as barras antes de uma aspa (ou do fim) dobradas
 std::wstring citado(const std::wstring& a) {
+    if (!a.empty() && a.find_first_of(L" \t\n\v\"") == std::wstring::npos) return a;
     std::wstring r = L"\"";
     std::size_t barras = 0;
     for (wchar_t c : a) {
@@ -66,14 +86,124 @@ std::wstring citado(const std::wstring& a) {
     r.append(barras * 2, L'\\');
     return r + L"\"";
 }
+
+bool ehArquivo(const std::wstring& p) {
+    const DWORD a = GetFileAttributesW(p.c_str());
+    return a != INVALID_FILE_ATTRIBUTES && !(a & FILE_ATTRIBUTE_DIRECTORY);
+}
+
+// O caminho completo, com a normalização do próprio Windows: é o nome que o CreateProcess usaria
+// ("x.bat " e "x.bat." viram "x.bat")
+std::wstring completo(const std::wstring& p) {
+    DWORD n = GetFullPathNameW(p.c_str(), 0, nullptr, nullptr);
+    if (n == 0) return p;
+    std::wstring w(n, L'\0');
+    n = GetFullPathNameW(p.c_str(), n, w.data(), nullptr);
+    w.resize(n);
+    return w;
+}
+
+std::wstring extensaoMinuscula(const std::wstring& caminho) {
+    const std::size_t barra = caminho.find_last_of(L"\\/");
+    const std::wstring nome = barra == std::wstring::npos ? caminho : caminho.substr(barra + 1);
+    const std::size_t ponto = nome.rfind(L'.');
+    std::wstring e = ponto == std::wstring::npos ? L"" : nome.substr(ponto);
+    for (wchar_t& c : e) c = static_cast<wchar_t>(towlower(c));
+    return e;
+}
+
+bool absoluto(const std::wstring& p) {
+    return (p.size() >= 3 && iswalpha(p[0]) && p[1] == L':' && (p[2] == L'\\' || p[2] == L'/')) ||
+           (p.size() >= 2 && (p[0] == L'\\' || p[0] == L'/') && (p[1] == L'\\' || p[1] == L'/'));
+}
+
+// As pastas onde se procura um programa pelo nome: a do executável em execução, as do sistema
+// e as do PATH que são caminhos absolutos — nunca a pasta atual, nem uma entrada relativa do PATH
+std::vector<std::wstring> pastasDeBusca() {
+    std::vector<std::wstring> r;
+    std::wstring exe(32768, L'\0');
+    const DWORD n = GetModuleFileNameW(nullptr, exe.data(), static_cast<DWORD>(exe.size()));
+    exe.resize(n);
+    if (const std::size_t b = exe.find_last_of(L"\\/"); b != std::wstring::npos) r.push_back(exe.substr(0, b));
+    wchar_t buf[MAX_PATH + 1];
+    if (const UINT k = GetSystemDirectoryW(buf, MAX_PATH); k > 0 && k <= MAX_PATH) r.emplace_back(buf, k);
+    if (const UINT k = GetWindowsDirectoryW(buf, MAX_PATH); k > 0 && k <= MAX_PATH) r.emplace_back(buf, k);
+    const DWORD tam = GetEnvironmentVariableW(L"PATH", nullptr, 0);
+    if (tam > 0) {
+        std::wstring path(tam, L'\0');
+        path.resize(GetEnvironmentVariableW(L"PATH", path.data(), tam));
+        std::size_t i = 0;
+        while (i <= path.size()) {
+            std::size_t f = path.find(L';', i);
+            if (f == std::wstring::npos) f = path.size();
+            std::wstring e = path.substr(i, f - i);
+            if (e.size() >= 2 && e.front() == L'"' && e.back() == L'"') e = e.substr(1, e.size() - 2);
+            if (absoluto(e)) r.push_back(e);
+            i = f + 1;
+        }
+    }
+    return r;
+}
+
+// O executável que o nome designa (o caminho completo), ou vazio, com o motivo
+std::wstring resolveExecutavel(const std::wstring& nome, Partida& motivo) {
+    motivo = Partida::NaoAchou;
+    if (nome.empty()) return L"";
+    const bool com_pasta = nome.find_first_of(L"\\/:") != std::wstring::npos;
+    const std::vector<std::wstring> pastas = com_pasta ? std::vector<std::wstring>{L""} : pastasDeBusca();
+    std::vector<std::wstring> nomes;
+    if (!extensaoMinuscula(nome).empty()) nomes.push_back(nome);
+    nomes.push_back(nome + L".exe");
+    nomes.push_back(nome + L".com");
+    for (const std::wstring& pasta : pastas)
+        for (const std::wstring& n : nomes) {
+            const std::wstring c = pasta.empty() ? n : pasta + L"\\" + n;
+            if (!ehArquivo(c)) continue;
+            const std::wstring real = completo(c);
+            const std::size_t barra = real.find_last_of(L"\\/");
+            if (real.find(L':', barra == std::wstring::npos ? 0 : barra) != std::wstring::npos) continue;   // fluxo
+            const std::wstring e = extensaoMinuscula(real);
+            if (e == L".exe" || e == L".com") {
+                motivo = Partida::Ok;
+                return real;
+            }
+            if (e == L".bat" || e == L".cmd") {
+                motivo = Partida::ScriptDoCmd;
+                return L"";
+            }
+        }
+    return L"";
+}
+
+HANDLE job_dos_filhos = nullptr;   // vinculaFilhos
 }  // namespace
 
-bool executa(const std::vector<std::string>& args, int& codigo, std::string* saida) {
+void vinculaFilhos() {
+    if (job_dos_filhos) return;
+    HANDLE j = CreateJobObjectW(nullptr, nullptr);   // não herdável: só este processo o segura
+    if (!j) return;
+    JOBOBJECT_EXTENDED_LIMIT_INFORMATION li{};
+    li.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+    if (!SetInformationJobObject(j, JobObjectExtendedLimitInformation, &li, sizeof li)) {
+        CloseHandle(j);
+        return;
+    }
+    job_dos_filhos = j;   // fecha com o processo: o Windows mata tudo o que está no job
+}
+
+int substituiProcesso(const std::vector<std::string>&) { return -1; }
+
+bool executa(const std::vector<std::string>& args, int& codigo, std::string* saida, Partida* motivo) {
+    Partida m = Partida::NaoAchou;
+    if (motivo) *motivo = m;
     if (args.empty()) return false;
-    std::wstring linha;
-    for (const auto& a : args) {
-        if (!linha.empty()) linha += L' ';
-        linha += citado(caminhoUtf8(a).wstring());
+    const std::wstring programa = resolveExecutavel(larga(args[0]), m);
+    if (motivo) *motivo = m;
+    if (programa.empty()) return false;
+    std::wstring linha = citado(programa);
+    for (std::size_t i = 1; i < args.size(); ++i) {
+        linha += L' ';
+        linha += citado(larga(args[i]));
     }
     STARTUPINFOW si{};
     si.cb = sizeof si;
@@ -88,12 +218,20 @@ bool executa(const std::vector<std::string>& args, int& codigo, std::string* sai
         si.hStdError  = GetStdHandle(STD_ERROR_HANDLE);
     }
     PROCESS_INFORMATION pi{};
-    const BOOL iniciou = CreateProcessW(nullptr, linha.data(), nullptr, nullptr, TRUE, 0, nullptr, nullptr, &si, &pi);
+    // o programa pelo caminho resolvido (lpApplicationName): o Windows não procura de novo; com o
+    // job, ele começa suspenso e entra no job antes de rodar (os filhos dele também entram)
+    const BOOL iniciou = CreateProcessW(programa.c_str(), linha.data(), nullptr, nullptr, TRUE,
+                                        job_dos_filhos ? CREATE_SUSPENDED : 0, nullptr, nullptr, &si, &pi);
     if (escrever) CloseHandle(escrever);   // senão o ReadFile nunca vê o fim
     if (!iniciou) {
         if (ler) CloseHandle(ler);
         return false;
     }
+    if (job_dos_filhos) {
+        AssignProcessToJobObject(job_dos_filhos, pi.hProcess);   // falhar (um Windows antigo) não impede rodar
+        ResumeThread(pi.hThread);
+    }
+    if (motivo) *motivo = Partida::Ok;
     if (saida) {
         char buf[65536];
         DWORD n = 0;
@@ -176,10 +314,14 @@ bool dataModificacao(const std::filesystem::path& p, std::int64_t& segundos) {
 #include <climits>
 #include <cerrno>
 #include <fcntl.h>
+#include <csignal>
 #include <pthread.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
 #include <unistd.h>
+#ifdef __linux__
+#include <sys/prctl.h>
+#endif
 
 extern char** environ;
 
@@ -191,9 +333,52 @@ std::vector<std::string> argumentosUtf8(int argc, char* argv[]) {
 
 void preparaConsole() {}
 
-bool executa(const std::vector<std::string>& args, int& codigo, std::string* saida) {
+namespace {
+bool vincula_filhos = false;   // vinculaFilhos
+
+// O programa pelo nome (itens 4 e 5 da revisão bruta): com '/', o próprio caminho; sem, as
+// pastas ABSOLUTAS do PATH (uma entrada vazia ou relativa — que o execvp leria como a pasta
+// atual — fica de fora)
+std::string resolveExecutavel(const std::string& nome) {
+    if (nome.empty()) return "";
+    if (nome.find('/') != std::string::npos) return nome;
+    const char* p = std::getenv("PATH");
+    const std::string path = p ? p : "/usr/local/bin:/usr/bin:/bin";
+    std::size_t i = 0;
+    while (i <= path.size()) {
+        std::size_t f = path.find(':', i);
+        if (f == std::string::npos) f = path.size();
+        const std::string pasta = path.substr(i, f - i);
+        i = f + 1;
+        if (pasta.empty() || pasta[0] != '/') continue;
+        const std::string c = pasta + "/" + nome;
+        struct stat st;
+        if (stat(c.c_str(), &st) == 0 && S_ISREG(st.st_mode) && access(c.c_str(), X_OK) == 0) return c;
+    }
+    return "";
+}
+}  // namespace
+
+void vinculaFilhos() { vincula_filhos = true; }
+
+int substituiProcesso(const std::vector<std::string>& args) {
+    if (args.empty()) return -1;
+    const std::string programa = resolveExecutavel(args[0]);
+    if (programa.empty()) return -1;
+    std::vector<char*> v;
+    for (const auto& a : args) v.push_back(const_cast<char*>(a.c_str()));
+    v.push_back(nullptr);
+    execv(programa.c_str(), v.data());
+    return -1;
+}
+
+bool executa(const std::vector<std::string>& args, int& codigo, std::string* saida, Partida* motivo) {
+    if (motivo) *motivo = Partida::NaoAchou;
     if (args.empty()) return false;
-    // falha do execvp: o errno volta por um pipe que o exec fecha (O_CLOEXEC) se der certo
+    const std::string programa = resolveExecutavel(args[0]);
+    if (programa.empty()) return false;
+    const pid_t pai = getpid();
+    // falha do execv: o errno volta por um pipe que o exec fecha (O_CLOEXEC) se der certo
     int aviso[2];
     if (pipe(aviso) < 0) return false;
     fcntl(aviso[0], F_SETFD, FD_CLOEXEC);
@@ -210,12 +395,17 @@ bool executa(const std::vector<std::string>& args, int& codigo, std::string* sai
     const pid_t pid = fork();
     if (pid == 0) {
         close(aviso[0]);
+#ifdef __linux__
+        // item 3: o filho morre com o pai (o cinza que o iniciou); se o pai já morreu, sai
+        if (vincula_filhos && (prctl(PR_SET_PDEATHSIG, SIGKILL) != 0 || getppid() != pai)) _exit(127);
+#endif
+        (void)pai;
         if (saida) {
             dup2(saida_fd[1], STDOUT_FILENO);
             close(saida_fd[0]);
             close(saida_fd[1]);
         }
-        execvp(v[0], v.data());
+        execv(programa.c_str(), v.data());
         const int e = errno;
         (void)!write(aviso[1], &e, sizeof e);
         _exit(127);
@@ -236,9 +426,12 @@ bool executa(const std::vector<std::string>& args, int& codigo, std::string* sai
         close(saida_fd[0]);
     }
     int estado = 0;
-    if (waitpid(pid, &estado, 0) < 0) return false;
+    pid_t w;
+    while ((w = waitpid(pid, &estado, 0)) < 0 && errno == EINTR) {}
+    if (w < 0) return false;
     if (lido == static_cast<ssize_t>(sizeof e)) return false;   // o exec falhou
     codigo = WIFEXITED(estado) ? WEXITSTATUS(estado) : 128 + WTERMSIG(estado);
+    if (motivo) *motivo = Partida::Ok;
     return true;
 }
 
@@ -321,6 +514,62 @@ std::filesystem::path caminhoUtf8(const std::string& s) {
 std::string textoCaminho(const std::filesystem::path& p) {
     const std::u8string u = p.generic_u8string();
     return std::string(u.begin(), u.end());
+}
+
+bool ehScriptDoCmd(const std::string& programa) {
+    std::string nome = programa.substr(programa.find_last_of("/\\") == std::string::npos
+                                           ? 0 : programa.find_last_of("/\\") + 1);
+    if (const std::size_t f = nome.find(':'); f != std::string::npos) nome.resize(f);   // um fluxo ::$DATA
+    while (!nome.empty() && (nome.back() == '.' || nome.back() == ' ')) nome.pop_back();
+    const std::size_t ponto = nome.rfind('.');
+    if (ponto == std::string::npos) return false;
+    std::string e = nome.substr(ponto);
+    for (char& c : e) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    return e == ".bat" || e == ".cmd";
+}
+
+void apagaArvore(const std::filesystem::path& p, std::error_code& ec) {
+    namespace fs = std::filesystem;
+    auto anota = [&](const std::error_code& e) {
+        if (e && !ec) ec = e;
+    };
+#ifdef _WIN32
+    const DWORD a = GetFileAttributesW(p.c_str());
+    if (a == INVALID_FILE_ATTRIBUTES) return;   // não existe
+    const bool pasta = (a & FILE_ATTRIBUTE_DIRECTORY) != 0;
+    auto apagaUm = [&](DWORD atributos, bool eh_pasta) {
+        // o somente leitura impede o DeleteFile e o RemoveDirectory
+        if (atributos & FILE_ATTRIBUTE_READONLY) SetFileAttributesW(p.c_str(), atributos & ~FILE_ATTRIBUTE_READONLY);
+        // uma junção ou um link de pasta é uma pasta para o RemoveDirectory, que tira só o link
+        if (!(eh_pasta ? RemoveDirectoryW(p.c_str()) : DeleteFileW(p.c_str())))
+            anota(std::error_code(static_cast<int>(GetLastError()), std::system_category()));
+    };
+    if ((a & FILE_ATTRIBUTE_REPARSE_POINT) || !pasta) {   // um link (de qualquer tipo) ou um arquivo
+        apagaUm(a, pasta);
+        return;
+    }
+#else
+    std::error_code e;
+    const fs::file_status st = fs::symlink_status(p, e);
+    if (e || st.type() == fs::file_type::not_found) return;
+    if (st.type() != fs::file_type::directory) {   // um arquivo ou um link (o link sai, o alvo fica)
+        fs::remove(p, e);
+        anota(e);
+        return;
+    }
+#endif
+    std::vector<fs::path> filhos;
+    std::error_code ei;
+    for (auto it = fs::directory_iterator(p, ei); !ei && it != fs::directory_iterator(); it.increment(ei))
+        filhos.push_back(it->path());
+    anota(ei);
+    for (const fs::path& f : filhos) apagaArvore(f, ec);
+#ifdef _WIN32
+    apagaUm(GetFileAttributesW(p.c_str()), true);
+#else
+    fs::remove(p, e);
+    anota(e);
+#endif
 }
 
 } // namespace cinza

@@ -1,0 +1,25 @@
+// Revisão bruta (2026-12-04), item 5: o Process recusa um script do cmd também pelo nome como o
+// Windows o lê — "x.bat " e "x.bat." são o x.bat, e um fluxo ::$DATA não conta —, em todo sistema.
+// Antes, "x.bat " rodava pelo cmd, e um argumento com aspas injetava um comando.
+import Files;
+import Process;
+fn main() {
+  Files.write("tests/_tmp_rb_x.bat", "@echo INJETADO_PELO_NOME");
+  list<string> nomes = ["tests/_tmp_rb_x.bat ", "tests/_tmp_rb_x.bat.", "tests/_tmp_rb_x.bat. .",
+                        "tests/_tmp_rb_x.cmd::$DATA", "TESTS/_TMP_RB_X.BAT"];
+  for (string n in nomes) {
+    try {
+      Process.run(n, ["x\"&echo INJETADO_PELO_ARGUMENTO&\""]);
+      print("rodou:", n);
+    } except (ValueError e) {
+      print("recusado");
+    }
+  }
+  Files.delete("tests/_tmp_rb_x.bat");
+}
+// expect: recusado
+// expect: recusado
+// expect: recusado
+// expect: recusado
+// expect: recusado
+// expect-not: INJETADO

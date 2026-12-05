@@ -370,14 +370,14 @@ bool baixa(const std::string& origem, const std::string& ver, std::string& commi
     }
     fs::create_directories(destino.parent_path(), ec);
     const fs::path tmp = caminhoUtf8(textoCaminho(destino) + ".baixando");
-    fs::remove_all(tmp, ec);
+    apagaArvore(tmp, ec);
     std::cout << "baixando " << origem << " " << ver << std::endl;
     std::string e;
     // sem conversão de fins de linha: o conteúdo (e o hash) é o mesmo em todo sistema
     if (!git({"-c", "core.autocrlf=false", "-c", "core.eol=lf", "-c", "advice.detachedHead=false", "clone",
               "--quiet", "--depth", "1", "--branch", ver, urlDe(origem), textoCaminho(tmp)}, nullptr, e)) {
         erro = "não foi possível baixar '" + origem + "' " + ver + ": " + e + " (a tag existe? o endereço está certo?)";
-        fs::remove_all(tmp, ec);
+        apagaArvore(tmp, ec);
         return false;
     }
     std::string saida;
@@ -390,8 +390,8 @@ bool baixa(const std::string& origem, const std::string& ver, std::string& commi
     for (auto it = fs::recursive_directory_iterator(tmp / ".git", ec); !ec && it != fs::recursive_directory_iterator();
          it.increment(ec))
         fs::permissions(it->path(), fs::perms::owner_all, fs::perm_options::add, ec);
-    fs::remove_all(tmp / ".git", ec);
-    fs::remove_all(destino, ec);
+    apagaArvore(tmp / ".git", ec);
+    apagaArvore(destino, ec);
     fs::rename(tmp, destino, ec);
     if (ec) { erro = "não foi possível gravar no cache '" + textoCaminho(destino) + "': " + ec.message(); return false; }
     std::ofstream(arquivo_commit, std::ios::binary) << commit << "\n";
@@ -603,7 +603,7 @@ int resolveEGrava(const std::string& raiz) {
             // saía duas vezes)
             if (!baixados.count(origem + "@" + e.versao)) {
                 std::error_code ec;
-                fs::remove_all(caminhoUtf8(pastaNoCache(origem, e.versao)), ec);
+                apagaArvore(caminhoUtf8(pastaNoCache(origem, e.versao)), ec);
                 fs::remove(caminhoUtf8(pastaNoCache(origem, e.versao) + ".commit"), ec);
                 if (!baixa(origem, e.versao, commit, erro, &baixados)) { std::cerr << "cinza get: " << erro << "\n"; return 1; }
                 hash = hashDaPasta(pastaNoCache(origem, e.versao));

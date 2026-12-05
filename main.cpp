@@ -317,6 +317,15 @@ static int formatar(const std::vector<std::string>& args) {
 }
 
 // A6/Q4: a pilha de 64 MB em todo sistema (plataforma.h)
+#ifdef _WIN32
+// Revisão bruta, item 20: o CRT de alguns MinGW-w64 (o do winlibs) expande curingas nos argumentos
+// ("*" virava a lista de arquivos da pasta e um "?" sem par sumia) — sem shell, um argumento vai
+// como está (spec 6.2 e 7.4), como nos programas que o cinzac gera
+extern "C" {
+int _dowildcard = 0;
+}
+#endif
+
 int main(int argc, char* argv[]) { return comPilhaGrande(principal, argc, argv); }
 
 static int principal(int argc, char* argv[]) {
@@ -328,6 +337,8 @@ static int principal(int argc, char* argv[]) {
     // UTF-8 no console e, no Windows, sem a janela de relatório de erro (P2): se o
     // processo cair, termina na hora em vez de ficar preso segurando o cinza.exe
     preparaConsole();
+    // Revisão bruta, item 3: o cinzac, o programa compilado, o git e o curl morrem com o cinza
+    vinculaFilhos();
 
     if (argc < 2) {
         printHelp();

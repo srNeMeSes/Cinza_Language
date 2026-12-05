@@ -685,11 +685,12 @@ Value filesDeleteDir(Args a) {
     return Value();
 }
 
-// delete_tree: a pasta e todo o conteúdo
+// delete_tree: a pasta e todo o conteúdo — sem atravessar links (revisão bruta, item 1): um link
+// simbólico ou uma junção do Windows sai ele mesmo, e o que ele aponta fica intacto
 Value filesDeleteTree(Args a) {
     const fs::path p = pastaExistente(a[0].asString());
     std::error_code ec;
-    fs::remove_all(p, ec);
+    apagaArvore(p, ec);
     if (ec) falhaIO("não foi possível apagar", a[0].asString());
     return Value();
 }
@@ -1900,16 +1901,18 @@ Value envAll(Args) {
     return r;
 }
 
+[[noreturn]] void scriptDoCmd(const std::string& prog, const char* fn) {
+    falha(std::string("ValueError: '") + fn + "': '" + prog + "' é um script do cmd; rode-o pelo "
+          "cmd explicitamente: Process." + fn + "(\"cmd\", [\"/c\", \"" + prog + "\"])");
+}
+
 // O programa e os argumentos, conferidos: um script .bat/.cmd o Windows roda pelo cmd,
 // com as regras de shell dele — sem shell, ele precisa ser pedido explicitamente
 std::vector<std::string> comando(Args a, const char* fn) {
     const std::string prog = a[0].asString();
     if (prog.empty()) falha(std::string("ValueError: '") + fn + "': o nome do programa está vazio");
-    std::string ext = textoCaminho(caminhoUtf8(prog).extension());
-    for (char& c : ext) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-    if (ext == ".bat" || ext == ".cmd")
-        falha(std::string("ValueError: '") + fn + "': '" + prog + "' é um script do cmd; rode-o pelo "
-              "cmd explicitamente: Process." + fn + "(\"cmd\", [\"/c\", \"" + prog + "\"])");
+    // pelo nome como o Windows o lê: "x.bat " e "x.bat." também são o x.bat (revisão bruta, item 5)
+    if (ehScriptDoCmd(prog)) scriptDoCmd(prog, fn);
     std::vector<std::string> cmd{prog};
     if (a.size() > 1)   // os argumentos são opcionais: Process.run("programa")
         for (const Value& x : a[1].asList()->elements) cmd.push_back(x.asString());
@@ -1924,7 +1927,12 @@ int roda(Args a, const char* fn, std::string* saida) {
     std::cout.flush();   // o que o programa já imprimiu sai antes do outro
     std::fflush(stdout);
     int codigo = 0;
-    if (!executa(cmd, codigo, saida)) falhaIO(std::string("'") + fn + "': não foi possível executar", cmd[0]);
+    Partida motivo = Partida::Ok;
+    if (!executa(cmd, codigo, saida, &motivo)) {
+        // o achado é um script do cmd por outro nome (um nome curto, um link): recusa como acima
+        if (motivo == Partida::ScriptDoCmd) scriptDoCmd(cmd[0], fn);
+        falhaIO(std::string("'") + fn + "': não foi possível executar", cmd[0]);
+    }
     return codigo;
 }
 

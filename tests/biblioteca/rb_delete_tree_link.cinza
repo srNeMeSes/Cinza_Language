@@ -1,0 +1,37 @@
+// Revisão bruta (2026-12-04), item 1: Files.delete_tree não atravessa links. Uma junção (Windows)
+// ou um link simbólico (Linux) dentro da árvore sai ele mesmo, e o que ele aponta fica intacto;
+// delete_tree num link apaga só o link. Antes, no Windows, a junção era seguida e o conteúdo da
+// pasta de destino — fora da árvore pedida — era apagado.
+import Env;
+import Files;
+import Process;
+import Strings;
+
+fn liga(string link, string alvo) {
+  if ((Env.get("OS") else "") == "Windows_NT") {
+    // capture: a mensagem "Junção criada" do mklink não sai na saída do teste
+    Process.capture("cmd", ["/c", "mklink", "/J", Strings.replace(link, "/", "\\"), Strings.replace(alvo, "/", "\\")]);
+  } else {
+    Process.run("ln", ["-s", Files.absolute(alvo), link]);
+  }
+}
+
+fn main() {
+  str d = "tests/_tmp_rb_links";
+  if (Files.exists(d)) { Files.delete_tree(d); }
+  Files.make_dir(d + "/alvo");
+  Files.make_dir(d + "/apagar/sub");
+  Files.write(d + "/alvo/precioso.txt", "não apague");
+  Files.write(d + "/apagar/sub/lixo.txt", "x");
+  liga(d + "/apagar/link", d + "/alvo");
+  liga(d + "/linkraiz", d + "/alvo");
+  print(Files.read(d + "/apagar/link/precioso.txt"), Files.read(d + "/linkraiz/precioso.txt"));
+  Files.delete_tree(d + "/apagar");
+  Files.delete_tree(d + "/linkraiz");
+  print(Files.exists(d + "/apagar"), Files.exists(d + "/linkraiz"), Files.list_dir(d + "/alvo"));
+  Files.delete_tree(d);
+  print(Files.exists(d));
+}
+// expect: não apague não apague
+// expect: false false ["precioso.txt"]
+// expect: false

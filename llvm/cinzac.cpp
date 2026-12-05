@@ -58,6 +58,37 @@ bool leArquivo(const std::string& nome, std::string& conteudo) {
     return true;
 }
 
+// Revisão bruta, item 19: a saída nunca é um arquivo de entrada da compilação — o principal, um
+// módulo importado, um czm.mod ou czm.lock lido, a biblioteca de uma extensão —, comparados como
+// arquivos (o mesmo arquivo por outro caminho, outra caixa no Windows, um link): o executável o
+// apagaria. `qual`: o arquivo de entrada
+bool saidaSobreEntrada(const std::string& saida, std::string& qual) {
+    std::error_code ec;
+    const std::filesystem::path s = caminhoUtf8(saida);
+    if (!std::filesystem::exists(s, ec)) return false;   // um arquivo novo não apaga nada
+    auto mesmo = [&](const std::string& c) {
+        std::error_code e;
+        return std::filesystem::equivalent(s, caminhoUtf8(c), e) && !e;
+    };
+    for (const ArquivoLido& a : arquivosLidos())
+        if (!a.sha256.empty() && mesmo(a.caminho)) {
+            qual = a.caminho;
+            return true;
+        }
+    for (const BibliotecaNativa& b : bibliotecasNativas())
+        if (mesmo(b.arquivo)) {
+            qual = b.arquivo;
+            return true;
+        }
+    return false;
+}
+
+int recusaSaida(const std::string& saida, const std::string& qual) {
+    std::cerr << "Erro: a saída '" << saida << "' é o arquivo de entrada '" << qual
+              << "' (gravar nela o apagaria): escolha outro nome com -o.\n";
+    return 1;
+}
+
 }  // namespace
 
 static int principal(int argc, char* argv[]);
@@ -68,6 +99,7 @@ int main(int argc, char* argv[]) { return comPilhaGrande(principal, argc, argv);
 static int principal(int argc, char* argv[]) {
     std::ios::sync_with_stdio(false);
     preparaConsole();
+    vinculaFilhos();   // revisão bruta, item 3: o g++ da ligação externa morre com o cinzac
     const std::vector<std::string> args = argumentosUtf8(argc, argv);
 
     std::string arquivo, saida, manifesto;
@@ -164,6 +196,7 @@ static int principal(int argc, char* argv[]) {
             return 1;
         }
         if (saida.empty()) { std::cout << emissor.textoIR(); return 0; }
+        if (std::string qual; saidaSobreEntrada(saida, qual)) return recusaSaida(saida, qual);
         std::ofstream f(caminhoUtf8(saida), std::ios::binary);
         f << emissor.textoIR();
         return f ? 0 : 1;
@@ -175,6 +208,8 @@ static int principal(int argc, char* argv[]) {
         saida = textoCaminho(caminhoUtf8(arquivo).replace_extension(""));
 #endif
     }
+    if (std::string qual; saidaSobreEntrada(saida, qual) || saidaSobreEntrada(saida + ".o", qual))
+        return recusaSaida(saida, qual);
     const std::string objeto = saida + ".o";
     std::vector<std::string> objetos;   // o segundo, com as funções enormes, se houver
     if (!emissor.emiteObjeto(objeto, objetos, erro)) {

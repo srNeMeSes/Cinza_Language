@@ -195,7 +195,8 @@ false
 
 - `make_dir` cria a pasta e as intermediárias; `list_dir` dá os nomes em ordem alfabética.
 - `delete` apaga um arquivo; `delete_dir`, uma pasta vazia; `delete_tree`, uma pasta e tudo dentro
-  dela — três funções, para o que apaga muito não ser um acidente.
+  dela — três funções, para o que apaga muito não ser um acidente. Um atalho de pasta dentro dela
+  (um link simbólico ou, no Windows, uma junção) é apagado sem entrar nele: o que ele aponta fica.
 - `join`, `name`, `extension` e `parent` só mexem no texto do caminho, sem consultar o disco, e usam
   `/` em qualquer sistema (o Windows também aceita).
 
@@ -301,6 +302,11 @@ e `*`, `|`, `>`, `$HOME` e `%PATH%` são só caracteres. Não há como um texto 
 um comando a mais (a *injeção de comando* do `system` do C e do `os.system` do Python), e o programa
 roda igual em todo sistema. O que só existe no shell — um `dir`, um pipe, um script `.bat` — se pede
 explicitamente ao shell: `Process.run("cmd", ["/c", "dir"])`.
+
+O programa é procurado nas pastas do `PATH` (no Windows, também na pasta do seu executável e nas do
+sistema), **nunca na pasta atual**: um `git.exe` deixado na pasta de um projeto baixado não roda no
+lugar do `git` de verdade. Para rodar um programa da pasta atual, diga onde ele está:
+`Process.run("./ferramenta")`.
 
 Um programa que não existe é `IOError`:
 

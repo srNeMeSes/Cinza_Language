@@ -114,14 +114,14 @@ void limpaCache(const fs::path& cache) {
         if (!e.is_directory(ec)) continue;
         if (e.path().filename().string().find(".tmp-") != std::string::npos) {
             // a pasta de uma compilação interrompida (o processo caiu no meio)
-            if (fs::last_write_time(e.path(), ec) < uma_hora_atras) fs::remove_all(e.path(), ec);
+            if (fs::last_write_time(e.path(), ec) < uma_hora_atras) apagaArvore(e.path(), ec);
             continue;
         }
         entradas.emplace_back(fs::last_write_time(e.path() / "manifesto", ec), e.path());
     }
     if (entradas.size() <= LIMITE_CACHE) return;
     std::sort(entradas.begin(), entradas.end());
-    for (std::size_t i = 0; i + LIMITE_CACHE < entradas.size(); ++i) fs::remove_all(entradas[i].second, ec);
+    for (std::size_t i = 0; i + LIMITE_CACHE < entradas.size(); ++i) apagaArvore(entradas[i].second, ec);
 }
 
 std::string sufixoAleatorio() {
@@ -163,14 +163,14 @@ int rodaPrograma(const std::string& arquivo, const std::vector<std::string>& arg
         const int r = executaProcesso({cinzac, arquivo, "-o", textoCaminho(novo), "--manifesto",
                                        textoCaminho(temp / "manifesto")});
         if (r != 0) {   // o erro de compilação já foi mostrado pelo cinzac
-            fs::remove_all(temp, ec);
+            apagaArvore(temp, ec);
             if (r < 0) {
                 std::cerr << "cinza: não foi possível executar o cinzac (" << cinzac << ")\n";
                 return 1;
             }
             return r;
         }
-        fs::remove_all(entrada, ec);
+        apagaArvore(entrada, ec);
         fs::rename(temp, entrada, ec);
         if (ec) {
             roda = novo;   // outro cinza pôs a sua no lugar ao mesmo tempo: roda esta
@@ -183,6 +183,11 @@ int rodaPrograma(const std::string& arquivo, const std::vector<std::string>& arg
     std::vector<std::string> linha{textoCaminho(roda)};
     linha.insert(linha.end(), args.begin(), args.end());
     std::cout.flush();
+    // Revisão bruta, item 3: no POSIX o cinza vira o programa (execv) — matar um é matar o outro, e
+    // os sinais do terminal chegam como chegariam ao executável. A cópia de uma corrida (abaixo)
+    // precisa ser apagada depois, então ela roda como filho (que morre com o cinza: vinculaFilhos).
+    // No Windows o programa roda como filho, num job que fecha com o cinza.
+    if (roda.parent_path().filename().string().find(".tmp-") == std::string::npos) substituiProcesso(linha);
     const int codigo = executaProcesso(linha);
     if (codigo < 0) {
         std::cerr << "cinza: não foi possível executar o programa compilado (" << textoCaminho(roda) << ")\n";
@@ -190,7 +195,7 @@ int rodaPrograma(const std::string& arquivo, const std::vector<std::string>& arg
     }
     // a cópia de uma corrida (a que não foi para o lugar) sai depois de rodar
     if (roda.parent_path().filename().string().find(".tmp-") != std::string::npos)
-        fs::remove_all(roda.parent_path(), ec);
+        apagaArvore(roda.parent_path(), ec);
     return codigo;
 }
 

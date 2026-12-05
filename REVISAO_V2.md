@@ -2709,13 +2709,21 @@ linguagem muda. Os pontos **[decidir]** são do autor e vêm antes do código.
   GitHub). Pelo menos alguns programas reais escritos por outras pessoas; os defeitos e as
   lacunas que eles mostrarem entram como itens desta seção.
 - [ ] Q9. Congelamento e 1.0. **Decisão do autor (2026-12-03): antes do congelamento, uma revisão
-  completa e bruta da linguagem inteira.** **Decisão do autor (2026-11-19): o congelamento só acontece
+  completa e bruta da linguagem inteira.** (Feita em 2026-12-04: a seção R, com a rodada de
+  estabilização em cinco etapas.) **Decisão do autor (2026-11-19): o congelamento só acontece
   depois de as classes genéricas (Q1a) estarem implementadas de forma segura e consistente.**
   Depois disso: um período sem mudança incompatível (a candidata a 1.0); a política de compatibilidade da 1.x escrita na spec — o que é estável (sintaxe, tipos,
   semântica, biblioteca) e o que não é (o texto das mensagens, o desempenho, a CIR); a regra "sem compatibilidade com versões antigas" sai do CLAUDE.md e da memória do
   projeto; a tag `v1.0.0` e as notas da versão.
 - [ ] Q12. Tamanho do executável do `cinzac` (registrado em 2026-11-29, a pedido do autor, para
-  revisar no futuro). **A prioridade é o passo 1.**
+  revisar no futuro). **A prioridade é o passo 1.** **Decidido em 2026-12-04: os passos 2 e 3 ficam
+  para depois da 1.0, se houver demanda.** Pelo mapa da ligação, o "olá, mundo" (1,15 MB) tem
+  ~390 KB da biblioteca padrão e da ponte das extensões (o passo 2) e ~200 KB dos locales e do
+  iostream (o passo 3); o resto (a formatação dos números, o demangler do C++, o núcleo da runtime)
+  fica de todo jeito. O ganho é pequeno, e o risco cai no que acabou de estabilizar (as chamadas das
+  extensões do Q15 usam o caminho das nativas; toda a saída passa pelo `std::cout`). O tamanho não
+  entra na promessa de estabilidade (Q9): pode cair em qualquer 1.x, e a revisão bruta da linguagem,
+  que tem prazo (o congelamento), vem antes.
   > **O que se mediu** (Windows, `cinzac 0.6`): o "olá, mundo" (`fn main() { print("ola, mundo!"); }`)
   > dá 2,35 MB, com ou sem `-O2`; o `tarefas` do capítulo 18 do livro (89 linhas em quatro módulos),
   > 2,36 MB. É um **custo fixo**, que não cresce com o programa. As seções: código (`.text`) 1,13 MB,
@@ -2902,6 +2910,118 @@ ao passar o mouse, ir para a definição e completar nomes no servidor de lingua
    de 13 (a lista acima está cumprida; o que sobrou está anotado no Q11).
 
 ---
+
+## R. Revisão bruta antes do congelamento (2026-12-04)
+
+Pedida pelo autor antes do Q9 ("uma revisão completa e bruta da linguagem inteira"): uma auditoria
+— a spec inteira contra ~200 programas de sonda, a suíte com ASan e UBSan, o fuzzer (`tests/fuzz`,
+1200 s, semente 20261204: 2333 mutantes, 25 no diferencial `-O0`×`-O2`, 0 defeitos), medidas de
+desempenho e testes de segurança no Windows; o Linux só pela leitura do código. Achou 35 problemas
+e 3 suspeitas. **Decisão do autor (2026-12-05): uma rodada de estabilização, sem recursos novos**, em
+cinco etapas: (1) segurança e integridade; (2) correção semântica e estabilidade; (3) desempenho;
+(4) arquitetura e ecossistema; (5) qualidade e congelamento (versão, documentação, CI, e a auditoria
+de novo nos dois sistemas). Cada correção com o seu teste; a etapa só fecha com a suíte, o ASan/UBSan
+e as sondas de comportamento no Windows e no Linux sem falhas sem explicação.
+
+**Decisões do autor (2026-12-05)** para os pontos de linguagem que a revisão levantou:
+1. **UTF-8 inválido é rejeitado** nas fronteiras de entrada (o léxico, `Files`, `input`, `Process`,
+   `Env`, os argumentos), sem troca silenciosa por U+FFFD; e a biblioteca ganha a conversão
+   explícita de Windows-1252 e ISO-8859-1 (os bytes do `Files.read_bytes` → texto).
+2. **Tipo privado em assinatura `pub` é proibido** — parâmetro, retorno, campo público, também
+   dentro de um tipo genérico (`list<Segredo>`).
+3. **Chave repetida na construção de um dict é erro**: `SemanticError` quando se vê na compilação,
+   erro de execução quando só aparece rodando; gravar depois numa chave existente continua valendo.
+4. **Texto dentro de coleções é escapado** na forma textual (`["Olá\nMundo"]`, aspas e barras
+   escapadas), para a representação ser inequívoca; o texto sozinho continua como é.
+5. **`StackOverflowError` aponta a chamada** que estourou a profundidade (a declaração da função
+   pode aparecer como informação a mais).
+6. **Nenhuma estrutura nova (fila) agora**: documentar que `l.remove(0)` é O(n).
+Reconfirmado: a Cinza não terá sobrecarga de operadores.
+
+**Os problemas, por criticidade** (o número é o da revisão; [x] corrigido, com teste):
+
+Crítico
+- [x] 1. `Files.delete_tree` atravessava junções NTFS e apagava o conteúdo da pasta de destino, fora
+  da árvore pedida. **Etapa 1:** `apagaArvore` (plataforma.cpp) apaga um link (qualquer ponto de
+  reparse; no POSIX, o link simbólico) sem entrar nele, também a raiz, e tira o somente leitura; o
+  `cinza` (cache, pacotes) usa a mesma função. Teste: `tests/biblioteca/rb_delete_tree_link.cinza`.
+
+Alto
+- [ ] 2. Struct que contém a si mesmo (por uma lista ou um dict): `print` cai com "memória
+  insuficiente"; `==` (até `a == a`) não termina. Visitados no `print`; pares visitados e atalho de
+  identidade no `==`. (etapa 2)
+- [x] 3. Matar o `cinza` deixava o programa compilado (e o que ele iniciou) rodando, órfão.
+  **Etapa 1:** `vinculaFilhos` — no Windows, um Job Object que fecha com o `cinza`/`cinzac` (mata os
+  descendentes); no Linux o `cinza` vira o programa (`execv`), e os outros filhos têm
+  `PR_SET_PDEATHSIG`. Teste: `integridade/matar o cinza...` (o descendente, no Windows).
+- [x] 4. O `cinza get` rodava um `git.exe`/`curl.exe` plantado na pasta atual (e o `Process`, um
+  programa plantado). **Etapa 1:** toda execução de processo passa por `executa`, que resolve o
+  executável sem a pasta atual (nem entradas relativas do `PATH`) e o passa pelo caminho completo
+  (`lpApplicationName`). Spec 6.2 e capítulo 20 atualizados. Testes: `integridade/...plantado...`.
+- [x] 5. O `Process` rodava um `.bat` com espaço ou ponto no fim do nome (`"x.bat "`), pelo `cmd`, com
+  injeção de comando por um argumento com aspas. **Etapa 1:** o nome é conferido como o Windows o lê
+  (`ehScriptDoCmd`), e o executável achado precisa ser `.exe`/`.com`. Teste:
+  `tests/biblioteca/rb_process_script_cmd.cinza`.
+- [ ] 6. O servidor de linguagem acusa "Função 'main' não encontrada" em todo arquivo de módulo
+  aberto no editor. (etapa 2)
+- [ ] 7. `s[i]` num texto com acento é O(i): percorrer é quadrático (80 mil caracteres: 12,9 s). (etapa 3)
+- [ ] 8. Toda fatia de texto é O(texto inteiro), mesmo em ASCII. (etapa 3)
+- [ ] 9. A distribuição de uma extensão é de um arquivo só (o desenho, §7.1, fala em `.zip`): uma
+  biblioteca com dependências (libtorch) não chega ao programa. Desenho próprio: manifesto das
+  dependências nativas, pacote por plataforma, integridade, carga de todos os componentes. (etapa 4)
+
+Médio
+- [ ] 10. Texto que não é UTF-8 válido entra em `string` (léxico, `Files`, `input`...). (etapa 2;
+  decisão 1)
+- [ ] 11. No Windows o `import` acha o arquivo sem conferir a caixa, e a mensagem sugere a correção
+  que quebra no Linux. (etapa 2)
+- [ ] 12. Ler um dict pela extensão é O(n²) (`dict_item` anda do começo). (etapa 3)
+- [ ] 13. Classe genérica com `-> No[No[T]]`: "Tipo desconhecido 'No[i32]'" no lugar do erro de
+  "encadeadas demais". (etapa 2)
+- [ ] 14. `l.remove(0)` move elemento a elemento (100 mil: 34 s); continua O(n) por chamada (decisão
+  6: documentar). (etapa 3)
+- [ ] 15. O CI não roda o ASan/UBSan nem o `make test-vscode`. (etapa 5)
+- [ ] 16. Tipo privado em assinatura `pub` (decisão 2) e nomes de tipo de módulo sem o módulo nas
+  mensagens e no `type`/`print` ("declarado 'Segredo', mas atribuído 'Segredo'"). (etapa 2 e 4)
+- [ ] 17. Corrida no cache do `cinza` na primeira compilação (uma de 12 execuções simultâneas falha).
+  (etapa 2)
+- [ ] 18. A linguagem mudou depois da tag `v0.9.0` e a versão continua 0.9.0; o desenho das
+  extensões usa `cinza 0.10`. (etapa 5)
+- [x] 19. `cinzac p.cinza -o p.cinza` gravava o executável por cima do fonte (elevado a alto pela
+  revisão). **Etapa 1:** a saída (e o `.o` dela) não pode ser nenhum arquivo de entrada da compilação —
+  o principal, um módulo, um `czm.mod`/`czm.lock` lido, a biblioteca de uma extensão —, comparados como
+  arquivos (outra caixa, outro caminho). Teste: `integridade/o cinzac recusa...`.
+- [x] 20. O `cinza` perdia (ou derrubava com `terminate`) argumentos fora do Latin-1 e expandia
+  curingas (`*` virava a lista de arquivos; `?` sumia): o CRT do MinGW-w64 do winlibs expande
+  curingas, e a diferença no `argc` fazia o `argumentosUtf8` cair no `argv` ANSI. **Etapa 1:**
+  `_dowildcard = 0` no `cinza`, a linha de comando do Windows como a verdade, a conversão de texto
+  sem `std::filesystem::path`, e a citação só quando precisa (o `cmd` não reconhecia `"mklink"`).
+  Teste: `integridade/os argumentos chegam como estão...`.
+
+Baixo
+- [ ] 21. Chave repetida em tempo de execução num literal de dict fica com o último valor (decisão 3).
+- [ ] 22. Texto dentro de coleções sem escape no `print` (decisão 4).
+- [ ] 23. `git clone` sem `--` antes da URL (endurecimento).
+- [ ] 24. O desenho das extensões (§4.8) diz que a runtime de depuração confere a thread; não confere.
+- [ ] 25. Cada chamada `extern` aloca várias vezes (custo fixo alto em laço).
+- [ ] 26. O servidor de linguagem cai com um `Content-Length` inválido ou enorme; o leitor JSON dele
+  não limita a profundidade nem valida pares substitutos.
+- [ ] 27. `s += "x"` em laço é quadrático (documentar o `Strings.join`).
+- [ ] 28. Documentação atrasada: spec 1.6 (o `?` do ternário), 7.4 (os subcomandos), comentários do
+  `VM::fail`.
+- [ ] 29. Mensagens: índice negativo diferente na leitura e na escrita; a entrada inteira dentro da
+  mensagem (um padrão de 100 KB); o `Json.as_f64` cita o `cast` interno.
+- [ ] 30. `StackOverflowError` aponta a declaração da função (decisão 5).
+- [ ] 31. Interpolação: um texto dentro de `{...}` precisa de aspas escapadas, e a mensagem sem elas
+  confunde.
+- [ ] 32. `cinza init` numa pasta de nome inválido cria o `czm.mod` sem `projeto`, sem aviso.
+- [ ] 33. Git Bash passa "?" para nomes CJK (é do shell): nota no `INSTALAR.md`.
+- [ ] 34. VS Code: `cinza.caminho` aceito de qualquer escopo (endurecimento; o Workspace Trust mitiga).
+- [ ] 35. Limite de 1024 funções e métodos por extensão, documentado só no desenho.
+
+Suspeitas: S1, uma execução presa >120 s na corrida do cache (não reproduziu); S2, o servidor de
+linguagem reanalisa o projeto inteiro a cada tecla; S3, `size()` acima de 2³¹ convertido para `i32`
+sem conferência.
 
 ## Registro de decisões
 

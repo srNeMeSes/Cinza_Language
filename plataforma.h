@@ -25,14 +25,46 @@ bool ambienteUtf8(const char* nome, std::string& valor);
 // Usado pelo cinza e pelos programas gerados pelo cinzac (cz_inicio).
 void preparaConsole();
 
-// Roda um programa (args[0], procurado no PATH) com os argumentos, sem shell, esperando o
-// fim; devolve o código de saída, ou -1 se não conseguiu iniciar. Argumentos em UTF-8.
+// Por que um programa não iniciou (executa)
+enum class Partida { Ok, NaoAchou, ScriptDoCmd };
+
+// Roda um programa (args[0]) com os argumentos, sem shell, esperando o fim; devolve o código de
+// saída, ou -1 se não conseguiu iniciar. Argumentos em UTF-8.
+//
+// Revisão bruta (2026-12-04), itens 4 e 5 — toda execução de processo passa por aqui, com uma
+// regra só: um nome sem pasta é procurado na pasta do executável em execução, nas do sistema
+// (Windows) e nas pastas ABSOLUTAS do PATH — nunca na pasta atual (um git.exe plantado num
+// projeto não roda). No Windows o executável achado é conferido pelo nome que o próprio Windows
+// usa (sem os pontos e espaços do fim, sem fluxos ::$DATA): só .exe e .com rodam; um .bat/.cmd
+// (que o Windows passaria ao cmd, com as regras de shell dele) não roda.
 int executaProcesso(const std::vector<std::string>& args);
 
 // O mesmo, com o código em `codigo` (no POSIX, morto por um sinal: 128 + o sinal) e false
-// só se não conseguiu iniciar o programa. Com `saida`, a saída padrão dele vem para ela, em
-// bytes (a entrada e a saída de erro continuam as do terminal). Usado por Process (Q3).
-bool executa(const std::vector<std::string>& args, int& codigo, std::string* saida = nullptr);
+// só se não conseguiu iniciar o programa (o motivo em `motivo`). Com `saida`, a saída padrão
+// dele vem para ela, em bytes (a entrada e a saída de erro continuam as do terminal). Usado por
+// Process (Q3).
+bool executa(const std::vector<std::string>& args, int& codigo, std::string* saida = nullptr,
+             Partida* motivo = nullptr);
+
+// Um script do cmd (.bat ou .cmd), pelo nome como o Windows o lê (pontos e espaços do fim e um
+// fluxo ::$DATA não contam): o Process o recusa em todo sistema (spec 6.2)
+bool ehScriptDoCmd(const std::string& programa);
+
+// Revisão bruta, item 3: os processos que este processo iniciar morrem com ele, também os
+// descendentes deles (no Windows, um Job Object que fecha com o processo; no Linux, o filho
+// recebe SIGKILL quando o pai morre). Chamado no começo do cinza e do cinzac — não nos programas
+// gerados (o Process de um programa segue as regras do sistema).
+void vinculaFilhos();
+
+// No POSIX: troca este processo pelo programa (execv), sem voltar — o cinza vira o programa, e
+// matar um é matar o outro. Volta (com -1) só se não conseguiu; no Windows não existe (-1).
+int substituiProcesso(const std::vector<std::string>& args);
+
+// Revisão bruta, item 1: apaga o caminho e, se for uma pasta, todo o conteúdo — sem atravessar
+// links: um link simbólico ou, no Windows, uma junção (qualquer ponto de reparse) é apagado ele
+// mesmo, e o que ele aponta fica intacto. Arquivos somente leitura também saem. Um caminho que
+// não existe não é erro; o primeiro erro fica em `ec` (e o resto continua sendo apagado).
+void apagaArvore(const std::filesystem::path& p, std::error_code& ec);
 
 // Todas as variáveis de ambiente, (nome, valor) em UTF-8 (Env.all)
 std::vector<std::pair<std::string, std::string>> ambienteTodo();
