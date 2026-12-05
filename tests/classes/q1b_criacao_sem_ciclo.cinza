@@ -29,4 +29,4 @@ fn main() {
   try { Ciclo c = new Ciclo(); } except (StackOverflowError e) { print(e.message); }
 }
 // expect: 3 folha
-// expect: profundidade máxima de chamadas (2000) excedida ao chamar 'cria'
+// expect: profundidade máxima de chamadas (2000) excedida ao chamar 'cria' (declarada em tests/classes/q1b_criacao_sem_ciclo.cinza:20)

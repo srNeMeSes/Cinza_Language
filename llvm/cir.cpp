@@ -35,7 +35,7 @@ const InfoRt& infoRt(Rt r) {
         {"cz_metodo1",           T::Valor, {T::I32, T::Valor, T::Valor}, true},
         {"cz_metodo2",           T::Valor, {T::I32, T::Valor, T::Valor, T::Valor}, true},
         {"cz_lista_nova",        T::Lista, {}, false, true},
-        {"cz_dict_novo",         T::Dict,  {}, false, true},
+        {"cz_dict_novo",         T::Dict,  {}, true, true},   // decisão 3: chave repetida falha
         {"cz_par_novo",          T::Par,   {T::Valor, T::Valor}, false},
         {"cz_par_campo",         T::Valor, {T::Valor, T::I32}, false},
         {"cz_igual",             T::Bool,  {T::Valor, T::Valor}, false},

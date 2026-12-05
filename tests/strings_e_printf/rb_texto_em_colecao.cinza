@@ -1,0 +1,15 @@
+// Revisão bruta (2026-12-05), decisão 4: um texto dentro de uma coleção sai entre aspas e escapado,
+// para a forma ser inequívoca; o texto sozinho continua como é.
+import Strings;
+fn main() {
+  list<string> l = ["a\"b", "c\nd", "e\\f", "t\tx", "r\rx", Strings.chr(1), "ação"];
+  print(l);
+  print({{"k\"", "v"}}, {"q\"", 1});
+  print("a\"b", l.size());
+  string s = format("{l[0]} {l}");
+  print(s);
+}
+// expect: ["a\"b", "c\nd", "e\\f", "t\tx", "r\rx", "\u0001", "ação"]
+// expect: {"k\"": "v"} {"q\"", 1}
+// expect: a"b 7
+// expect: a"b ["a\"b", "c\nd", "e\\f", "t\tx", "r\rx", "\u0001", "ação"]

@@ -159,7 +159,14 @@ extern "C" CzObjeto* cz_args() noexcept {
     CzObjeto* r = nullptr;
     fronteira([&] {   // como o cinza: o que vem depois do arquivo (aqui, depois do executável)
         std::vector<Value> elems;
-        for (std::size_t i = 1; i < argumentos.size(); ++i) elems.emplace_back(argumentos[i]);
+        for (std::size_t i = 1; i < argumentos.size(); ++i) {
+            // revisão bruta, decisão 1: o texto que entra é UTF-8 válido (no Linux, um argumento
+            // pode ter bytes de outra codificação)
+            if (utf8::primeiroInvalido(argumentos[i]) != std::string::npos)
+                throw RuntimeError("ValueError: o argumento " + std::to_string(i) + " do programa não é texto "
+                                   "UTF-8 válido");
+            elems.emplace_back(argumentos[i]);
+        }
         r = makeList(std::move(elems)).entrega().u.obj;
     });
     return r;
@@ -409,11 +416,17 @@ extern "C" void cz_falha_passo(const CzPos* p) noexcept {
 }
 
 extern "C" void cz_estouro(const CzFuncao* f) noexcept {
-    fronteira([&] {   // na posição da declaração chamada
-        throw RuntimeError("StackOverflowError",
-                           "profundidade máxima de chamadas (" + std::to_string(CZ_PROFUNDIDADE) +
-                               ") excedida ao chamar '" + f->nome + "'",
-                           f->linha, f->coluna, f->arquivo);
+    // Revisão bruta, decisão 5: o erro aponta a CHAMADA que passou do limite — a posição em
+    // andamento no quadro de quem chama (o topo da sombra da pilha; o da função chamada ainda não
+    // entrou) —, e a declaração vai na mensagem, como informação a mais
+    const CzPos* chamada = cz_exec.prof > 0 ? cz_exec.quadros[cz_exec.prof - 1].pos : nullptr;
+    fronteira([&] {
+        const std::string msg = "profundidade máxima de chamadas (" + std::to_string(CZ_PROFUNDIDADE) +
+                                ") excedida ao chamar '" + f->nome + "' (declarada em " +
+                                formatPosition({f->arquivo, f->linha, 0}) + ")";
+        if (chamada && chamada->linha)
+            throw RuntimeError("StackOverflowError", msg, chamada->linha, chamada->coluna, chamada->arquivo);
+        throw RuntimeError("StackOverflowError", msg, f->linha, f->coluna, f->arquivo);
     });
 }
 
@@ -626,14 +639,24 @@ extern "C" CzObjeto* cz_lista_nova(const CzValor* elems, std::uint64_t n) noexce
     return r;
 }
 
-extern "C" CzObjeto* cz_dict_novo(const CzValor* kv, std::uint64_t n) noexcept {
+extern "C" CzObjeto* cz_dict_novo(const CzValor* kv, std::uint64_t n, const CzPos* p) noexcept {
     CzObjeto* r = nullptr;
-    fronteira([&] {   // como o NEWDICT: na ordem, a última chave repetida vence
+    fronteira([&] {
         Value d = makeDict();
         auto& entries = d.asDict()->entries;
-        for (std::uint64_t i = 0; i + 1 < n; i += 2) entries.poe(elemento(kv[i]), elemento(kv[i + 1]));
+        // Revisão bruta, decisão 3: cada chave entra uma vez na construção — uma repetida que só
+        // aparece rodando (a das variáveis) é ValueError, como a repetida literal é SemanticError;
+        // antes, a última vencia em silêncio. Gravar depois numa chave que existe continua valendo
+        for (std::uint64_t i = 0; i + 1 < n; i += 2) {
+            const Value k = elemento(kv[i]);
+            if (!entries.insereSeNova(k, elemento(kv[i + 1])))
+                throw RuntimeError("ValueError: chave " + (k.kind() == Value::Kind::STRING ? "'" + k.asString() + "'"
+                                                                                           : k.toString()) +
+                                   " repetida no literal de dicionário: cada chave entra uma vez (para trocar o "
+                                   "valor de uma chave, grave depois: d[k] = v)");
+        }
         r = d.entrega().u.obj;
-    });
+    }, p);
     return r;
 }
 

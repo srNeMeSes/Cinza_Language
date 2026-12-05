@@ -1,0 +1,5 @@
+// Revisão bruta (2026-12-05), decisão 2: uma assinatura pub não expõe um tipo privado do módulo.
+// Antes, m.da() devolvia um Segredo (privado) que quem importa usava (campos, ==) sem poder nomear.
+import modulos.rb_privado;
+fn main() { }
+// expect-error: O tipo 'Segredo' é privado no módulo, e a função 'da' é pub

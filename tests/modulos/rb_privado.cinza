@@ -1,0 +1,3 @@
+module modulos.rb_privado;   // Módulo auxiliar do rb_tipo_privado_pub: um tipo privado numa assinatura pub.
+struct Segredo { i32 x = 42; }
+pub fn da() -> Segredo { return new Segredo(); }

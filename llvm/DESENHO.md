@@ -612,8 +612,8 @@ igual nos dois backends. O código nativo conta como a CVM.
 typedef struct CzQuadro { const CzFuncao* f; const CzPos* pos; } CzQuadro;
 ```
 
-- **`entra f`:** se `prof == 2000`, lança `StackOverflowError` com a posição da declaração de
-  `f` (como a CVM); senão `quadros[prof++] = {f, posição da declaração}`.
+- **`entra f`:** se `prof == 2000`, lança `StackOverflowError` na posição da chamada em andamento
+  no quadro do topo (a revisão bruta, decisão 5; a declaração de `f` vai na mensagem); senão `quadros[prof++] = {f, posição da declaração}`.
 - **`pos p`:** antes de cada operação que pode falhar, grava a posição atual (um ponteiro para
   uma tabela constante `{arquivo, linha, coluna}`) no quadro do topo.
 - **`sai`:** `prof--`, em toda saída (normal ou por erro).
@@ -637,8 +637,8 @@ ficar sem gravação:
 - a função de inicialização dos `const` não entra na sombra (é oculta, como na CVM): um erro nela
   sai sem trace.
 
-O teste `prof >= 2000` fica no prólogo da função chamada, com a posição da declaração dela no
-erro, como a CVM.
+O teste `prof >= 2000` fica no prólogo da função chamada; o erro aponta a chamada (a posição em
+andamento no quadro de quem chama), e a declaração da função vai na mensagem (decisão 5, 2026-12-05).
 
 ### 6.3 A pilha física
 

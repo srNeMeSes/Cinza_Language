@@ -278,8 +278,8 @@ fn main() {
 ```
 
 ```erro
-conta.cinza:1:1: StackOverflowError: profundidade máxima de chamadas (2000) excedida ao chamar 'conta'
-    em conta (conta.cinza:1)
+conta.cinza:5:14: StackOverflowError: profundidade máxima de chamadas (2000) excedida ao chamar 'conta' (declarada em conta.cinza:1)
+    em conta (conta.cinza:5)
     em conta (conta.cinza:5)
     em conta (conta.cinza:5)
     em conta (conta.cinza:5)
@@ -295,8 +295,9 @@ conta.cinza:1:1: StackOverflowError: profundidade máxima de chamadas (2000) exc
 
 Três coisas para ler nessa mensagem:
 
-- A posição (`conta.cinza:1:1`) é a da **função chamada** — a chamada que passaria do limite é a
-  que começaria `conta` mais uma vez.
+- A posição (`conta.cinza:5:14`) é a da **chamada** que passaria do limite — a que começaria
+  `conta` mais uma vez —, e a declaração da função vem no fim da mensagem (`declarada em
+  conta.cinza:1`).
 - Um stack trace muito fundo mostra as **10 chamadas mais internas**, uma linha com quantas foram
   omitidas e a **mais externa**: o começo e o fim do caminho, que é o que importa para achar o
   problema.

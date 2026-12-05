@@ -187,6 +187,10 @@ void analisa(const std::string& uri) {
             for (auto& m : carregador.ordered())
                 unidades.push_back(ModuleUnit{m.program.get(), m.prefix, m.imports, m.native});
             SemanticAnalyzer analisador;
+            // item 6: um arquivo que declara `module` é um módulo (importado por outros), não um
+            // programa: sem a exigência da main (o principal do projeto não precisa declarar)
+            analisador.exige_main = carregador.ordered().empty() ||
+                                    carregador.ordered().back().program->module_path.empty();
             try {
                 analisador.analyze(unidades);
             } catch (const SemanticError& e) {

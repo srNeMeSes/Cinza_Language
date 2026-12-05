@@ -2936,6 +2936,8 @@ e as sondas de comportamento no Windows e no Linux sem falhas sem explicação.
 5. **`StackOverflowError` aponta a chamada** que estourou a profundidade (a declaração da função
    pode aparecer como informação a mais).
 6. **Nenhuma estrutura nova (fila) agora**: documentar que `l.remove(0)` é O(n).
+7. **Os nomes de tipo de um módulo saem qualificados** (`m.Segredo`) no `type`, no `print` e nas
+   mensagens, também dentro de genéricos (item 16; a implementação é da etapa 4).
 Reconfirmado: a Cinza não terá sobrecarga de operadores.
 
 **Os problemas, por criticidade** (o número é o da revisão; [x] corrigido, com teste):
@@ -2947,9 +2949,11 @@ Crítico
   `cinza` (cache, pacotes) usa a mesma função. Teste: `tests/biblioteca/rb_delete_tree_link.cinza`.
 
 Alto
-- [ ] 2. Struct que contém a si mesmo (por uma lista ou um dict): `print` cai com "memória
-  insuficiente"; `==` (até `a == a`) não termina. Visitados no `print`; pares visitados e atalho de
-  identidade no `==`. (etapa 2)
+- [x] 2. Struct que contém a si mesmo (por uma lista ou um dict): `print` caía com "memória
+  insuficiente"; `==` (até `a == a`) não terminava. **Etapa 2:** a forma textual guarda as listas e os
+  dicts em escrita (o que reaparece sai `[...]`/`{...}`); a igualdade tem o atalho de identidade e os
+  pares de listas/dicts já em comparação (um par que volta é igual). Spec 5.4. Teste:
+  `tests/execucao/rb_struct_ciclico.cinza`.
 - [x] 3. Matar o `cinza` deixava o programa compilado (e o que ele iniciou) rodando, órfão.
   **Etapa 1:** `vinculaFilhos` — no Windows, um Job Object que fecha com o `cinza`/`cinzac` (mata os
   descendentes); no Linux o `cinza` vira o programa (`execv`), e os outros filhos têm
@@ -2962,8 +2966,9 @@ Alto
   injeção de comando por um argumento com aspas. **Etapa 1:** o nome é conferido como o Windows o lê
   (`ehScriptDoCmd`), e o executável achado precisa ser `.exe`/`.com`. Teste:
   `tests/biblioteca/rb_process_script_cmd.cinza`.
-- [ ] 6. O servidor de linguagem acusa "Função 'main' não encontrada" em todo arquivo de módulo
-  aberto no editor. (etapa 2)
+- [x] 6. O servidor de linguagem acusava "Função 'main' não encontrada" em todo arquivo de módulo
+  aberto no editor. **Etapa 2:** um arquivo com `module` é analisado sem exigir a `main`
+  (`SemanticAnalyzer::exige_main`). Teste: `lsp/um módulo aberto não pede a main...`.
 - [ ] 7. `s[i]` num texto com acento é O(i): percorrer é quadrático (80 mil caracteres: 12,9 s). (etapa 3)
 - [ ] 8. Toda fatia de texto é O(texto inteiro), mesmo em ASCII. (etapa 3)
 - [ ] 9. A distribuição de uma extensão é de um arquivo só (o desenho, §7.1, fala em `.zip`): uma
@@ -2971,20 +2976,35 @@ Alto
   dependências nativas, pacote por plataforma, integridade, carga de todos os componentes. (etapa 4)
 
 Médio
-- [ ] 10. Texto que não é UTF-8 válido entra em `string` (léxico, `Files`, `input`...). (etapa 2;
-  decisão 1)
-- [ ] 11. No Windows o `import` acha o arquivo sem conferir a caixa, e a mensagem sugere a correção
-  que quebra no Linux. (etapa 2)
+- [x] 10. Texto que não é UTF-8 válido entrava em `string`. **Etapa 2 (decisão 1):** o léxico (erro
+  léxico na posição do byte), `Files.read`/`lines`/`list_dir`, `input`, `Process.capture`, `Env` e os
+  argumentos da `main` conferem e lançam `ValueError`; a conversão explícita é
+  `Convert.from_bytes(bytes, codificacao)` e `Convert.to_bytes(s, codificacao)`, com `"utf-8"`,
+  `"windows-1252"` e `"iso-8859-1"` (os nomes das duas funções foram escolha da revisão). Spec 1.1, 6.2
+  e 7.1; apêndice D. Testes: `tests/biblioteca/rb_utf8_entrada.cinza` e `integridade/...UTF-8...`.
+- [x] 11. No Windows o `import` achava o arquivo sem conferir a caixa, e a mensagem sugeria a correção
+  que quebrava no Linux. **Etapa 2:** o `resolve` procura cada trecho com a caixa exata nos dois
+  sistemas; com outra caixa, o erro diz o nome do arquivo. Teste: `tests/importacao/rb_import_caixa.cinza`.
 - [ ] 12. Ler um dict pela extensão é O(n²) (`dict_item` anda do começo). (etapa 3)
-- [ ] 13. Classe genérica com `-> No[No[T]]`: "Tipo desconhecido 'No[i32]'" no lugar do erro de
-  "encadeadas demais". (etapa 2)
+- [x] 13. Classe genérica com `-> No[No[T]]`: "Tipo desconhecido 'No[i32]'" no lugar do erro de
+  "encadeadas demais". **Etapa 2:** uma cópia ainda em registro já é um tipo (`isKnownType` e
+  `confereArgumentoDeTipo` olham `copia_classe`). Teste: `tests/genericos/rb_classe_aninhada_em_si.cinza`.
 - [ ] 14. `l.remove(0)` move elemento a elemento (100 mil: 34 s); continua O(n) por chamada (decisão
   6: documentar). (etapa 3)
 - [ ] 15. O CI não roda o ASan/UBSan nem o `make test-vscode`. (etapa 5)
-- [ ] 16. Tipo privado em assinatura `pub` (decisão 2) e nomes de tipo de módulo sem o módulo nas
-  mensagens e no `type`/`print` ("declarado 'Segredo', mas atribuído 'Segredo'"). (etapa 2 e 4)
-- [ ] 17. Corrida no cache do `cinza` na primeira compilação (uma de 12 execuções simultâneas falha).
-  (etapa 2)
+- [~] 16. Tipo privado em assinatura `pub` (decisão 2) e nomes de tipo de módulo sem o módulo nas
+  mensagens e no `type`/`print` ("declarado 'Segredo', mas atribuído 'Segredo'"). **Etapa 2:** a
+  proibição (`conferePublicos`: funções, métodos e construtor públicos, campos de struct pub,
+  interfaces e const pub, também dentro de list/dict/opcional/genérico); o módulo de teste
+  `structs_genericos` ganhou o `pub` no `Ponto`. Testes: `tests/importacao/rb_tipo_privado_*.cinza`.
+  **Decisão do autor (2026-12-05), para a etapa 4:** os nomes de tipo de um módulo saem **qualificados
+  pelo módulo em todos os contextos** — `type(v)` mostra `m.Segredo`, o `print`, `m.Segredo{...}`, as
+  mensagens, `m.Segredo` (também dentro de genéricos): a identidade e a forma dos tipos são
+  inequívocas, mesmo com dois módulos com tipos de mesmo nome.
+- [x] 17. Corrida no cache do `cinza` na primeira compilação (uma de 12 execuções simultâneas falhava).
+  **Etapa 2:** quem termina de compilar e acha uma entrada que confere usa a dela; só uma que não
+  confere é trocada; se o executável sumir antes de rodar, prepara de novo, uma vez. Teste:
+  `integridade/12 execuções simultâneas...` (3 rodadas).
 - [ ] 18. A linguagem mudou depois da tag `v0.9.0` e a versão continua 0.9.0; o desenho das
   extensões usa `cinza 0.10`. (etapa 5)
 - [x] 19. `cinzac p.cinza -o p.cinza` gravava o executável por cima do fonte (elevado a alto pela
@@ -2999,8 +3019,12 @@ Médio
   Teste: `integridade/os argumentos chegam como estão...`.
 
 Baixo
-- [ ] 21. Chave repetida em tempo de execução num literal de dict fica com o último valor (decisão 3).
-- [ ] 22. Texto dentro de coleções sem escape no `print` (decisão 4).
+- [x] 21. Chave repetida em tempo de execução num literal de dict ficava com o último valor. **Etapa 2
+  (decisão 3):** `ValueError` (o `cz_dict_novo` agora pode falhar, com a posição). Spec 3.3 e 7.1.
+  Teste: `tests/execucao/rb_dict_chave_repetida.cinza`.
+- [x] 22. Texto dentro de coleções sem escape no `print`. **Etapa 2 (decisão 4):** entre aspas e
+  escapado (`\"`, `\\`, `\n`, `\t`, `\r`; outros controles, `\u00XX`). Spec 5.4. Teste:
+  `tests/strings_e_printf/rb_texto_em_colecao.cinza`.
 - [ ] 23. `git clone` sem `--` antes da URL (endurecimento).
 - [ ] 24. O desenho das extensões (§4.8) diz que a runtime de depuração confere a thread; não confere.
 - [ ] 25. Cada chamada `extern` aloca várias vezes (custo fixo alto em laço).
@@ -3011,7 +3035,9 @@ Baixo
   `VM::fail`.
 - [ ] 29. Mensagens: índice negativo diferente na leitura e na escrita; a entrada inteira dentro da
   mensagem (um padrão de 100 KB); o `Json.as_f64` cita o `cast` interno.
-- [ ] 30. `StackOverflowError` aponta a declaração da função (decisão 5).
+- [x] 30. `StackOverflowError` apontava a declaração da função. **Etapa 2 (decisão 5):** aponta a
+  chamada (a posição em andamento no quadro de quem chama), com "(declarada em ...)" na mensagem.
+  Capítulo 5 e apêndice E do livro, `llvm/DESENHO.md` e três testes atualizados.
 - [ ] 31. Interpolação: um texto dentro de `{...}` precisa de aspas escapadas, e a mensagem sem elas
   confunde.
 - [ ] 32. `cinza init` numa pasta de nome inválido cria o `czm.mod` sem `projeto`, sem aviso.

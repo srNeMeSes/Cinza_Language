@@ -15,6 +15,30 @@ namespace cinza::utf8 {
 // Byte de continuação (10xxxxxx): faz parte do caractere anterior
 inline bool continuacao(char c) { return (static_cast<unsigned char>(c) & 0xC0) == 0x80; }
 
+// Revisão bruta, decisão 1: todo texto da Cinza é UTF-8 válido — sem formas longas, sem os
+// substitutos (D800–DFFF), até U+10FFFF. Devolve o índice do primeiro byte inválido, ou npos
+inline std::size_t primeiroInvalido(const std::string& texto) {
+    const auto* s = reinterpret_cast<const unsigned char*>(texto.data());
+    const std::size_t n = texto.size();
+    for (std::size_t i = 0; i < n;) {
+        const unsigned char c = s[i];
+        if (c < 0x80) { ++i; continue; }
+        const std::size_t k = (c >> 5) == 0x6 ? 2 : (c >> 4) == 0xE ? 3 : (c >> 3) == 0x1E ? 4 : 0;
+        if (k == 0 || i + k > n) return i;
+        std::uint32_t cp = k == 2 ? (c & 0x1Fu) : k == 3 ? (c & 0x0Fu) : (c & 0x07u);
+        for (std::size_t j = 1; j < k; ++j) {
+            if ((s[i + j] & 0xC0) != 0x80) return i;
+            cp = (cp << 6) | (s[i + j] & 0x3Fu);
+        }
+        if ((k == 2 && cp < 0x80) || (k == 3 && cp < 0x800) || (k == 4 && cp < 0x10000) || cp > 0x10FFFF ||
+            (cp >= 0xD800 && cp <= 0xDFFF))
+            return i;
+        i += k;
+    }
+    return std::string::npos;
+}
+inline bool valido(const std::string& texto) { return primeiroInvalido(texto) == std::string::npos; }
+
 // Número de caracteres
 inline std::int64_t tamanho(const std::string& s) {
     std::int64_t n = 0;

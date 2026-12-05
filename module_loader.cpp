@@ -1,3 +1,4 @@
+#include <cctype>
 #include "module_loader.h"
 #include "biblioteca.h"
 #include "parser.h"
@@ -266,10 +267,45 @@ std::string ModuleLoader::resolve(const std::vector<std::string>& partes, const 
     fs::path rel;
     for (const auto& parte : partes) rel /= caminhoUtf8(parte);
     rel += ".cinza";
-    const fs::path cand = (caminhoUtf8(raiz_projeto.empty() ? "." : raiz_projeto) / rel).lexically_normal();
+    const fs::path raiz = caminhoUtf8(raiz_projeto.empty() ? "." : raiz_projeto);
+    const fs::path cand = (raiz / rel).lexically_normal();
     tentado = paraMostrar(cand);
+    outra_caixa.clear();
+    // item 11: cada trecho com a caixa exata do disco, nos dois sistemas (o Windows acharia o arquivo
+    // com outra caixa, o Linux não): procura o nome exato e, na falta dele, um com outra caixa — só
+    // para a mensagem dizer qual é
+    auto minusculas = [](std::string s) {
+        for (char& c : s) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+        return s;
+    };
+    fs::path real = raiz;
+    bool igual = true, achou = true;
+    for (const fs::path& trecho : rel) {
+        const std::string t = textoCaminho(trecho);
+        fs::path exato, parecido;
+        std::error_code ei;
+        for (auto it = fs::directory_iterator(real, ei); !ei && it != fs::directory_iterator(); it.increment(ei)) {
+            const fs::path nome = it->path().filename();
+            const std::string n = textoCaminho(nome);
+            if (n == t) { exato = nome; break; }
+            if (parecido.empty() && minusculas(n) == minusculas(t)) parecido = nome;
+        }
+        if (!exato.empty()) {
+            real /= exato;
+        } else if (!parecido.empty()) {
+            real /= parecido;
+            igual = false;
+        } else {
+            achou = false;
+            break;
+        }
+    }
     std::error_code ec;
-    if (fs::is_regular_file(cand, ec)) return tentado;
+    if (achou && fs::is_regular_file(real, ec)) {
+        if (igual) return tentado;
+        outra_caixa = paraMostrar(real.lexically_normal());
+        return "";
+    }
     registraAusente(cand);   // Q13: import Math; com um Math.cinza criado depois seria erro
     return "";
 }
@@ -518,6 +554,12 @@ long ModuleLoader::visit(const std::string& path, const std::string& display,
             importError("'import " + nome + "': este programa não está num projeto (não há um czm.mod na "
                         "pasta dele nem acima). Sem projeto, só se importam os módulos nativos; crie o "
                         "projeto com 'cinza init' na pasta dele", imp.token);
+            return -1;
+        }
+        if (achado.empty() && !outra_caixa.empty()) {   // item 11
+            importError("módulo '" + nome + "' não encontrado: o arquivo é '" + outra_caixa + "', com outra caixa "
+                        "(maiúsculas e minúsculas contam, como no Linux); escreva o import com o nome do arquivo, "
+                        "ou renomeie o arquivo", imp.token);
             return -1;
         }
         if (achado.empty()) {

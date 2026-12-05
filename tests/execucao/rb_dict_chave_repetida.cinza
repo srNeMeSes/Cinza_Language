@@ -1,0 +1,27 @@
+// Revisão bruta (2026-12-05), decisão 3: na construção de um dict, cada chave entra uma vez. Uma
+// repetida que só aparece rodando (a de uma variável) é ValueError; antes, a última vencia em
+// silêncio. (A repetida entre literais é SemanticError.) Gravar depois numa chave que existe
+// continua valendo.
+fn main() {
+  string k = "a";
+  i32 um = 1;
+  try {
+    dict<string, i32> d = {{k, 1}, {"a", 2}};
+    print(d);
+  } except (ValueError e) {
+    print(e.message);
+  }
+  try {
+    dict<i32, string> n = {{um, "x"}, {1, "y"}};
+    print(n);
+  } except (ValueError e) {
+    print(e.message);
+  }
+  dict<string, i32> ok = {{k, 1}, {"b", 2}};
+  ok["a"] = 5;
+  ok.add({"b", 6});
+  print(ok);
+}
+// expect: chave 'a' repetida no literal de dicionário: cada chave entra uma vez (para trocar o valor de uma chave, grave depois: d[k] = v)
+// expect: chave 1 repetida no literal de dicionário: cada chave entra uma vez (para trocar o valor de uma chave, grave depois: d[k] = v)
+// expect: {"a": 5, "b": 6}

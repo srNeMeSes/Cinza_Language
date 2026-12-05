@@ -1,0 +1,5 @@
+// Revisão bruta (2026-12-05), decisão 2: o tipo privado também é pego dentro de um dict, de uma
+// lista, de um genérico e de um opcional (dict<string, list<Caixa[Cor?]>>), num campo de struct pub.
+import modulos.rb_privado_aninhado;
+fn main() { }
+// expect-error: O tipo 'Cor' é privado no módulo, e o campo 'camadas' do struct 'Pintura' é pub

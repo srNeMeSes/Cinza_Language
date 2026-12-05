@@ -1,6 +1,6 @@
 module modulos.structs_genericos;   // N5: structs genéricos exportados por um módulo (testes gen_struct_modulo*)
 const i32 LIMITE = 100;
-struct Ponto { string nome = "do módulo"; }
+pub struct Ponto { string nome = "do módulo"; }   // pub: a assinatura pub de local() o usa (decisão 2)
 pub struct Conta[T] { T dono; i32 limite = LIMITE; }
 pub struct Par[A, B] { A primeiro; B segundo; }
 struct Secreto[T] { T x; }

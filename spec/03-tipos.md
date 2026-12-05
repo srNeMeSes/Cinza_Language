@@ -134,6 +134,11 @@ ordene-as: `Lists.sorted(d.keys())`.
 
 Uma variável ou campo `list` ou `dict` declarado sem valor inicial nasce vazio.
 
+Num literal de dicionário, cada chave entra **uma vez**: duas chaves literais iguais são erro de
+compilação, e uma repetida que só aparece rodando (`{{k, 1}, {"a", 2}}` com `k` valendo `"a"`) lança
+`ValueError` — nenhum valor se perde em silêncio. Trocar depois o valor de uma chave que já existe
+(`d[k] = v`, `d.add({k, v})`) continua valendo.
+
 ## 3.4 Tipos declarados
 
 - **class** — objeto com campos privados e métodos; é uma referência (seção 5.1).

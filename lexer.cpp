@@ -1,4 +1,5 @@
 #include "lexer.h"
+#include "utf8.h"
 #include <sstream>
 #include <charconv>
 #include <limits>
@@ -560,7 +561,25 @@ Token Lexer::nextToken() {
 std::vector<Token> Lexer::tokenize() {
     std::vector<Token> tokens;
     tokens.reserve(256); // Reserva memória para otimização
-    
+
+    // Revisão bruta, decisão 1: o arquivo-fonte é UTF-8 válido (spec 1.1); o primeiro byte inválido
+    // é um erro léxico, na linha e na coluna dele (antes, um texto com ele entrava numa string)
+    if (const std::size_t i = utf8::primeiroInvalido(source); i != std::string::npos) {
+        int ln = 1, col = 1;
+        for (std::size_t k = current; k < i; ++k) {
+            if (source[k] == '\n') { ++ln; col = 1; }
+            else if (!utf8::continuacao(source[k])) ++col;
+        }
+        static const char* h = "0123456789ABCDEF";
+        const auto b = static_cast<unsigned char>(source[i]);
+        Token t(TokenType::UNKNOWN,
+                std::string("O arquivo não é texto UTF-8 válido: o byte 0x") + h[b >> 4] + h[b & 0xF] +
+                    " não forma um caractere. Salve o arquivo em UTF-8 (no editor: \"Salvar com codificação\")",
+                ln, col);
+        t.file_id = file_id;
+        tokens.push_back(t);
+    }
+
     Token token;
     do {
         token = nextToken();

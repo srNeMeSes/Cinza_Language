@@ -120,6 +120,12 @@ Posições, tamanhos e contagens (`find`, `count`, `index_of`, `ord`, `compare`,
 
 Índices e tamanhos de texto contam **caracteres** (code points UTF-8), não bytes.
 
+**Texto que entra.** Toda `string` é UTF-8 válido. O texto que vem de fora — `Files.read` e
+`Files.lines`, os nomes de `Files.list_dir`, `input`, a saída de `Process.capture`, `Env.get` e
+`Env.all`, os argumentos da `main` — é conferido, e o que não é UTF-8 válido lança `ValueError`
+(nada é trocado em silêncio). Um arquivo em outra codificação se lê pelos bytes e se converte:
+`Convert.from_bytes(Files.read_bytes(c), "windows-1252")`.
+
 **O que pode faltar.** O que pode não existir de verdade devolve um opcional (seção 3.10): uma
 busca que não acha (`find`, `index_of`), uma chave (`Dicts.get`, o `get` de um objeto JSON), uma
 variável de ambiente (`Env.get`), um texto que não é número (`Convert.to_i32`), o fim da entrada
@@ -433,7 +439,7 @@ fn main() {
 ### `Convert`
 
 Texto ↔ número é `cast<T>` (seção 3.1): `cast<i64>("42")`, `cast<f64>("2.5")`, `cast<string>(7)`.
-O `Convert` fica com o que o `cast` não faz: `bool`, a conversão que pode falhar sem erro e bases.
+O `Convert` fica com o que o `cast` não faz: `bool`, a conversão que pode falhar sem erro, bases e codificações.
 
 | Função | Descrição |
 |--------|-----------|
@@ -449,6 +455,16 @@ Para aceitar vírgula decimal, troque-a antes: `cast<f64>(Strings.replace(s, ","
 | `to_base(i64 n, i64 base) -> string` | `n` na base dada, de 2 a 36 (senão `ValueError`), em minúsculas |
 | `to_hex(i64 n) -> string`, `to_binary(...)`, `to_octal(...)` | atalhos para as bases 16, 2 e 8 |
 | `from_base(string s, i64 base) -> i64` | o inverso: sinal opcional e dígitos da base (maiúsculas ou minúsculas); dígito inválido lança `ValueError`; fora da faixa de `i64`, `OverflowError` |
+
+**Codificações** — o texto da Cinza é sempre UTF-8; um arquivo em outra codificação se lê pelos
+bytes e se converte
+
+| Função | Descrição |
+|--------|-----------|
+| `from_bytes(list<inteiro> bytes, string codificacao) -> string` | o texto dos bytes: `"utf-8"`, `"windows-1252"` (os arquivos antigos do Windows no Brasil) ou `"iso-8859-1"`; um byte que não forma um caractere na codificação, ou o byte 0, lança `ValueError` |
+| `to_bytes(string s, string codificacao) -> list<i32>` | o inverso; um caractere que não existe na codificação lança `ValueError` |
+
+`Convert.from_bytes(Files.read_bytes("antigo.csv"), "windows-1252")` lê um arquivo do Excel antigo.
 
 ```cinza
 import Convert as cv;

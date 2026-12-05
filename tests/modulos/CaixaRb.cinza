@@ -1,0 +1,2 @@
+module modulos.CaixaRb;   // Módulo auxiliar do rb_import_caixa (o nome com maiúsculas).
+pub fn f() -> i32 { return 1; }

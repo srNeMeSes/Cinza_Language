@@ -1,0 +1,4 @@
+module modulos.rb_privado_aninhado;   // Módulo auxiliar do rb_tipo_privado_aninhado: o privado dentro de um genérico.
+enum Cor { A, B }
+pub struct Caixa[T] { T v; }
+pub struct Pintura { dict<string, list<Caixa[Cor?]>> camadas; }

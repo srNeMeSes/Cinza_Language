@@ -3,7 +3,9 @@
 ## 1.1 Arquivo-fonte
 
 Um arquivo-fonte Cinza é texto em **UTF-8**, com extensão `.cinza`. Uma marca de ordem de bytes
-(BOM) no início do arquivo é ignorada. Fins de linha podem ser `\n` ou `\r\n`.
+(BOM) no início do arquivo é ignorada. Fins de linha podem ser `\n` ou `\r\n`. Um arquivo que não é
+UTF-8 válido (salvo em Windows-1252, por exemplo) é erro léxico, na posição do primeiro byte que não
+forma um caractere.
 
 Espaço, tabulação, retorno de carro e quebra de linha separam tokens e, fora isso, não têm
 significado.

@@ -199,7 +199,7 @@ fn main() {
 |----------------|------------------------------------------------------------------------|
 | `i32`, `i64`   | dígitos decimais: `-42`                                                |
 | `f32`, `f64`   | os dígitos da menor forma que volta ao mesmo número **no próprio tipo**: `3.14`, `0.1` (`0.1f` também sai `0.1`); com o expoente decimal de -4 a 15, a forma decimal (`100000`, `0.0001`; valor inteiro sem `.0`: `4`); fora disso, a científica, com o expoente com sinal e pelo menos dois dígitos (`1e-05`, `1.5e+16`, `1e+24`) — a regra do `repr` do Python; `-0` |
-| `string`       | o próprio texto (dentro de coleções, entre aspas)                     |
+| `string`       | o próprio texto; dentro de coleções, entre aspas e escapado (`"a\"b"`, `"c\nd"`, `"\\"`, `\t`, `\r`; outro caractere de controle, `\u00XX`) |
 | `bool`         | `true`, `false`                                                        |
 | `list`         | `[1, 2]`, `["a", "b"]`                                                 |
 | `dict`         | `{"b": 2, "a": 1}`, na ordem de inserção                               |
@@ -209,6 +209,11 @@ fn main() {
 | erro           | `ValueError: mensagem`                                                 |
 | enum           | `Cor.Verde`                                                            |
 | tipo           | `i64`, `list<i64>`, `Ponto`                                            |
+
+Um struct pode conter a si mesmo por uma lista ou um dict (`s.filhos.add(s)`, seção 4.7). Na forma
+textual, uma lista ou um dict que reaparece dentro de si mesmo sai como `[...]` ou `{...}`; e a
+igualdade (seção 5.3) termina também nesses valores: o mesmo valor é igual a si mesmo, e dois
+valores com a mesma estrutura, mesmo em ciclo, são iguais.
 
 ```cinza
 struct Ponto { i64 x = 0; i64 y = 0; }

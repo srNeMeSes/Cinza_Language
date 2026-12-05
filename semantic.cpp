@@ -4,6 +4,7 @@
 #include "runtime_error.h"   // C4: builtinErrorKinds
 #include "operacoes.h"       // Q1f: as contas dos const, as mesmas da execução
 #include "utf8.h"            // Q7: as colunas contam caracteres
+#include <cctype>
 #include <sstream>
 #include <limits>
 #include <algorithm>
@@ -718,8 +719,10 @@ void SemanticAnalyzer::confereAninhados(const Type* t) {
 }
 
 bool SemanticAnalyzer::isKnownType(const std::string& name) const {
+    // item 13: copia_classe também — uma cópia de classe genérica ainda em registro (No[i32],
+    // enquanto as assinaturas dela pedem No[No[i32]]) já é um tipo
     return class_table.count(name) || struct_table.count(name) || enum_table.count(name) ||
-           interface_table.count(name) || structs_genericos.count(name) ||
+           interface_table.count(name) || structs_genericos.count(name) || copia_classe.count(name) ||
            TypeContext::instance().isError(name);
 }
 
@@ -1014,6 +1017,7 @@ void SemanticAnalyzer::analyze(std::vector<ModuleUnit>& units) {
         preRegisterDeclarations(program);
         checkStructCycles();   // C3
         registro_completo = true;   // Q7
+        if (!modules[i].is_main) conferePublicos(program);   // decisão 2
 
         // Passo 2: analisar cada statement na ordem. Q1e: os const globais vêm antes, na ordem
         // deles (spec 4.1): uma função, um método ou um campo enxerga um const declarado mais
@@ -1028,7 +1032,7 @@ void SemanticAnalyzer::analyze(std::vector<ModuleUnit>& units) {
         }
 
         // Passo 3 (Fase 2.5): o programa começa em main (só no principal)
-        if (modules[i].is_main) checkMain(program);
+        if (modules[i].is_main && exige_main) checkMain(program);
     }
 
     // Q1b: com todos os módulos analisados (os new resolvidos, as cópias criadas)
@@ -1613,6 +1617,94 @@ void SemanticAnalyzer::checkNotAlias(const std::string& name, const Token& tok) 
 // ============================================================================
 // FASE 2.5 — MAIN E NÍVEL SUPERIOR
 // ============================================================================
+
+void SemanticAnalyzer::conferePublicos(const Program& program) {
+    const ModuleScope& ms = modules[static_cast<size_t>(current_module)];
+    // o nome curto de um tipo declarado neste módulo e não exportado, ou vazio
+    auto curtoPrivado = [&](const std::string& nome) -> std::string {
+        std::string curto = nome;
+        const std::string pre = ms.prefix + "::";
+        if (!ms.prefix.empty() && curto.rfind(pre, 0) == 0) curto = curto.substr(pre.size());
+        else if (curto.find("::") != std::string::npos || curto.find('.') != std::string::npos) return "";
+        return ms.globals.count(curto) && !ms.pub.count(curto) ? curto : "";
+    };
+    std::function<std::string(const Type*)> privado = [&](const Type* t) -> std::string {
+        if (!t) return "";
+        if (t->kind == Type::Kind::CUSTOM) {
+            // o nome inteiro e cada nome dentro dele: um genérico já resolvido traz os argumentos no
+            // próprio nome (Caixa[Cor?], m::Par[i32, m::Segredo])
+            std::string atual;
+            for (std::size_t k = 0; k <= t->name.size(); ++k) {
+                const char ch = k < t->name.size() ? t->name[k] : ' ';
+                if (std::isalnum(static_cast<unsigned char>(ch)) || ch == '_' || ch == ':' || ch == '.') {
+                    atual += ch;
+                    continue;
+                }
+                if (std::string c = curtoPrivado(atual); !c.empty()) return c;
+                atual.clear();
+            }
+        }
+        for (const auto& p : t->type_params)
+            if (std::string c = privado(p.get()); !c.empty()) return c;
+        return "";
+    };
+    auto confere = [&](const Type* t, const std::string& onde, const Token& tok) {
+        const std::string c = privado(t);
+        if (c.empty()) return;
+        throwError("O tipo '" + c + "' é privado no módulo, e " + onde + " é pub: quem importa o módulo receberia " +
+                   "ou passaria um valor de um tipo que não pode nomear. Declare o tipo com 'pub' (pub " + c +
+                   "), ou deixe privado o que o usa", tok.line ? tok : (t ? t->token : tok));
+    };
+    auto confereFuncao = [&](const FunctionDecl& fn, const std::string& onde) {
+        for (const auto& p : fn.parameters) confere(p.type.get(), onde, p.type ? p.type->token : fn.token);
+        confere(fn.return_type.get(), onde, fn.return_type ? fn.return_type->token : fn.token);
+    };
+    for (const auto& s : program.statements) {
+        if (!s->is_pub) continue;
+        switch (s->node_kind) {
+            case NodeKind::FunctionDecl: {
+                const auto& fn = static_cast<const FunctionDecl&>(*s);
+                confereFuncao(fn, "a função '" + stripModulePrefixes(fn.name) + "'");
+                break;
+            }
+            case NodeKind::ClassDecl: {
+                const auto& c = static_cast<const ClassDecl&>(*s);
+                const std::string nome = stripModulePrefixes(c.class_name);
+                if (c.constructor)
+                    for (const auto& p : c.constructor->parameters)
+                        confere(p.type.get(), "o construtor de '" + nome + "'", p.type ? p.type->token : c.token);
+                for (const auto& m : c.pub_methods)
+                    if (m->node_kind == NodeKind::FunctionDecl) {
+                        const auto& fn = static_cast<const FunctionDecl&>(*m);
+                        confereFuncao(fn, "o método '" + nome + "." + fn.name + "'");
+                    }
+                break;
+            }
+            case NodeKind::StructDecl: {   // os campos de um struct são todos públicos
+                const auto& st = static_cast<const StructDecl&>(*s);
+                for (const auto& f : st.fields)
+                    confere(f.type.get(), "o campo '" + f.name + "' do struct '" + stripModulePrefixes(st.name) + "'",
+                            f.token);
+                break;
+            }
+            case NodeKind::InterfaceDecl: {
+                const auto& in = static_cast<const InterfaceDecl&>(*s);
+                for (const auto& m : in.methods) {
+                    const std::string onde = "o método '" + m.name + "' da interface '" + stripModulePrefixes(in.name) + "'";
+                    for (const auto& p : m.parameters) confere(p.type.get(), onde, p.type ? p.type->token : in.token);
+                    confere(m.return_type.get(), onde, m.return_type ? m.return_type->token : in.token);
+                }
+                break;
+            }
+            case NodeKind::VarDecl: {
+                const auto& v = static_cast<const VarDeclStmt&>(*s);
+                confere(v.type.get(), "o const '" + stripModulePrefixes(v.name) + "'", v.type ? v.type->token : v.token);
+                break;
+            }
+            default: break;
+        }
+    }
+}
 
 static const char* MAIN_FORMAS =
     "Formas aceitas: 'fn main()', 'fn main() -> void', "
@@ -5126,7 +5218,9 @@ void SemanticAnalyzer::confereArgumentoDeTipo(TypeRef t, const std::string& para
             throwError("'" + x->str() + "' não pode ser o tipo de '" + param + "' em '" + fn +
                        "': um argumento de tipo é um tipo de valor (i32, string, list<i32>, "
                        "uma struct...)", tok);
-        if (x->is(TK::Class) && !class_table.count(x->name))
+        // revisão bruta, item 13: uma cópia de classe genérica ainda em registro (No[i32], enquanto
+        // as assinaturas dela pedem No[No[i32]]) já existe — antes, "Tipo desconhecido 'No[i32]'"
+        if (x->is(TK::Class) && !class_table.count(x->name) && !copia_classe.count(x->name))
             throwError("Tipo desconhecido '" + x->str() + "'" + dicaApelido(x->name), tok);
         for (TypeRef q : x->params) visita(q);
     };

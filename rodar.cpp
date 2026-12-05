@@ -145,58 +145,73 @@ int rodaPrograma(const std::string& arquivo, const std::vector<std::string>& arg
     const fs::path entrada = cache / chave;
     const fs::path programa = entrada / (std::string("programa") + EXE);
     std::error_code ec;
+    auto entradaConfere = [&] {
+        std::error_code e;
+        return fs::is_regular_file(programa, e) && manifestoConfere(entrada / "manifesto");
+    };
 
-    fs::path roda;
-    if (fs::is_regular_file(programa, ec) && manifestoConfere(entrada / "manifesto")) {
-        fs::last_write_time(entrada / "manifesto", fs::file_time_type::clock::now(), ec);   // usado agora
-        roda = programa;
-    } else {
-        // compila numa pasta temporária do cache e a põe no lugar: quem rodar o mesmo programa ao
-        // mesmo tempo nunca pega um executável pela metade
-        const fs::path temp = cache / (chave + ".tmp-" + sufixoAleatorio());
-        fs::create_directories(temp, ec);
-        if (ec) {
-            std::cerr << "cinza: não foi possível criar o cache em '" << textoCaminho(cache) << "'\n";
-            return 1;
-        }
-        const fs::path novo = temp / (std::string("programa") + EXE);
-        const int r = executaProcesso({cinzac, arquivo, "-o", textoCaminho(novo), "--manifesto",
-                                       textoCaminho(temp / "manifesto")});
-        if (r != 0) {   // o erro de compilação já foi mostrado pelo cinzac
-            apagaArvore(temp, ec);
-            if (r < 0) {
-                std::cerr << "cinza: não foi possível executar o cinzac (" << cinzac << ")\n";
+    // Revisão bruta, item 17: vários cinza com o mesmo programa ao mesmo tempo. Quem termina de
+    // compilar e acha no lugar uma entrada que confere (a de outro) usa a dela; só uma entrada que
+    // não confere é trocada. Se, mesmo assim, o executável sumir antes de rodar (outro cinza trocou a
+    // entrada no meio), prepara de novo, uma vez
+    for (int tentativa = 0;; ++tentativa) {
+        fs::path roda;
+        if (entradaConfere()) {
+            fs::last_write_time(entrada / "manifesto", fs::file_time_type::clock::now(), ec);   // usado agora
+            roda = programa;
+        } else {
+            // compila numa pasta temporária do cache e a põe no lugar: quem rodar o mesmo programa ao
+            // mesmo tempo nunca pega um executável pela metade
+            const fs::path temp = cache / (chave + ".tmp-" + sufixoAleatorio());
+            fs::create_directories(temp, ec);
+            if (ec) {
+                std::cerr << "cinza: não foi possível criar o cache em '" << textoCaminho(cache) << "'\n";
                 return 1;
             }
-            return r;
+            const fs::path novo = temp / (std::string("programa") + EXE);
+            const int r = executaProcesso({cinzac, arquivo, "-o", textoCaminho(novo), "--manifesto",
+                                           textoCaminho(temp / "manifesto")});
+            if (r != 0) {   // o erro de compilação já foi mostrado pelo cinzac
+                apagaArvore(temp, ec);
+                if (r < 0) {
+                    std::cerr << "cinza: não foi possível executar o cinzac (" << cinzac << ")\n";
+                    return 1;
+                }
+                return r;
+            }
+            if (entradaConfere()) {   // outro cinza compilou o mesmo e já o pôs no lugar: vale a dele
+                apagaArvore(temp, ec);
+                roda = programa;
+            } else {
+                apagaArvore(entrada, ec);   // uma entrada velha (que não confere)
+                fs::rename(temp, entrada, ec);
+                if (ec) {
+                    roda = novo;   // não deu para pôr no lugar (outro cinza no meio): roda esta
+                } else {
+                    roda = programa;
+                    limpaCache(cache);
+                }
+            }
         }
-        apagaArvore(entrada, ec);
-        fs::rename(temp, entrada, ec);
-        if (ec) {
-            roda = novo;   // outro cinza pôs a sua no lugar ao mesmo tempo: roda esta
-        } else {
-            roda = programa;
-            limpaCache(cache);
-        }
-    }
 
-    std::vector<std::string> linha{textoCaminho(roda)};
-    linha.insert(linha.end(), args.begin(), args.end());
-    std::cout.flush();
-    // Revisão bruta, item 3: no POSIX o cinza vira o programa (execv) — matar um é matar o outro, e
-    // os sinais do terminal chegam como chegariam ao executável. A cópia de uma corrida (abaixo)
-    // precisa ser apagada depois, então ela roda como filho (que morre com o cinza: vinculaFilhos).
-    // No Windows o programa roda como filho, num job que fecha com o cinza.
-    if (roda.parent_path().filename().string().find(".tmp-") == std::string::npos) substituiProcesso(linha);
-    const int codigo = executaProcesso(linha);
-    if (codigo < 0) {
-        std::cerr << "cinza: não foi possível executar o programa compilado (" << textoCaminho(roda) << ")\n";
-        return 1;
+        std::vector<std::string> linha{textoCaminho(roda)};
+        linha.insert(linha.end(), args.begin(), args.end());
+        std::cout.flush();
+        // Revisão bruta, item 3: no POSIX o cinza vira o programa (execv) — matar um é matar o outro,
+        // e os sinais do terminal chegam como chegariam ao executável. A cópia de uma corrida
+        // (abaixo) precisa ser apagada depois, então ela roda como filho (que morre com o cinza:
+        // vinculaFilhos). No Windows o programa roda como filho, num job que fecha com o cinza.
+        const bool copia = roda.parent_path().filename().string().find(".tmp-") != std::string::npos;
+        if (!copia) substituiProcesso(linha);
+        const int codigo = executaProcesso(linha);
+        if (codigo < 0 && tentativa == 0) continue;   // sumiu no meio: de novo
+        if (codigo < 0) {
+            std::cerr << "cinza: não foi possível executar o programa compilado (" << textoCaminho(roda) << ")\n";
+            return 1;
+        }
+        if (copia) apagaArvore(roda.parent_path(), ec);   // a cópia de uma corrida sai depois de rodar
+        return codigo;
     }
-    // a cópia de uma corrida (a que não foi para o lugar) sai depois de rodar
-    if (roda.parent_path().filename().string().find(".tmp-") != std::string::npos)
-        apagaArvore(roda.parent_path(), ec);
-    return codigo;
 }
 
 }  // namespace cinza

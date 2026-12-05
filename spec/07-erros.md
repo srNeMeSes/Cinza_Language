@@ -8,7 +8,7 @@ Os tipos embutidos:
 | Tipo                 | Quando a linguagem o lança |
 |----------------------|----------------------------|
 | `Error`              | raiz; erros sem categoria própria |
-| `ValueError`         | valor inválido para a operação: `range` com passo 0, `cast<T>` de texto inválido, `Strings.split`/`replace` com separador vazio, `Math.sqrt`/`log`/`asin`/`pow` fora do domínio, `Random.i32(a, b)` com `a > b` |
+| `ValueError`         | valor inválido para a operação: `range` com passo 0, `cast<T>` de texto inválido, `Strings.split`/`replace` com separador vazio, `Math.sqrt`/`log`/`asin`/`pow` fora do domínio, `Random.i32(a, b)` com `a > b`, texto de fora que não é UTF-8 válido (`Files.read`, `input`...), chave repetida num literal de dicionário |
 | `IndexError`         | índice de lista negativo ou além do fim, `remove` inválido, `Strings.substr` e `Lists.slice` fora dos limites, `Random.choice` de lista vazia |
 | `KeyError`           | leitura ou atualização (`d[k] = v`) de chave inexistente, `remove` de chave inexistente |
 | `ZeroDivisionError`  | `/` ou `%` por zero (inteiro ou ponto flutuante, inclusive `0.ff / 0.ff`); `Math.pow(0, negativo)` |

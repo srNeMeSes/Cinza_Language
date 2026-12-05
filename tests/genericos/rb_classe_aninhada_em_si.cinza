@@ -1,0 +1,17 @@
+// Revisão bruta (2026-12-04), item 13: um método de classe genérica que devolve a própria classe
+// aninhada sobre T (No[No[T]]). As assinaturas de todos os métodos são conferidas na cópia (spec
+// 8.7), então No[i32] pede No[No[i32]], que pede No[No[No[i32]]]... — o erro é o das cópias que só
+// crescem. Antes saía "Tipo desconhecido 'No[i32]'", com No[i32] existindo.
+class No[T] {
+  T v;
+  pub {
+    No(T x) { v = x; }
+    fn embrulha() -> No[No[T]] { return new No[No[T]](self); }
+  }
+}
+fn main() {
+  No[i32] a = new No[i32](1);
+  print(type(a.embrulha()));
+}
+// expect-error: Instanciações genéricas encadeadas demais
+// expect-not: Tipo desconhecido

@@ -1,5 +1,6 @@
 #include "natives.h"
 #include "runtime_error.h"
+#include "utf8.h"
 #include <iostream>
 #include <unordered_map>
 #ifdef _WIN32
@@ -58,6 +59,10 @@ static Value nativeInput(std::span<const Value> args) {
     std::string linha;
     if (!std::getline(std::cin, linha)) return Value::nulo();   // Q1b: o fim da entrada é null
     if (!linha.empty() && linha.back() == '\r') linha.pop_back();
+    // revisão bruta, decisão 1: o texto que entra é UTF-8 válido
+    if (const std::size_t i = utf8::primeiroInvalido(linha); i != std::string::npos)
+        throw RuntimeError("ValueError: 'input': a linha lida não é texto UTF-8 válido (byte inválido na posição " +
+                           std::to_string(i) + ")");
     return Value(std::move(linha));
 }
 

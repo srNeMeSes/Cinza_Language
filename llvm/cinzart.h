@@ -177,7 +177,7 @@ CZ_FALHA void cz_metodo2(std::int32_t b, const cinza::CzValor* o, const cinza::C
 // ── list, dict e pair (as regras de operacoes.cpp) ──────────────────────
 // Os elementos são CzValor copiados (retain); objetos devolvidos com posse.
 cinza::CzObjeto* cz_lista_nova(const cinza::CzValor* elems, std::uint64_t n) noexcept;
-cinza::CzObjeto* cz_dict_novo(const cinza::CzValor* chaves_valores, std::uint64_t n) noexcept;   // n: quantos CzValor (2 por item)
+cinza::CzObjeto* cz_dict_novo(const cinza::CzValor* chaves_valores, std::uint64_t n, const cinza::CzPos* p) noexcept;   // n: quantos CzValor (2 por item)
 cinza::CzObjeto* cz_par_novo(const cinza::CzValor* a, const cinza::CzValor* b) noexcept;
 void             cz_par_campo(const cinza::CzValor* p, std::int32_t qual, cinza::CzValor* r) noexcept;
 std::int32_t     cz_igual(const cinza::CzValor* a, const cinza::CzValor* b) noexcept;

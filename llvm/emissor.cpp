@@ -1276,6 +1276,11 @@ struct Emissor::Impl {
             LLVMBuildCall2(b, tfns[m.main], fns[m.main], nullptr, 0, "");
         } else {   // main(list<string> args): os argumentos depois do programa, emprestados
             LLVMValueRef args = chamaRt(rt("cz_args", tPtr, {}), {});
+            // revisão bruta, decisão 1: um argumento que não é UTF-8 válido deixa o ValueError
+            // pendente (e a lista nula): a main não roda, e o cz_fim o relata
+            LLVMBasicBlockRef chama = LLVMAppendBasicBlockInContext(ctx, f, "chama.main");
+            LLVMBuildCondBr(b, LLVMBuildICmp(b, LLVMIntNE, args, LLVMConstNull(tPtr), ""), chama, termina);
+            LLVMPositionBuilderAtEnd(b, chama);
             LLVMBuildCall2(b, tfns[m.main], fns[m.main], &args, 1, "");
             chamaRt(rt("cz_solta", tVoid, {tPtr}), {args});
         }

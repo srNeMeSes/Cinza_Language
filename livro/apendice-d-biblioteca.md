@@ -280,6 +280,13 @@ Texto para número sem exceção (com `null`), e as bases numéricas. Capítulo 
 | `to_hex(i64 n) -> string`, `to_binary(...)`, `to_octal(...)` | atalhos para as bases 16, 2 e 8 |
 | `from_base(string s, i64 base) -> i64` | o inverso: sinal opcional e dígitos da base (maiúsculas ou minúsculas) |
 
+**Codificações** (o texto da Cinza é sempre UTF-8)
+
+| Função | O que faz |
+|---|---|
+| `from_bytes(list<inteiro> bytes, string codificacao) -> string` | o texto dos bytes, em `"utf-8"`, `"windows-1252"` ou `"iso-8859-1"` |
+| `to_bytes(string s, string codificacao) -> list<i32>` | o inverso |
+
 ### `Lists`
 
 Funções de lista. Os métodos (`size`, `add`, `remove`, `has`) estão na seção D.2. Capítulo 7.

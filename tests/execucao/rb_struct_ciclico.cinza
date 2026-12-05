@@ -1,0 +1,35 @@
+// Revisão bruta (2026-12-04), item 2: um struct que contém a si mesmo por uma lista ou um dict
+// (s.filhos.add(s)). Antes, o print caía com "memória insuficiente" e o == (até a == a) não
+// terminava; agora o ciclo sai como [...] / {...} e a igualdade termina.
+struct S {
+  i32 n = 0;
+  list<S> filhos;
+}
+
+struct D {
+  dict<string, D> m;
+}
+
+fn main() {
+  S a = new S();
+  a.filhos.add(a);
+  S b = new S();
+  b.filhos.add(b);
+  S c = new S(n: 1);
+  c.filhos.add(c);
+  print(a);
+  print(a == a, a == b, a == c, a != b);
+  printf("{a}");
+  D d = new D();
+  d.m.add({"eu", d});
+  D e = new D();
+  e.m.add({"eu", e});
+  print(d, d == d, d == e);
+  list<S> l = [a, b];
+  print(l == [b, a], l.size());
+}
+// expect: S{n: 0, filhos: [S{n: 0, filhos: [...]}]}
+// expect: true true false false
+// expect: S{n: 0, filhos: [S{n: 0, filhos: [...]}]}
+// expect: D{m: {"eu": D{m: {...}}}} true true
+// expect: true 2

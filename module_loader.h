@@ -144,9 +144,12 @@ private:
                const Token* import_tok, size_t projeto, const std::string& nome_esperado);
 
     // O arquivo de `partes` (a.b → a/b.cinza) a partir de `raiz_projeto`: vazio se não existir.
-    // `tentado` recebe o caminho procurado.
+    // `tentado` recebe o caminho procurado. Revisão bruta, item 11: o nome precisa casar com o do
+    // disco também na caixa, em todo sistema (no Windows, `util.texto` achava util/Texto.cinza, que
+    // no Linux não existe); com outra caixa, vazio, e `outra_caixa` recebe o arquivo que existe
     std::string resolve(const std::vector<std::string>& partes, const std::string& raiz_projeto,
                         std::string& tentado) const;
+    mutable std::string outra_caixa;
 
     static void importError(const std::string& msg, const Token& tok);
     // Índice do módulo nativo em modules (criado na primeira vez)

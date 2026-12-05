@@ -1,6 +1,6 @@
 // P10: a regra das 2000 chamadas conferida por quem chama (como a CVM), também numa
-// chamada por interface: o StackOverflowError na declaração do método escolhido pela
-// classe do objeto, com o trace. Roda nos dois backends.
+// chamada por interface: o StackOverflowError na chamada (a declaração do método escolhido
+// pela classe do objeto vai na mensagem: decisão 5 da revisão bruta), com o trace. Roda nos dois backends.
 interface Passo {
   fn anda(i32 n) -> i32;
 }
@@ -20,7 +20,7 @@ fn main() {
   print(p.anda(0));
 }
 // expect: antes
-// expect-error: p10_profundidade_iface.cinza:10:5: StackOverflowError: profundidade máxima de chamadas (2000) excedida ao chamar 'Ida.anda'
+// expect-error: p10_profundidade_iface.cinza:12:20: StackOverflowError: profundidade máxima de chamadas (2000) excedida ao chamar 'Ida.anda' (declarada em
 // expect-error: em Ida.anda (tests/nativo/p10_profundidade_iface.cinza:12)
 // expect-error: ... (1989 chamadas omitidas)
 // expect-error: em main (tests/nativo/p10_profundidade_iface.cinza:20)

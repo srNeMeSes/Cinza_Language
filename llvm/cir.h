@@ -173,7 +173,7 @@ enum class Rt : std::uint8_t {
     Metodo1,         // valor (i32 builtin, valor obj, valor a) — falha
     Metodo2,         // valor (i32 builtin, valor obj, valor a, valor b) — falha
     ListaNova,       // lista (valor...): os elementos, na ordem
-    DictNovo,        // dict (valor...): chave, valor, chave, valor... (a última vence)
+    DictNovo,        // dict (valor...): chave, valor, chave, valor... (uma chave repetida é ValueError)
     ParNovo,         // par (valor a, valor b)
     ParCampo,        // valor (valor par, i32 qual): first (0) ou second (1)
     Igual,           // bool (valor a, valor b): o == de operacoes.cpp (desce nos contêineres)

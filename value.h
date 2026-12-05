@@ -11,7 +11,9 @@
 #include <vector>
 #include <map>
 #include <memory>
+#include <set>
 #include <unordered_map>
+#include <unordered_set>
 #include <stdexcept>
 #include <sstream>
 #include <charconv>
@@ -752,11 +754,22 @@ inline Value& Value::operator=(const Value& other) {
 // e a recursão do C++ estourava a pilha do sistema com centenas de milhares de níveis;
 // os pares a comparar vão numa pilha explícita, no heap.
 namespace detail {
+// Revisão bruta, item 2: um struct pode conter a si mesmo por uma lista ou um dict (s.filhos.add(s)),
+// e então a comparação nunca terminava. Os pares de listas e de dicts já em comparação ficam aqui:
+// um par que volta é igual (se diferissem, a diferença aparece na primeira visita) — todo ciclo
+// passa por uma lista ou um dict, porque struct e pair não contêm a si mesmos por valor
+using ParesVistos = std::set<std::pair<const void*, const void*>>;
+
 // Compara a e b sem descer: devolve false se já diferem; se são contêineres do mesmo
 // tipo e tamanho, empilha os pares de filhos a comparar
 inline bool igualRaso(const Value& a, const Value& b,
-                      std::vector<std::pair<const Value*, const Value*>>& pendentes) {
+                      std::vector<std::pair<const Value*, const Value*>>& pendentes, ParesVistos& vistos) {
     using Kind = Value::Kind;
+    // o mesmo contêiner é igual a si mesmo (não há NaN): também o atalho de `a == a` num ciclo
+    if (a.kind() == b.kind() && a.objeto() && a.objeto() == b.objeto()) return true;
+    if ((a.kind() == Kind::LIST || a.kind() == Kind::DICT) && a.kind() == b.kind() &&
+        !vistos.emplace(a.objeto(), b.objeto()).second)
+        return true;   // o par já está sendo comparado (um ciclo)
     if (a.kind() != b.kind()) {
         // mesma família numérica, larguras diferentes: compara o valor
         if (a.isInteger() && b.isInteger()) return a.asInt() == b.asInt();
@@ -820,11 +833,12 @@ inline bool igualRaso(const Value& a, const Value& b,
 
 inline bool Value::operator==(const Value& other) const {
     std::vector<std::pair<const Value*, const Value*>> pendentes;
-    if (!detail::igualRaso(*this, other, pendentes)) return false;
+    detail::ParesVistos vistos;   // vazio (sem alocar) no caso comum
+    if (!detail::igualRaso(*this, other, pendentes, vistos)) return false;
     while (!pendentes.empty()) {   // vazio no caso comum (números, strings): sem laço
         const auto [a, b] = pendentes.back();
         pendentes.pop_back();
-        if (!detail::igualRaso(*a, *b, pendentes)) return false;
+        if (!detail::igualRaso(*a, *b, pendentes, vistos)) return false;
     }
     return true;
 }
@@ -939,10 +953,37 @@ inline std::string folhaTexto(const Value& v) {
 }
 
 struct PedacoTexto {
-    const Value* valor;   // nulo: trecho fixo
+    const Value* valor;   // nulo: trecho fixo (ou, com `sai`, o fim de um contêiner)
     const char*  trecho;
     bool         aspas;   // string dentro de contêiner: entre aspas
+    const void*  sai = nullptr;   // o contêiner cuja escrita termina aqui (item 2)
 };
+
+// Revisão bruta, decisão 4: um texto dentro de uma coleção sai entre aspas e escapado, para a forma
+// ser inequívoca (["a\"b", "c\nd"]): os escapes da Cinza (\" \\ \n \t \r) e, para os outros
+// caracteres de controle, \u00XX
+inline void textoEntreAspas(std::string& out, const std::string& s) {
+    out += '"';
+    for (unsigned char c : s) {
+        switch (c) {
+            case '"':  out += "\\\""; break;
+            case '\\': out += "\\\\"; break;
+            case '\n': out += "\\n"; break;
+            case '\t': out += "\\t"; break;
+            case '\r': out += "\\r"; break;
+            default:
+                if (c < 0x20 || c == 0x7F) {
+                    static const char* h = "0123456789abcdef";
+                    out += "\\u00";
+                    out += h[c >> 4];
+                    out += h[c & 0xF];
+                } else {
+                    out += static_cast<char>(c);
+                }
+        }
+    }
+    out += '"';
+}
 }  // namespace detail
 
 inline std::string Value::toString() const {
@@ -953,22 +994,36 @@ inline std::string Value::toString() const {
     using detail::PedacoTexto;
     std::string out;
     std::vector<PedacoTexto> pilha;   // em ordem inversa: o topo é o próximo a escrever
+    // Revisão bruta, item 2: as listas e os dicts sendo escritos agora — um que aparece de novo
+    // dentro de si mesmo (um struct guardado na própria lista) sai como [...] ou {...}, em vez de
+    // a escrita nunca terminar (antes: "memória insuficiente")
+    std::unordered_set<const void*> ativos;
     auto fixo  = [&](const char* t) { pilha.push_back({nullptr, t, false}); };
     auto valor = [&](const Value& v) { pilha.push_back({&v, nullptr, true}); };
+    auto entra = [&](const Value& v) {   // false: já está sendo escrito (um ciclo)
+        if (!ativos.insert(v.objeto()).second) return false;
+        pilha.push_back({nullptr, "", false, v.objeto()});   // sai do conjunto depois do fecho
+        return true;
+    };
     pilha.push_back({this, nullptr, false});
     while (!pilha.empty()) {
         const PedacoTexto p = pilha.back();
         pilha.pop_back();
-        if (!p.valor) { out += p.trecho; continue; }
+        if (!p.valor) {
+            if (p.sai) ativos.erase(p.sai);
+            out += p.trecho;
+            continue;
+        }
         const Value& v = *p.valor;
         switch (v.kind()) {
             case Kind::STRING:
-                // Strings dentro de contêineres aparecem com aspas
-                if (p.aspas) { out += '"'; out += v.asString(); out += '"'; }
+                // Strings dentro de contêineres aparecem com aspas, escapadas (decisão 4)
+                if (p.aspas) detail::textoEntreAspas(out, v.asString());
                 else out += v.asString();
                 break;
             case Kind::LIST: {
                 const auto& e = v.asList()->elements;
+                if (!entra(v)) { out += "[...]"; break; }
                 out += '[';
                 fixo("]");
                 for (std::size_t i = e.size(); i-- > 0;) {
@@ -979,6 +1034,7 @@ inline std::string Value::toString() const {
             }
             case Kind::DICT: {
                 const auto& entradas = v.asDict()->entries;
+                if (!entra(v)) { out += "{...}"; break; }
                 std::vector<const Tabela::Entrada*> em_ordem;
                 em_ordem.reserve(entradas.size());
                 for (const auto& kv : entradas) em_ordem.push_back(&kv);

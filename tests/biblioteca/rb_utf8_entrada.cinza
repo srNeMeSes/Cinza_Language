@@ -1,0 +1,36 @@
+// Revisão bruta (2026-12-05), decisão 1: o texto que entra é UTF-8 válido — o que não é lança
+// ValueError, sem troca silenciosa (antes, Files.read aceitava os bytes, e s.size()/s[i] contavam
+// errado) —, e um arquivo em outra codificação se lê pelos bytes e se converte com o Convert.
+import Convert;
+import Files;
+fn main() {
+  str d = "tests/_tmp_rb_utf8";
+  if (Files.exists(d)) { Files.delete_tree(d); }
+  Files.make_dir(d);
+  // "ação" em Windows-1252 (e ç, ã), mais um € (0x80, que só existe no Windows-1252)
+  Files.write_bytes(d + "/antigo.txt", [97, 231, 227, 111, 32, 128]);
+  try { print(Files.read(d + "/antigo.txt")); } except (ValueError e) { print("read:", e.message); }
+  try { print(Files.lines(d + "/antigo.txt")); } except (ValueError e) { print("lines recusou"); }
+  list<i32> bytes = Files.read_bytes(d + "/antigo.txt");
+  string texto = Convert.from_bytes(bytes, "windows-1252");
+  print(texto, texto.size());
+  print(Convert.from_bytes([97, 231, 227, 111], "iso-8859-1"), Convert.from_bytes([195, 167], "utf-8"));
+  try { print(Convert.from_bytes([129], "windows-1252")); } except (ValueError e) { print(e.message); }
+  try { print(Convert.from_bytes([255], "utf-8")); } except (ValueError e) { print(e.message); }
+  print(Convert.to_bytes("ação €", "windows-1252"), Convert.to_bytes("ç", "utf-8"));
+  try { print(Convert.to_bytes("€", "iso-8859-1")); } except (ValueError e) { print(e.message); }
+  try { print(Convert.to_bytes("a", "ebcdic")); } except (ValueError e) { print(e.message); }
+  Files.write(d + "/novo.txt", texto);
+  print(Files.read(d + "/novo.txt") == texto);
+  Files.delete_tree(d);
+}
+// expect: read: 'read': o conteúdo de 'tests/_tmp_rb_utf8/antigo.txt' não é texto UTF-8 válido (byte inválido na posição 1): para um arquivo em outra codificação, leia os bytes (Files.read_bytes) e converta (Convert.from_bytes(bytes, "windows-1252"))
+// expect: lines recusou
+// expect: ação € 6
+// expect: ação ç
+// expect: 'from_bytes': o byte 0x81 (posição 0) não tem caractere em windows-1252
+// expect: 'from_bytes': os bytes não são UTF-8 válido (posição 0); se o arquivo é do Windows, tente "windows-1252"
+// expect: [97, 231, 227, 111, 32, 128] [195, 167]
+// expect: 'to_bytes': o caractere '€' (posição 0) não existe em iso-8859-1
+// expect: 'to_bytes': codificação desconhecida 'ebcdic' (valem "utf-8", "windows-1252" e "iso-8859-1")
+// expect: true

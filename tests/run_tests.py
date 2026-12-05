@@ -54,6 +54,7 @@ aparecer em stdout+stderr; linhas `expect`, se houver, devem casar com o
 início do stdout.
 """
 
+import json
 import os
 import re
 import shlex
@@ -971,8 +972,53 @@ def testes_de_integridade(binario):
         r.append(("integridade/o cinzac recusa a saída sobre um arquivo de entrada (item 19)",
                   not ruins and intactos, "; ".join(ruins) + ("" if intactos else " (um fonte mudou)")))
 
+        # decisão 1: um fonte que não é UTF-8 válido é erro léxico, na posição do byte (antes, o byte
+        # entrava num texto); feito aqui (e não em tests/) para nenhum arquivo do repositório ter bytes
+        # inválidos (a gramática do VS Code e o formatador leem todos)
+        fonte_ruim = base / "latin1.cinza"
+        fonte_ruim.write_bytes(b'fn main() {\n  print("a\xe7\xe3o");\n}\n')
+        p = subprocess.run([str(binario), "latin1.cinza"] + (["-o", str(base / f"latin1{exe}")] if CINZAC else []),
+                           cwd=base, capture_output=True, timeout=TIMEOUT_S * 2, env=amb)
+        r.append(("integridade/um fonte que não é UTF-8 válido é erro léxico (decisão 1)",
+                  p.returncode == 1 and "latin1.cinza:2:11: LexicalError: O arquivo não é texto UTF-8 válido: o byte 0xE7"
+                  in texto(p.stderr), f"código {p.returncode}, {texto(p.stderr).strip()!r}"))
+
         if CINZAC:
             return r
+
+        # decisão 1: o input() com bytes que não são UTF-8 é ValueError
+        (base / "le.cinza").write_text(
+            'fn main() {\n  try { print(input("")); } except (ValueError e) { print(e.message); }\n}\n',
+            encoding="utf-8")
+        p = subprocess.run([str(binario), "le.cinza"], cwd=base, input=b"a\xe7\xe3o\n", capture_output=True,
+                           timeout=TIMEOUT_S, env=amb)
+        r.append(("integridade/o input() com bytes que não são UTF-8 é ValueError (decisão 1)",
+                  "'input': a linha lida não é texto UTF-8 válido (byte inválido na posição 1)" in texto(p.stdout),
+                  f"código {p.returncode}, {texto(p.stdout)!r} {texto(p.stderr).strip()!r}"))
+
+        # item 17: vários cinza com o mesmo programa ao mesmo tempo, com o cache frio
+        import threading
+        corrida = base / "corrida"
+        corrida.mkdir()
+        (corrida / "p.cinza").write_text('fn main() { print("ok"); }\n', encoding="utf-8")
+        falhas_corrida = []
+        for rodada in range(3):
+            amb_c = dict(amb, CINZA_CACHE=str(base / f"cache_corrida{rodada}"))
+            saidas = []
+
+            def roda_um():
+                q = subprocess.run([str(binario), "p.cinza"], cwd=corrida, capture_output=True,
+                                   timeout=TIMEOUT_S * 4, env=amb_c)
+                saidas.append((q.returncode, texto(q.stdout), texto(q.stderr).strip()))
+
+            fios = [threading.Thread(target=roda_um) for _ in range(12)]
+            for f in fios:
+                f.start()
+            for f in fios:
+                f.join()
+            falhas_corrida += [s for s in saidas if s[0] != 0 or s[1] != "ok\n"]
+        r.append(("integridade/12 execuções simultâneas com o cache frio, todas certas (item 17)",
+                  not falhas_corrida, f"{len(falhas_corrida)} falharam: {falhas_corrida[:2]}"))
 
         # item 20: os argumentos chegam como estão (sem curingas, fora do Latin-1)
         args_prog = base / "args"
@@ -981,7 +1027,8 @@ def testes_de_integridade(binario):
         enviados = ["日本", "😀", "*", "?", "a b", "", "ação", "x\\", 'a\\"b', '"q"']
         p = subprocess.run([str(binario), "a.cinza"] + enviados, cwd=args_prog, capture_output=True,
                            timeout=TIMEOUT_S, env=amb)
-        esperado = "[" + ", ".join(f'"{a}"' for a in enviados) + "]\n"
+        # decisão 4 (2026-12-05): o texto dentro da lista sai escapado (como o json.dumps nestes casos)
+        esperado = "[" + ", ".join(json.dumps(a, ensure_ascii=False) for a in enviados) + "]\n"
         r.append(("integridade/os argumentos chegam como estão, sem curingas (item 20)",
                   p.returncode == 0 and texto(p.stdout) == esperado,
                   f"código {p.returncode}, {texto(p.stdout)!r} (esperado {esperado!r}) {texto(p.stderr).strip()!r}"))
@@ -1300,6 +1347,19 @@ def testes_do_lsp(binario):
             du = c.diagnosticos(uri_de(pasta / "util.cinza"))
             r.append(("lsp/erro num módulo importado, no arquivo dele", bool(du) and du[0]["range"]["start"]["line"] == 1,
                       f"diagnósticos: {du}"))
+
+            # revisão bruta, item 6: um módulo aberto no editor (com `module`, sem main) não é um
+            # programa — sem o erro falso "Função 'main' não encontrada"; um erro dele continua aparecendo
+            mod = pasta / "modulo_aberto.cinza"
+            uri_mod = uri_de(mod)
+            c.avisa("textDocument/didOpen", {"textDocument": {"uri": uri_mod, "languageId": "cinza", "version": 1,
+                                                              "text": "module modulo_aberto;\npub fn f() -> i32 { return 1; }\n"}})
+            dm = c.diagnosticos(uri_mod)
+            c.avisa("textDocument/didChange", {"textDocument": {"uri": uri_mod, "version": 2}, "contentChanges": [
+                {"text": "module modulo_aberto;\npub fn f() -> i32 { return \"x\"; }\n"}]})
+            dm2 = c.diagnosticos(uri_mod)
+            r.append(("lsp/um módulo aberto não pede a main, e os erros dele aparecem (item 6)",
+                      dm == [] and bool(dm2) and "main" not in dm2[0]["message"], f"diagnósticos: {dm} / {dm2}"))
             r += testes_do_indice(c, pasta)
         finally:
             rc = c.encerra()

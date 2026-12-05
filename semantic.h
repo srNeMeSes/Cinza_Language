@@ -424,6 +424,10 @@ private:
     // Valida a assinatura de main (void; sem parâmetros ou só list<string>)
     // e exige que ela exista.
     void checkMain(const Program& program);
+    // Revisão bruta, decisão 2 (item 16): num módulo importado, uma assinatura pub não expõe um
+    // tipo privado do módulo (parâmetro, retorno, campo de struct pub, const pub; também dentro de
+    // list<...>, de um opcional ou de um genérico)
+    void conferePublicos(const Program& program);
     // Expressão constante: literais, operadores e outros const globais.
     // Proibidos: chamadas, new, literais de list/dict/pair.
     bool isConstantExpr(const Expr* expr) const;
@@ -556,6 +560,10 @@ public:
     // C5: vários módulos, dependências antes de quem as importa e o principal
     // por último
     void analyze(std::vector<ModuleUnit>& units);
+
+    // Revisão bruta, item 6: o servidor de linguagem analisa um módulo aberto no editor (um
+    // arquivo com `module`) como o último da lista, sem ser um programa: a `main` não é exigida
+    bool exige_main = true;
 
     // B2: slots dos const globais, para o backend
     const GlobalLayout& globalLayout() const { return global_layout; }

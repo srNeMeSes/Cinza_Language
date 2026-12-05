@@ -496,6 +496,18 @@ Value textoValor(const fs::path& p) { return Value(texto(p)); }
     falha("IOError: " + motivo + " '" + c + "'");
 }
 
+// Revisão bruta, decisão 1: o texto que entra na Cinza é UTF-8 válido — o que não é, é ValueError
+// (sem troca silenciosa por U+FFFD); `onde` diz de onde veio. Num arquivo, a saída é ler os bytes e
+// converter a codificação dele
+const std::string& exigeUtf8(const std::string& t, const std::string& onde, bool dica_arquivo = false) {
+    const std::size_t i = utf8::primeiroInvalido(t);
+    if (i != std::string::npos)
+        falha("ValueError: " + onde + " não é texto UTF-8 válido (byte inválido na posição " + std::to_string(i) +
+              ")" + (dica_arquivo ? ": para um arquivo em outra codificação, leia os bytes (Files.read_bytes) e "
+                                    "converta (Convert.from_bytes(bytes, \"windows-1252\"))" : std::string()));
+    return t;
+}
+
 std::string lerArquivo(const std::string& c) {
     std::ifstream f(caminho(c), std::ios::binary);
     if (!f.is_open()) falha("IOError: não foi possível abrir '" + c + "' para leitura");
@@ -511,10 +523,18 @@ void gravarArquivo(const std::string& c, const std::string& conteudo, std::ios::
     if (!f) falha("IOError: falha ao escrever em '" + c + "'");
 }
 
-Value filesRead(Args a) { return Value(lerArquivo(a[0].asString())); }
+Value filesRead(Args a) {
+    std::string t = lerArquivo(a[0].asString());
+    exigeUtf8(t, "'read': o conteúdo de '" + a[0].asString() + "'", true);
+    return Value(std::move(t));
+}
 
 // lines: as linhas do arquivo, com as regras de dividirLinhas
-Value filesLines(Args a) { return dividirLinhas(lerArquivo(a[0].asString())); }
+Value filesLines(Args a) {
+    const std::string t = lerArquivo(a[0].asString());
+    exigeUtf8(t, "'lines': o conteúdo de '" + a[0].asString() + "'", true);
+    return dividirLinhas(t);
+}
 
 Value filesWrite(Args a) {
     gravarArquivo(a[0].asString(), a[1].asString(), std::ios::trunc);
@@ -668,6 +688,7 @@ Value filesListDir(Args a) {
     std::error_code ec;
     for (const auto& e : fs::directory_iterator(p, ec)) nomes.push_back(texto(e.path().filename()));
     if (ec) falhaIO("não foi possível listar", a[0].asString());
+    for (const auto& n : nomes) exigeUtf8(n, "'list_dir': um nome na pasta '" + a[0].asString() + "'");
     std::sort(nomes.begin(), nomes.end());
     std::vector<Value> out;
     out.reserve(nomes.size());
@@ -1119,6 +1140,98 @@ bool lerBool(const std::string& s, bool& v) {
 }
 
 // Q1b: só "true" ou "false"; outro texto dá null
+// Revisão bruta, decisão 1: a conversão explícita de codificação — o texto da Cinza é sempre UTF-8,
+// e um arquivo em outra codificação se lê pelos bytes (Files.read_bytes) e se converte aqui. Valem
+// "utf-8", "windows-1252" (o padrão dos arquivos antigos do Windows no Brasil) e "iso-8859-1"
+std::string codificacao(const Value& v, const char* fn) {
+    std::string c = v.asString();
+    for (char& x : c) x = static_cast<char>(std::tolower(static_cast<unsigned char>(x)));
+    if (c == "utf-8" || c == "utf8") return "utf-8";
+    if (c == "windows-1252" || c == "cp1252") return "windows-1252";
+    if (c == "iso-8859-1" || c == "latin-1" || c == "latin1") return "iso-8859-1";
+    falha(std::string("ValueError: '") + fn + "': codificação desconhecida '" + v.asString() +
+          "' (valem \"utf-8\", \"windows-1252\" e \"iso-8859-1\")");
+}
+
+// Windows-1252 de 0x80 a 0x9F (no ISO-8859-1, controles); 0: sem caractere (81, 8D, 8F, 90, 9D)
+constexpr char32_t CP1252_80[32] = {0x20AC, 0, 0x201A, 0x0192, 0x201E, 0x2026, 0x2020, 0x2021,
+                                    0x02C6, 0x2030, 0x0160, 0x2039, 0x0152, 0, 0x017D, 0,
+                                    0, 0x2018, 0x2019, 0x201C, 0x201D, 0x2022, 0x2013, 0x2014,
+                                    0x02DC, 0x2122, 0x0161, 0x203A, 0x0153, 0, 0x017E, 0x0178};
+
+std::string hexByte(unsigned b) {
+    static const char* h = "0123456789ABCDEF";
+    return std::string("0x") + h[b >> 4] + h[b & 0xF];
+}
+
+// from_bytes(list<inteiro> bytes, string codificacao) -> string
+Value convFromBytes(Args a) {
+    const std::string cod = codificacao(a[1], "from_bytes");
+    const auto& els = a[0].asList()->elements;
+    std::string bytes;
+    bytes.reserve(els.size());
+    for (std::size_t i = 0; i < els.size(); ++i) {
+        const std::int64_t b = els[i].asInt();
+        if (b < 0 || b > 255)
+            falha("ValueError: 'from_bytes': o byte " + std::to_string(b) + " (posição " + std::to_string(i) +
+                  ") não está entre 0 e 255");
+        bytes += static_cast<char>(static_cast<unsigned char>(b));
+    }
+    if (cod == "utf-8") {
+        if (const std::size_t i = utf8::primeiroInvalido(bytes); i != std::string::npos)
+            falha("ValueError: 'from_bytes': os bytes não são UTF-8 válido (posição " + std::to_string(i) +
+                  "); se o arquivo é do Windows, tente \"windows-1252\"");
+        return Value(std::move(bytes));
+    }
+    std::u32string cps;
+    cps.reserve(bytes.size());
+    for (std::size_t i = 0; i < bytes.size(); ++i) {
+        const auto b = static_cast<unsigned char>(bytes[i]);
+        char32_t c = b;
+        if (cod == "windows-1252" && b >= 0x80 && b <= 0x9F) {
+            c = CP1252_80[b - 0x80];
+            if (!c)
+                falha("ValueError: 'from_bytes': o byte " + hexByte(b) + " (posição " + std::to_string(i) +
+                      ") não tem caractere em windows-1252");
+        }
+        if (c == 0)
+            falha("ValueError: 'from_bytes': o byte 0 (posição " + std::to_string(i) +
+                  ") não cabe numa string da Cinza");
+        cps.push_back(c);
+    }
+    return Value(utf8::codifica(cps));
+}
+
+// to_bytes(string s, string codificacao) -> list<i32>: o inverso (um caractere que não existe na
+// codificação é ValueError)
+Value convToBytes(Args a) {
+    const std::string cod = codificacao(a[1], "to_bytes");
+    const std::string& s = a[0].asString();
+    std::vector<Value> out;
+    if (cod == "utf-8") {
+        out.reserve(s.size());
+        for (unsigned char b : s) out.push_back(Value::i32(b));
+        return makeList(std::move(out));
+    }
+    const std::u32string cps = utf8::decodifica(s);
+    out.reserve(cps.size());
+    for (std::size_t i = 0; i < cps.size(); ++i) {
+        const char32_t c = cps[i];
+        std::int32_t b = -1;
+        if (c < 0x80 || (c >= 0xA0 && c <= 0xFF) || (cod == "iso-8859-1" && c >= 0x80 && c <= 0x9F)) {
+            b = static_cast<std::int32_t>(c);
+        } else if (cod == "windows-1252") {
+            for (int k = 0; k < 32; ++k)
+                if (CP1252_80[k] == c) b = 0x80 + k;
+        }
+        if (b < 0)
+            falha("ValueError: 'to_bytes': o caractere '" + utf8::codifica(std::u32string(1, c)) + "' (posição " +
+                  std::to_string(i) + ") não existe em " + cod);
+        out.push_back(Value::i32(b));
+    }
+    return makeList(std::move(out));
+}
+
 Value convToBool(Args a) { bool v = false; return lerBool(a[0].asString(), v) ? Value(v) : Value::nulo(); }
 
 std::int64_t confereBase(std::int64_t base, const char* fn) {
@@ -1892,12 +2005,17 @@ Value envGet(Args a) {
     const std::string n = nomeDeAmbiente(a[0], "get");
     std::string v;
     if (!ambienteUtf8(n.c_str(), v)) return Value::nulo();
+    exigeUtf8(v, "'get': o valor de '" + n + "'");
     return Value(v);
 }
 
 Value envAll(Args) {
     Value r = makeDict();
-    for (auto& [n, v] : ambienteTodo()) r.asDict()->entries.poe(Value(n), Value(v));
+    for (auto& [n, v] : ambienteTodo()) {
+        exigeUtf8(n, "'all': o nome de uma variável");
+        exigeUtf8(v, "'all': o valor de '" + n + "'");
+        r.asDict()->entries.poe(Value(n), Value(v));
+    }
     return r;
 }
 
@@ -1941,6 +2059,7 @@ Value procRun(Args a) { return i32Valor(roda(a, "run", nullptr)); }
 Value procCapture(Args a) {
     std::string saida;
     const int codigo = roda(a, "capture", &saida);
+    exigeUtf8(saida, "'capture': a saída de '" + a[0].asString() + "'");
     return makePair(i32Valor(codigo), Value(saida));
 }
 
@@ -2312,6 +2431,8 @@ std::vector<NativeModule> criaModulos() {
         {"to_hex",        {I},    S, convToHex},
         {"to_binary",     {I},    S, convToBinary},
         {"to_octal",      {I},    S, convToOctal},
+        {"from_bytes",    {t.list(Z), S}, S,           convFromBytes},   // decisão 1
+        {"to_bytes",      {S, S},         t.list(I32), convToBytes},
     }, {}});
 
     m.push_back({"Lists", {

@@ -1,0 +1,6 @@
+// Revisão bruta (2026-12-04), item 11: o import precisa da caixa exata do nome do arquivo, em todo
+// sistema. Antes, no Windows, `import modulos.caixarb;` achava modulos/CaixaRb.cinza (e o erro
+// sugeria trocar o `module` do arquivo — o que depois quebrava no Linux, onde o arquivo não é achado).
+import modulos.caixarb;
+fn main() { print(caixarb.f()); }
+// expect-error: o arquivo é 'tests/modulos/CaixaRb.cinza', com outra caixa

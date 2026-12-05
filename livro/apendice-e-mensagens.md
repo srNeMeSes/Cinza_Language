@@ -620,7 +620,7 @@ fn main() {
 ```
 
 ```erro
-StackOverflowError: profundidade máxima de chamadas (2000) excedida ao chamar 'conta'
+StackOverflowError: profundidade máxima de chamadas (2000) excedida ao chamar 'conta' (declarada em prog.cinza:1)
 ... (1989 chamadas omitidas)
     em main (prog.cinza:6)
 ```

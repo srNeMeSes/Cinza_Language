@@ -1,5 +1,5 @@
-// P4: a regra das 2000 chamadas (spec 5.8) no código nativo, como na CVM: 1999 níveis
-// abaixo da main cabem, 2000 não; o erro na declaração chamada e o trace abreviado.
+// P4: a regra das 2000 chamadas (spec 5.8) no código nativo: 1999 níveis abaixo da main cabem,
+// 2000 não; o erro na chamada (a declaração na mensagem: decisão 5) e o trace abreviado.
 fn desce(i32 n) -> i32 {
   if (n == 0) {
     return 0;
@@ -12,7 +12,7 @@ fn main() {
   print(desce(1999));
 }
 // expect: 1998
-// expect-error: p4_profundidade.cinza:3:1: StackOverflowError: profundidade máxima de chamadas (2000) excedida ao chamar 'desce'
+// expect-error: p4_profundidade.cinza:7:14: StackOverflowError: profundidade máxima de chamadas (2000) excedida ao chamar 'desce' (declarada em
 // expect-error: em desce (tests/nativo/p4_profundidade.cinza:7)
 // expect-error: ... (1989 chamadas omitidas)
 // expect-error: em main (tests/nativo/p4_profundidade.cinza:12)
