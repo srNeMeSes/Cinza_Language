@@ -3126,7 +3126,7 @@ Baixo
   autor em 2026-12-06: um framework muito fragmentado esbarra nele. A tabela fixa de trampolins do
   SDK, `extensao.hpp:455`, é o motivo; avaliar na etapa 4 uma tabela que cresce, ou trampolins por
   classe, e documentar o limite no livro até lá.)
-- [~] 36. Ler uma lista da Cinza pela extensão é **elemento a elemento** (uma chamada do `CzHost`,
+- [x] 36. Ler uma lista da Cinza pela extensão é **elemento a elemento** (uma chamada do `CzHost`,
   `lista_le`, por elemento, e uma conversão do `Value` de 16 bytes): pesa em bibliotecas de
   processamento intensivo (números, imagens, tensores). O `CZ_RECURSO_LISTA_DIRETA` (desenho §4.6:
   uma visão `const double*` de um `const list<f64>`) está previsto e desligado, porque a runtime
@@ -3143,6 +3143,14 @@ Baixo
   (~11 ns por elemento; o resto é a conversão de cada `Value`). Teste:
   `tests/extensoes/app_sdk/rb_lista_grande.cinza`. A representação especializada (o
   `CZ_RECURSO_LISTA_DIRETA`) continua em aberto.
+  **Avaliada e adiada (2026-12-07, decisão do autor):** a representação especializada não entra.
+  Medido, depois do item 38: 1 milhão de `f64` da Cinza para o C++, 12 ms (~12 ns por elemento); do
+  C++ para a Cinza, 26 ms; percorrer a mesma lista uma vez num `for` da Cinza, 11 ms — atravessar a
+  fronteira custa o mesmo que percorrer a lista, da ordem da conversão de uma lista do Python para
+  C. O ganho (a passagem sem cópia, à moda do NumPy) só aparece no desenho que o capítulo 28 do livro
+  desaconselha (listas grandes pela fronteira, repetidas vezes); o custo seria uma segunda
+  representação das listas na runtime e no compilador, no núcleo que acabou de ser estabilizado.
+  Volta se uma extensão de verdade mostrar a conversão dominando o tempo.
 
 - [x] 37. (Achado pela bateria de estresse, 2026-12-07.) A partida de um programa com uma extensão
   grande é **quadrática no número de funções**: a conferência do contrato procura cada função do
@@ -3226,6 +3234,20 @@ Continuam em aberto, de propósito: o item 36 completo (a representação direta
 números, só se as medidas pedirem) e as suspeitas S1 (não reproduziu) e S2 (o servidor de linguagem
 reanalisa o projeto a cada tecla: desempenho, não correção). O próximo grande passo é o livro das
 extensões em C++ (acima).
+
+**S2 e o item 36, avaliados com medidas (2026-12-07, a pedido do autor):**
+- **S2, feita.** A análise completa custa ~12 ms por mil linhas (o `tarefas_final` do livro, 34 ms;
+  20 mil linhas em 40 módulos, 241 ms; 49 mil linhas em 100 módulos, 567 ms); o problema era a
+  fila: o VS Code manda uma mudança por tecla, e o servidor analisava todas, em ordem — 10 teclas
+  seguidas deixavam um hover esperando 1,9 s (40 módulos) e 4,7 s (100 módulos). Agora uma thread
+  só lê as mensagens; o laço pega as que já chegaram (um lote), responde às perguntas na ordem e
+  analisa só o estado final de cada arquivo mudado, no fim do lote (`lsp/servidor.cpp`,
+  `rodaServidor`). Medido de novo: o hover em 170 ms e 477 ms (no máximo a análise que já tinha
+  começado); 10 teclas viram 1 ou 2 análises. A análise incremental (não refazer o que não mudou)
+  ficou de fora: com a fila resolvida, meio segundo para 50 mil linhas é aceitável nesta fase.
+  Teste: `lsp/uma rajada de mudanças vira poucas análises...` (20 mudanças num projeto de 10
+  módulos: menos de 10 publicações, e a última é a do último texto; com o servidor antigo, 20).
+- **Item 36, avaliado e adiado** (no item, acima): as medidas não pedem a representação direta.
 
 ## Registro de decisões
 

@@ -10,12 +10,16 @@
 #include "../utf8.h"
 #include "../versao.h"
 #include <algorithm>
+#include <condition_variable>
+#include <deque>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <map>
+#include <mutex>
 #include <set>
 #include <sstream>
+#include <thread>
 
 namespace cinza::lsp {
 
@@ -443,65 +447,124 @@ Valor formatacao(const std::string& uri) {
 
 } // namespace
 
+// Revisão bruta, suspeita S2: uma thread só lê as mensagens e as põe na fila; o laço principal pega
+// todas as que já chegaram de uma vez (um lote), responde às perguntas na ordem e, das mudanças de
+// texto, guarda só o estado final de cada arquivo — a análise roda no fim do lote, uma por arquivo.
+// Antes, cada tecla era uma análise do projeto inteiro, em fila: 10 teclas num projeto de 20 mil
+// linhas deixavam um hover esperando 1,9 s atrás de análises de textos que já tinham mudado. As
+// perguntas (hover, definição, completar) respondem na hora com o índice da última análise, como
+// já faziam enquanto o texto tinha erros. (Um leitor sem thread, perguntando ao sistema se há
+// entrada, não serviria: o stdin guarda no buffer dele mensagens que o sistema não vê mais.)
+namespace {
+
+struct Fila {
+    std::mutex              m;
+    std::condition_variable tem;
+    std::deque<std::string> mensagens;
+    bool                    fim = false;   // a entrada acabou (ou um Content-Length inválido)
+};
+
+}  // namespace
+
 int rodaServidor() {
     entradaESaidaBinarias();
-    std::string corpo;
+    static Fila fila;   // static: a thread que lê pode sobreviver ao fim desta função (o exit)
+    std::thread([] {
+        std::string corpo;
+        while (leMensagem(corpo)) {
+            std::lock_guard<std::mutex> trava(fila.m);
+            fila.mensagens.push_back(std::move(corpo));
+            fila.tem.notify_one();
+        }
+        std::lock_guard<std::mutex> trava(fila.m);
+        fila.fim = true;
+        fila.tem.notify_one();
+    }).detach();   // ela fica presa na leitura até a entrada fechar; o processo termina sem esperá-la
+
     bool encerrado = false;
-    while (leMensagem(corpo)) {
-        Valor m;
-        try {
-            m = json::Leitor(corpo).documento();
-        } catch (const std::exception& e) {
-            std::cerr << "cinza --lsp: mensagem inválida: " << e.what() << "\n";
-            continue;
+    std::vector<std::string> pendentes;   // os arquivos a analisar no fim do lote, na ordem
+    auto pendente = [&](const std::string& uri) {
+        if (std::find(pendentes.begin(), pendentes.end(), uri) == pendentes.end()) pendentes.push_back(uri);
+    };
+    while (true) {
+        std::deque<std::string> lote;
+        {
+            std::unique_lock<std::mutex> trava(fila.m);
+            fila.tem.wait(trava, [] { return !fila.mensagens.empty() || fila.fim; });
+            if (fila.mensagens.empty()) break;   // a entrada acabou
+            lote.swap(fila.mensagens);
         }
-        const std::string metodo = m["method"].texto();
-        const Valor& id = m["id"];
-        const Valor& params = m["params"];
-        try {
-            if (metodo == "initialize") {
-                responde(id, capacidades());
-            } else if (metodo == "shutdown") {
-                encerrado = true;
-                responde(id, Valor());
-            } else if (metodo == "exit") {
-                return encerrado ? 0 : 1;
-            } else if (metodo == "textDocument/didOpen") {
-                const Valor& doc = params["textDocument"];
-                documentos[doc["uri"].texto()] = doc["text"].texto();
-                analisa(doc["uri"].texto());
-            } else if (metodo == "textDocument/didChange") {
-                const std::string uri = params["textDocument"]["uri"].texto();
-                const Valor& mudancas = params["contentChanges"];
-                if (!mudancas.lista.empty()) documentos[uri] = mudancas.lista.back()["text"].texto();
-                analisa(uri);
-            } else if (metodo == "textDocument/didSave") {
-                analisa(params["textDocument"]["uri"].texto());
-            } else if (metodo == "textDocument/didClose") {
-                const std::string uri = params["textDocument"]["uri"].texto();
-                documentos.erase(uri);
-                indices.erase(uri);
-                for (const std::string& alvo : publicados[uri]) {
-                    Valor p = Valor::objeto();
-                    p.set("uri", alvo).set("diagnostics", Valor::listaVazia());
-                    notifica("textDocument/publishDiagnostics", std::move(p));
-                }
-                publicados.erase(uri);
-            } else if (metodo == "textDocument/formatting") {
-                responde(id, formatacao(params["textDocument"]["uri"].texto()));
-            } else if (metodo == "textDocument/hover") {
-                responde(id, hover(params["textDocument"]["uri"].texto(), params["position"]));
-            } else if (metodo == "textDocument/definition") {
-                responde(id, definicao(params["textDocument"]["uri"].texto(), params["position"]));
-            } else if (metodo == "textDocument/completion") {
-                responde(id, completa(params["textDocument"]["uri"].texto(), params["position"]));
-            } else if (!id.nulo()) {
-                respondeErro(id, -32601, "método não suportado: " + metodo);
+        for (const std::string& corpo : lote) {
+            Valor m;
+            try {
+                m = json::Leitor(corpo).documento();
+            } catch (const std::exception& e) {
+                std::cerr << "cinza --lsp: mensagem inválida: " << e.what() << "\n";
+                continue;
             }
-        } catch (const std::exception& e) {
-            std::cerr << "cinza --lsp: " << metodo << ": " << e.what() << "\n";
-            if (!id.nulo()) respondeErro(id, -32603, e.what());
+            const std::string metodo = m["method"].texto();
+            const Valor& id = m["id"];
+            const Valor& params = m["params"];
+            try {
+                if (metodo == "initialize") {
+                    responde(id, capacidades());
+                } else if (metodo == "shutdown") {
+                    encerrado = true;
+                    responde(id, Valor());
+                } else if (metodo == "exit") {
+                    std::cout.flush();
+                    return encerrado ? 0 : 1;
+                } else if (metodo == "textDocument/didOpen") {
+                    const Valor& doc = params["textDocument"];
+                    documentos[doc["uri"].texto()] = doc["text"].texto();
+                    pendente(doc["uri"].texto());
+                } else if (metodo == "textDocument/didChange") {
+                    const std::string uri = params["textDocument"]["uri"].texto();
+                    const Valor& mudancas = params["contentChanges"];
+                    if (!mudancas.lista.empty()) documentos[uri] = mudancas.lista.back()["text"].texto();
+                    pendente(uri);
+                } else if (metodo == "textDocument/didSave") {
+                    pendente(params["textDocument"]["uri"].texto());
+                } else if (metodo == "textDocument/didClose") {
+                    const std::string uri = params["textDocument"]["uri"].texto();
+                    pendentes.erase(std::remove(pendentes.begin(), pendentes.end(), uri), pendentes.end());
+                    documentos.erase(uri);
+                    indices.erase(uri);
+                    for (const std::string& alvo : publicados[uri]) {
+                        Valor p = Valor::objeto();
+                        p.set("uri", alvo).set("diagnostics", Valor::listaVazia());
+                        notifica("textDocument/publishDiagnostics", std::move(p));
+                    }
+                    publicados.erase(uri);
+                } else if (metodo == "textDocument/formatting") {
+                    responde(id, formatacao(params["textDocument"]["uri"].texto()));
+                } else if (metodo == "textDocument/hover") {
+                    responde(id, hover(params["textDocument"]["uri"].texto(), params["position"]));
+                } else if (metodo == "textDocument/definition") {
+                    responde(id, definicao(params["textDocument"]["uri"].texto(), params["position"]));
+                } else if (metodo == "textDocument/completion") {
+                    responde(id, completa(params["textDocument"]["uri"].texto(), params["position"]));
+                } else if (!id.nulo()) {
+                    respondeErro(id, -32601, "método não suportado: " + metodo);
+                }
+            } catch (const std::exception& e) {
+                std::cerr << "cinza --lsp: " << metodo << ": " << e.what() << "\n";
+                if (!id.nulo()) respondeErro(id, -32603, e.what());
+            }
         }
+        // chegou mais enquanto o lote era respondido: junta com ele antes de analisar
+        {
+            std::lock_guard<std::mutex> trava(fila.m);
+            if (!fila.mensagens.empty()) continue;
+        }
+        for (const std::string& uri : pendentes) {
+            try {
+                analisa(uri);
+            } catch (const std::exception& e) {
+                std::cerr << "cinza --lsp: análise de " << uri << ": " << e.what() << "\n";
+            }
+        }
+        pendentes.clear();
     }
     return encerrado ? 0 : 1;
 }

@@ -1718,6 +1718,53 @@ def testes_do_lsp(binario):
             rc = c.encerra()
         r.append(("lsp/shutdown e exit", rc == 0, f"código de saída {rc}"))
     r += testes_do_lsp_robustez(binario)
+    r += testes_do_lsp_lote(binario)
+    return r
+
+
+def testes_do_lsp_lote(binario):
+    """Revisão bruta, suspeita S2: o servidor junta as mudanças que chegam juntas e analisa só o
+    estado final de cada arquivo. Antes, cada tecla era uma análise do projeto inteiro, em fila (10
+    teclas, 10 análises; um hover esperava atrás de todas). Uma rajada de 20 mudanças num projeto de
+    10 módulos: bem menos que 20 publicações, e a última é a do último texto (com o erro dele)."""
+    sys.path.insert(0, str(DIR_TESTES / "lsp"))
+    from cliente import Cliente, uri_de
+    r = []
+    with tempfile.TemporaryDirectory(prefix="cinza_lsp_lote_") as pasta:
+        pasta = Path(pasta)
+        (pasta / "czm.mod").write_text("projeto lote\n", encoding="utf-8")
+        for i in range(10):
+            fns = "".join(f"pub fn g{k}(i64 a) -> i64 {{\n  i64 t = 0;\n  for (i64 j in range(0, a)) {{\n"
+                          f"    t += j * {k};\n  }}\n  return t;\n}}\n" for k in range(60))
+            (pasta / f"m{i}.cinza").write_text(f"module m{i};\n\n" + fns, encoding="utf-8")
+        base = "".join(f"import m{i};\n" for i in range(10)) + "\nfn main() {\n  print(m0.g1(3));\n}\n"
+        principal = pasta / "main.cinza"
+        principal.write_text(base, encoding="utf-8")
+        uri = uri_de(principal)
+        c = Cliente(binario, pasta)
+        try:
+            c.pede("initialize", {"processId": None, "rootUri": uri_de(pasta), "capabilities": {}})
+            c.avisa("initialized", {})
+            c.avisa("textDocument/didOpen", {"textDocument": {"uri": uri, "languageId": "cinza", "version": 1,
+                                                              "text": base}})
+            c.diagnosticos(uri, espera=30)
+            n = 20
+            for v in range(2, 2 + n):   # o último texto tem um erro: só ele deve aparecer no fim
+                texto = base + "// " + "x" * v + "\n" + ("fn f() -> i32 { return \"x\"; }\n" if v == n + 1 else "")
+                c.avisa("textDocument/didChange", {"textDocument": {"uri": uri, "version": v},
+                                                   "contentChanges": [{"text": texto}]})
+            publicacoes = []
+            while True:
+                d = c.diagnosticos(uri, espera=3)
+                if d is None:
+                    break
+                publicacoes.append(d)
+        finally:
+            c.encerra()
+        ultima = publicacoes[-1] if publicacoes else []
+        r.append(("lsp/uma rajada de mudanças vira poucas análises, e a última é a do último texto (S2)",
+                  0 < len(publicacoes) < n // 2 and len(ultima) == 1 and "string" in ultima[0]["message"],
+                  f"{len(publicacoes)} publicações para {n} mudanças; a última: {ultima}"))
     return r
 
 
