@@ -348,9 +348,13 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v5
+      # só os do release (cinza-linux-x64, cinza-windows-x64, cinza-vscode, cinza-livro): o
+      # runtime-glibc é um artefato interno do CI, já dentro do pacote do Linux (na 0.10.0, os
+      # arquivos dele entraram no release e foram tirados à mão)
       - uses: actions/download-artifact@v4
         with:
           path: artefatos
+          pattern: cinza-*
           merge-multiple: true
       - name: gh release create
         env:
