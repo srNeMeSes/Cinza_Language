@@ -1623,8 +1623,10 @@ void SemanticAnalyzer::conferePublicos(const Program& program) {
     // o nome curto de um tipo declarado neste módulo e não exportado, ou vazio
     auto curtoPrivado = [&](const std::string& nome) -> std::string {
         std::string curto = nome;
-        const std::string pre = ms.prefix + "::";
+        // o nome interno (m::T) ou o de exibição, que vai dentro do nome de um genérico (m.T: decisão 7)
+        const std::string pre = ms.prefix + "::", pre_ponto = ms.prefix + ".";
         if (!ms.prefix.empty() && curto.rfind(pre, 0) == 0) curto = curto.substr(pre.size());
+        else if (!ms.prefix.empty() && curto.rfind(pre_ponto, 0) == 0) curto = curto.substr(pre_ponto.size());
         else if (curto.find("::") != std::string::npos || curto.find('.') != std::string::npos) return "";
         return ms.globals.count(curto) && !ms.pub.count(curto) ? curto : "";
     };

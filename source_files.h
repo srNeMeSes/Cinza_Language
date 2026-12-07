@@ -73,6 +73,29 @@ inline std::string displayName(const std::string& name) {
     return stripModulePrefixes(name);
 }
 
+// Revisão bruta, decisão 7: o nome de um TIPO como o programa o vê, qualificado pelo módulo — o
+// nome interno "util.texto::Segredo" sai "util.texto.Segredo" (o "#2" que distingue dois arquivos
+// com o mesmo caminho de import some), também dentro de um genérico ("sg::Conta[sg::Ponto]" →
+// "sg.Conta[sg.Ponto]"). Um tipo do arquivo principal não tem prefixo e fica como está. As funções
+// continuam pelo nome curto (displayName)
+inline std::string nomeDeTipo(const std::string& name) {
+    std::string out;
+    out.reserve(name.size());
+    for (size_t i = 0; i < name.size(); ++i) {
+        if (name.compare(i, 2, "::") == 0) {
+            // tira o "#n" do fim do prefixo
+            size_t k = out.size();
+            while (k > 0 && std::isdigit(static_cast<unsigned char>(out[k - 1]))) --k;
+            if (k > 0 && k < out.size() && out[k - 1] == '#') out.resize(k - 1);
+            out += '.';
+            ++i;
+            continue;
+        }
+        out += name[i];
+    }
+    return out;
+}
+
 } // namespace cinza
 
 #endif // CINZA_SOURCE_FILES_H

@@ -229,7 +229,7 @@ fn main() {
 ```saida
 Ana 30 2 9.5
 ["nome", "idade", "notas", "chefe"] true null
-Kind.List true
+Json.Kind.List true
 ```
 
 Todo valor JSON é um `Json.Value`, e o tipo dele é um `Json.Kind`: `Null`, `Bool`, `Number`,

@@ -42,7 +42,7 @@ inline std::string formatDiagnostic(const std::string& kind, const std::string& 
     if (!prefixo.empty() && loc.line > 0)
         prefixo += ":" + std::to_string(loc.line) + ":" + std::to_string(loc.column);
     if (!prefixo.empty()) prefixo += ": ";
-    return prefixo + displayName(kind) + ": " + message;
+    return prefixo + nomeDeTipo(kind) + ": " + message;   // decisão 7: um erro de módulo, m.Falha
 }
 
 // Coleta os diagnósticos de todas as fases e os imprime juntos, no formato

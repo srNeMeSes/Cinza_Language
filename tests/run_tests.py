@@ -1240,6 +1240,21 @@ def testes_de_extensoes(binario):
             if p.returncode != 0:
                 return [(f"extensoes/compilar {nome}{ext}", False,
                          f"{' '.join(cmd)}: {p.stderr.decode('utf-8', 'replace').strip()[:500]}")]
+        # ABI 1.1 (revisão bruta, 2026-12-07): uma extensão compilada com o cabeçalho da 1.0 (congelado
+        # em tests/extensoes/abi10) continua carregando — as estruturas cresceram no fim, e a runtime
+        # anda nos vetores dela pelo tamanho que ela declara. Os testes do app rodam de novo contra ela
+        shutil.copytree(destino / "geo", destino / "geo_abi10")
+        saida = destino / "geo_abi10" / "nativo" / ("geo" + ext)
+        cmd = [cc, "-shared", "-O2", "-I", str(destino / "abi10"), '-DNOME="geo"', "-o", str(saida),
+               str(destino / "geo" / "geo.c")]
+        if os.name != "nt":
+            cmd.insert(1, "-fPIC")
+        p = subprocess.run(cmd + ([] if os.name == "nt" else ["-lm"]), capture_output=True)
+        if p.returncode != 0:
+            return [("extensoes/compilar geo com a ABI 1.0", False, p.stderr.decode("utf-8", "replace")[:500])]
+        shutil.copytree(destino / "app", destino / "app_abi10")
+        (destino / "app_abi10" / "czm.mod").write_text("projeto app\ncinza 0.9\nrequer ../geo_abi10 nativo\n",
+                                                       encoding="utf-8")
         # a extensão do SDK (C++17): as mesmas opções do cinza ext build
         cxx = compilador_cxx()
         if cxx:
@@ -1256,6 +1271,35 @@ def testes_de_extensoes(binario):
             if p.returncode != 0:
                 return [("extensoes/compilar sdk" + ext, False,
                          f"{' '.join(cmd)}: {p.stderr.decode('utf-8', 'replace').strip()[:1500]}")]
+            # ABI 1.1 (revisão bruta, item 35): uma extensão pelo SDK com mais de 1024 funções (antes, a
+            # tabela fixa de trampolins recusava o registro: "mais de 1024 funções")
+            muitas, n_muitas = destino / "muitas", 1100
+            (muitas / "nativo").mkdir(parents=True)
+            (muitas / "czm.mod").write_text("projeto muitas\ncinza 0.9\nnativo muitas\n", encoding="utf-8")
+            (muitas / "muitas.cinza").write_text(
+                "module muitas;\n" + "".join(f"pub extern fn g{i}(i32 x) -> i32;\n" for i in range(n_muitas)),
+                encoding="utf-8")
+            (muitas / "muitas.cpp").write_text(
+                "#include <cinza/extensao.hpp>\n" +
+                "".join(f"static int32_t g{i}(int32_t x) {{ return x + {i}; }}\n" for i in range(n_muitas)) +
+                "CINZA_EXTENSAO(muitas, m) {\n" + "".join(f'  m.funcao("g{i}", &g{i});\n' for i in range(n_muitas)) +
+                "}\n", encoding="utf-8")
+            cmd_m = [x if x != str(destino / "sdk" / "sdk.cpp") else str(muitas / "muitas.cpp") for x in cmd]
+            cmd_m[cmd_m.index("-o") + 1] = str(muitas / "nativo" / ("muitas" + ext))
+            cmd_m[cmd_m.index("-O2")] = "-O0"   # 1100 funções: compilar rápido
+            p = subprocess.run(cmd_m, capture_output=True)
+            if p.returncode != 0 and os.name != "nt":
+                p = subprocess.run([x for x in cmd_m if x not in ("-static-libstdc++", "-static-libgcc")],
+                                   capture_output=True)
+            if p.returncode != 0:
+                return [("extensoes/compilar muitas" + ext, False, p.stderr.decode("utf-8", "replace")[:800])]
+            (destino / "app_muitas").mkdir()
+            (destino / "app_muitas" / "czm.mod").write_text("projeto app_muitas\ncinza 0.9\nrequer ../muitas nativo\n",
+                                                            encoding="utf-8")
+            (destino / "app_muitas" / "rb_muitas_funcoes.cinza").write_text(
+                f"// ABI 1.1: {n_muitas} funções numa extensão pelo SDK (o limite de 1024 saiu)\nimport muitas;\n"
+                f"fn main() {{ print(muitas.g0(1), muitas.g{n_muitas - 1}(1), muitas.g512(0)); }}\n"
+                f"// expect: 1 {n_muitas} 512\n", encoding="utf-8")
         else:
             r.append(("extensoes/sdk pulado: sem compilador de C++ (c++, g++ ou clang++; ou CINZA_CXX)", True, ""))
             shutil.rmtree(destino / "app_sdk", ignore_errors=True)

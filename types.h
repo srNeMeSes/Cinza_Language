@@ -1,6 +1,7 @@
 #ifndef CINZA_TYPES_H
 #define CINZA_TYPES_H
 
+#include "source_files.h"   // nomeDeTipo (decisão 7)
 #include <algorithm>
 #include <map>
 #include <set>
@@ -168,13 +169,15 @@ private:
             case Kind::List:    return "list<" + t.params[0]->text + ">";
             case Kind::Dict:    return "dict<" + t.params[0]->text + ", " + t.params[1]->text + ">";
             case Kind::Pair:    return "pair<" + t.params[0]->text + ", " + t.params[1]->text + ">";
-            case Kind::Class:   return t.name;
-            case Kind::Struct:  return t.name;
-            case Kind::Error:   return t.name;
+            // revisão bruta, decisão 7: o tipo de um módulo sai qualificado (m.Segredo) — nas
+            // mensagens, no type() e no print
+            case Kind::Class:   return nomeDeTipo(t.name);
+            case Kind::Struct:  return nomeDeTipo(t.name);
+            case Kind::Error:   return nomeDeTipo(t.name);
             case Kind::TypeVar: return t.name;
             case Kind::Type:    return "type";
-            case Kind::Enum:    return t.name;
-            case Kind::Interface: return t.name;
+            case Kind::Enum:    return nomeDeTipo(t.name);
+            case Kind::Interface: return nomeDeTipo(t.name);
             case Kind::Optional: return t.params[0]->text + "?";
             case Kind::Null:     return "null";
         }

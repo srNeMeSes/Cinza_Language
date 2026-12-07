@@ -1,0 +1,23 @@
+// Revisão bruta (2026-12-05), item 14: tirar e pôr no meio de uma lista move os seguintes em bloco.
+// Antes, l.remove(0) até esvaziar 100 mil levava ~34 s (estouraria o limite do teste); agora, uns 2 s.
+// Continua O(n) por chamada (spec 5.7) — o teste confere também que a ordem e os valores ficam certos.
+import Lists;
+fn main() {
+  list<string> l;
+  i32 i = 0;
+  while (i < 100000) { l.add("v" + i); i += 1; }
+  string primeiro = l[0];
+  l.remove(0);
+  Lists.insert(l, 0, "novo");
+  Lists.insert(l, 50000, "meio");
+  Lists.remove_value(l, "v99999");
+  print(primeiro, l[0], l[1], l[50000], l[l.size() - 1], l.size());
+  i32 tirados = 0;
+  while (l.size() > 0) {
+    l.remove(0);
+    tirados += 1;
+  }
+  print(tirados, l);
+}
+// expect: v0 novo v1 meio v99998 100000
+// expect: 100000 []

@@ -1,0 +1,33 @@
+// Revisão bruta (2026-12-05), itens 7 e 8: índices e fatias de texto não percorrem o texto inteiro.
+// Antes, s[i] num texto com acentos andava i caracteres, e toda fatia montava a posição de todos os
+// caracteres: estes laços (1 milhão de caracteres) levariam muitos minutos e estourariam o limite de
+// tempo do teste; agora levam milissegundos. Strings.char_at/substr/slice/left/right também.
+import Strings;
+fn main() {
+  string s = Strings.repeat("ação ", 200000);
+  i32 n = s.size();
+  i32 cedilhas = 0;
+  i32 i = 0;
+  while (i < n) {
+    if (s[i] == "ç") { cedilhas += 1; }
+    i += 1;
+  }
+  i32 pares = 0;
+  i = 0;
+  while (i + 2 <= n) {
+    if (s[i:i + 2] == "çã") { pares += 1; }
+    i += 1;
+  }
+  i32 pela_lib = 0;
+  i = 0;
+  while (i < n) {
+    if (Strings.char_at(s, i) == "ã" && Strings.substr(s, i, 1) == "ã" && Strings.slice(s, i, i + 1) == "ã") {
+      pela_lib += 1;
+    }
+    i += 1;
+  }
+  print(n, cedilhas, pares, pela_lib, s[n - 1] == " ", s[-2], Strings.right(s, 3), Strings.left(s, 3));
+  print(s[::-1].size(), s[1:9:2], s[999997:999990:-3]);
+}
+// expect: 1000000 200000 200000 200000 true o ão  açã
+// expect: 1000000 çoaã ã ç

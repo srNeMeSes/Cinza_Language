@@ -6,8 +6,12 @@
  * czm.mod diz `nativo geo`). A runtime a carrega na partida do programa, confere cada assinatura
  * registrada contra o contrato e chama as funções pela tabela.
  *
- * ABI 1.0 — EXPERIMENTAL até a linguagem chegar à 1.0 (seção 8 do desenho): pode mudar de uma
- * versão da Cinza para a seguinte, e as extensões são recompiladas.
+ * ABI 1.1 — EXPERIMENTAL até a linguagem chegar à 1.0 (seção 8 do desenho): pode mudar de uma
+ * versão da Cinza para a seguinte, e as extensões são recompiladas. A 1.1 (2026-12-07) só
+ * acrescentou, no fim das estruturas: o `dado` de cada função, método e construtor (com
+ * host->dado), e a leitura e a gravação de listas em lote (lista_le_varios, lista_acrescenta_varios).
+ * Uma extensão que usa algo da 1.1 declara minimo_menor = 1; a runtime confere o `tamanho` de cada
+ * estrutura antes de ler um campo novo, então uma extensão 1.0 continua carregando.
  *
  * As regras da fronteira:
  *   - só tipos da Cinza atravessam (CzValor); nenhuma exceção do C++, nenhum std::string;
@@ -28,7 +32,7 @@ extern "C" {
 #endif
 
 #define CZ_ABI_PRINCIPAL 1
-#define CZ_ABI_MENOR     0
+#define CZ_ABI_MENOR     1
 
 #if defined(_WIN32)
 #define CZ_EXPORTA __declspec(dllexport)
@@ -79,6 +83,8 @@ typedef struct CzFuncao {
     uint32_t    tamanho;      /* sizeof(CzFuncao) */
     const char* assinatura;
     CzImpl      impl;
+    void*       dado;         /* 1.1: devolvido por host->dado durante a chamada (um ponteiro, um
+                                 índice): uma só CzImpl atende várias funções */
 } CzFuncao;
 
 /* Um método de uma extern class: args[0] é o objeto (o self), e depois os parâmetros. A
@@ -87,6 +93,7 @@ typedef struct CzMetodo {
     uint32_t    tamanho;      /* sizeof(CzMetodo) */
     const char* assinatura;
     CzImpl      impl;
+    void*       dado;         /* 1.1: como o de CzFuncao */
 } CzMetodo;
 
 /* Uma extern class. O construtor ("Indice(i32)") recebe em args[0] o objeto novo, ainda vazio, e
@@ -100,6 +107,7 @@ typedef struct CzClasse {
     void          (*destroi)(void* dado);
     uint32_t        n_metodos;
     const CzMetodo* metodos;
+    void*           dado_construtor;   /* 1.1: o host->dado do construtor */
 } CzClasse;
 
 /* O que a runtime oferece à extensão (preenchido por ela; leia `tamanho` antes de usar um campo
@@ -151,6 +159,18 @@ typedef struct CzHost {
     int32_t (*objeto_inicia)(CzChamada* c, CzRef* objeto, void* dado);
     CzRef*  (*objeto_novo)(CzChamada* c, const char* classe, void* dado);
     void*   (*objeto_dado)(const CzRef* objeto);
+
+    /* ── 1.1 (confira host->tamanho, ou declare minimo_menor = 1) ── */
+
+    /* O `dado` registrado para a função, o método ou o construtor desta chamada (NULL se não há) */
+    void*   (*dado)(CzChamada* c);
+
+    /* As listas em lote: lê os `n` elementos a partir de `ini` em `valores` (as mesmas regras de
+     * lista_le, numa chamada só — sem uma chamada por elemento), e acrescenta os `n` de `valores`
+     * no fim (as regras de lista_acrescenta). Devolvem 0, ou outro valor com o erro registrado
+     * (um trecho fora da lista é IndexError, e nada é lido). */
+    int32_t (*lista_le_varios)(CzChamada* c, const CzRef* lista, int64_t ini, int64_t n, CzValor* valores);
+    int32_t (*lista_acrescenta_varios)(CzChamada* c, CzRef* lista, const CzValor* valores, int64_t n);
 } CzHost;
 
 /* O que a extensão oferece à runtime (devolvido por cz_extensao_1; vive até o fim do processo) */

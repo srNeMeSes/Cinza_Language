@@ -25,4 +25,4 @@ fn main() {
   a.atualiza(1, "Ana Souza", "11999990000", "ana@x.com");
   print(a.todos(), mem.vezes());
 }
-// expect: [Contato{id: 1, nome: "Ana Souza", telefone: "11999990000", email: "ana@x.com"}, Contato{id: 2, nome: "Bruno", telefone: "21988887777", email: "b@x.com"}] 3
+// expect: [modelo.contato.Contato{id: 1, nome: "Ana Souza", telefone: "11999990000", email: "ana@x.com"}, modelo.contato.Contato{id: 2, nome: "Bruno", telefone: "21988887777", email: "b@x.com"}] 3

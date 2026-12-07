@@ -190,24 +190,34 @@ template <class T> struct Tipo<std::optional<T>> {
 template <class T> struct Tipo<std::vector<T>> {
     static constexpr bool valor = true, constante = true;   // o parâmetro é uma cópia: const list
     static std::string texto() { return "list<" + Tipo<T>::texto() + ">"; }
+    // ABI 1.1 (revisão bruta, item 36): em blocos — uma chamada ao host por bloco, não por elemento
+    static constexpr std::int64_t BLOCO = 4096;
     static std::vector<T> de(CzChamada* c, const CzValor& v) {
         std::vector<T> r;
         const std::int64_t n = host()->lista_tamanho(v.u.ref);
         r.reserve(static_cast<std::size_t>(n > 0 ? n : 0));
-        for (std::int64_t i = 0; i < n; ++i) {
-            CzValor e;
-            confere(host()->lista_le(c, v.u.ref, i, &e));
-            r.push_back(Tipo<T>::de(c, e));
+        std::vector<CzValor> bloco(static_cast<std::size_t>(n < BLOCO ? (n > 0 ? n : 0) : BLOCO));
+        for (std::int64_t i = 0; i < n; i += BLOCO) {
+            const std::int64_t k = n - i < BLOCO ? n - i : BLOCO;
+            confere(host()->lista_le_varios(c, v.u.ref, i, k, bloco.data()));
+            for (std::int64_t j = 0; j < k; ++j) r.push_back(Tipo<T>::de(c, bloco[static_cast<std::size_t>(j)]));
         }
         return r;
     }
     static CzValor para(CzChamada* c, const std::vector<T>& l) {
         CzRef* r = host()->lista_nova(c, texto().c_str());
         if (!r) throw FalhaDoHost{};
+        std::vector<CzValor> bloco;
+        bloco.reserve(l.size() < static_cast<std::size_t>(BLOCO) ? l.size() : static_cast<std::size_t>(BLOCO));
         for (const T& x : l) {
-            const CzValor e = Tipo<T>::para(c, x);
-            confere(host()->lista_acrescenta(c, r, &e));
+            bloco.push_back(Tipo<T>::para(c, x));
+            if (static_cast<std::int64_t>(bloco.size()) == BLOCO) {
+                confere(host()->lista_acrescenta_varios(c, r, bloco.data(), BLOCO));
+                bloco.clear();
+            }
         }
+        if (!bloco.empty())
+            confere(host()->lista_acrescenta_varios(c, r, bloco.data(), static_cast<std::int64_t>(bloco.size())));
         CzValor v{};
         v.tipo = CZ_LISTA;
         v.u.ref = r;
@@ -452,19 +462,13 @@ inline std::int32_t executa(std::size_t i, CzChamada* c, const CzValor* a, CzVal
     return 1;
 }
 
-constexpr std::size_t MAXIMO = 1024;   // funções, métodos e construtores numa extensão
-
-template <std::size_t N> std::int32_t trampolim(CzChamada* c, const CzValor* a, CzValor* r) {
-    return executa(N, c, a, r);
+// ABI 1.1 (revisão bruta, item 35): uma só função da ABI para todas as registradas — o índice do
+// corpo vai no `dado` de cada uma, e a chamada o recebe de host->dado. Antes, uma tabela fixa de 1024
+// trampolins (um endereço por função) limitava a extensão a 1024 funções, métodos e construtores
+inline std::int32_t executaPorDado(CzChamada* c, const CzValor* a, CzValor* r) noexcept {
+    return executa(static_cast<std::size_t>(reinterpret_cast<std::uintptr_t>(host()->dado(c))), c, a, r);
 }
-template <std::size_t... I> constexpr std::array<CzImpl, sizeof...(I)> trampolins(std::index_sequence<I...>) {
-    return {{&trampolim<I>...}};
-}
-inline CzImpl implDe(std::size_t i) {
-    static constexpr auto tabela = trampolins(std::make_index_sequence<MAXIMO>{});
-    if (i >= MAXIMO) throw std::length_error("mais de 1024 funções, métodos e construtores numa extensão");
-    return tabela[i];
-}
+inline void* dadoDe(std::size_t corpo) { return reinterpret_cast<void*>(static_cast<std::uintptr_t>(corpo)); }
 
 template <class R, class... A, std::size_t... I>
 void chama(const std::function<R(A...)>& f, CzChamada* c, const CzValor* a, CzValor* r, std::size_t base,
@@ -565,18 +569,22 @@ public:
 
     // Monta as tabelas da ABI (as assinaturas avaliadas agora, com todas as classes conhecidas)
     void monta(const char* nome, CzExtensao& ext) {
-        for (const auto& f : funcoes_) funcoes_abi_.push_back({sizeof(CzFuncao), guarda(f.assinatura()), detalhe::implDe(f.corpo)});
+        for (const auto& f : funcoes_)
+            funcoes_abi_.push_back({sizeof(CzFuncao), guarda(f.assinatura()), &detalhe::executaPorDado,
+                                    detalhe::dadoDe(f.corpo)});
         metodos_abi_.resize(classes_.size());
         for (std::size_t k = 0; k < classes_.size(); ++k) {
             ClasseReg& c = classes_[k];
             for (const auto& mt : c.metodos)
-                metodos_abi_[k].push_back({sizeof(CzMetodo), guarda(mt.assinatura()), detalhe::implDe(mt.corpo)});
+                metodos_abi_[k].push_back({sizeof(CzMetodo), guarda(mt.assinatura()), &detalhe::executaPorDado,
+                                           detalhe::dadoDe(mt.corpo)});
             CzClasse cl{};
             cl.tamanho = sizeof(CzClasse);
             cl.nome = guarda(c.nome);
             if (c.construtor) {
                 cl.assinatura_construtor = guarda(c.construtor->assinatura());
-                cl.construtor = detalhe::implDe(c.construtor->corpo);
+                cl.construtor = &detalhe::executaPorDado;
+                cl.dado_construtor = detalhe::dadoDe(c.construtor->corpo);
             }
             cl.destroi = c.destroi;
             cl.n_metodos = static_cast<std::uint32_t>(metodos_abi_[k].size());
@@ -585,7 +593,7 @@ public:
         }
         ext.tamanho = sizeof(CzExtensao);
         ext.abi_menor = CZ_ABI_MENOR;
-        ext.minimo_menor = 0;
+        ext.minimo_menor = 1;   // o host->dado e as listas em lote são da 1.1
         ext.nome = guarda(nome);
         ext.n_funcoes = static_cast<std::uint32_t>(funcoes_abi_.size());
         ext.funcoes = funcoes_abi_.empty() ? nullptr : funcoes_abi_.data();

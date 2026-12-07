@@ -12,4 +12,4 @@ fn main() {
 }
 // expect: fora: latitude fora de [-90, 90]
 // expect: -23.5
-// expect-error: q15_erro_declarado.cinza:11:3: ForaDoMapa: latitude fora de [-90, 90]
+// expect-error: q15_erro_declarado.cinza:11:3: geo.ForaDoMapa: latitude fora de [-90, 90]

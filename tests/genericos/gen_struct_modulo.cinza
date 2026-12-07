@@ -11,6 +11,6 @@ fn main() {
   sg.Par[string, sg.Conta[i32]] p = new sg.Par[string, sg.Conta[i32]]("x", c);
   print(p);
 }
-// expect: do principal do principal 100 Conta[i32]{dono: 7, limite: 100}
-// expect: do módulo 7 Conta[Ponto]
-// expect: Par[string, Conta[i32]]{primeiro: "x", segundo: Conta[i32]{dono: 7, limite: 100}}
+// expect: do principal do principal 100 modulos.structs_genericos.Conta[i32]{dono: 7, limite: 100}
+// expect: do módulo 7 modulos.structs_genericos.Conta[Ponto]
+// expect: modulos.structs_genericos.Par[string, modulos.structs_genericos.Conta[i32]]{primeiro: "x", segundo: modulos.structs_genericos.Conta[i32]{dono: 7, limite: 100}}

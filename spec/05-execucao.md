@@ -210,6 +210,11 @@ fn main() {
 | enum           | `Cor.Verde`                                                            |
 | tipo           | `i64`, `list<i64>`, `Ponto`                                            |
 
+Um tipo declarado num **módulo importado** aparece com o nome do módulo, nesta forma e em tudo o
+que mostra um tipo — `type(x)`, o `e.kind` de um erro, as mensagens de erro: `util.Ponto{x: 1}`,
+`<util.Pessoa object>`, `util.Cor.Verde`, `Json.Value`, `list<util.Ponto>`. Assim dois módulos com
+tipos de mesmo nome nunca se confundem. Um tipo do arquivo principal aparece só pelo nome.
+
 Um struct pode conter a si mesmo por uma lista ou um dict (`s.filhos.add(s)`, seção 4.7). Na forma
 textual, uma lista ou um dict que reaparece dentro de si mesmo sai como `[...]` ou `{...}`; e a
 igualdade (seção 5.3) termina também nesses valores: o mesmo valor é igual a si mesmo, e dois
@@ -407,7 +412,7 @@ Termina o programa com código 1 e mostra o erro no formato do capítulo 7, segu
 |--------------------|-------------------------------------------------------------|
 | `l.size()`         | número de elementos (`i32`)                                 |
 | `l.add(x)`         | acrescenta `x` ao fim                                       |
-| `l.remove(i)`      | remove o elemento do índice `i` (`IndexError` se inválido)  |
+| `l.remove(i)`      | remove o elemento do índice `i` (`IndexError` se inválido); os seguintes descem uma posição (custo proporcional a quantos vêm depois) |
 | `l.has(i)`         | `true` se `i` é um índice válido                            |
 
 | `dict<K, V>`       | Efeito                                                      |

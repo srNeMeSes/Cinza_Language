@@ -31,7 +31,7 @@ fn main() {
   o.remove("a");
   print(o.keys());
 }
-// expect: Kind.Object 6 ["nome", "idade", "notas", "ativo", "chefe", "ação"]
+// expect: Json.Kind.Object 6 ["nome", "idade", "notas", "ativo", "chefe", "ação"]
 // expect: Ana 30 30 true true null
 // expect: 3 9.5 -1000 true
 // expect: ç😀

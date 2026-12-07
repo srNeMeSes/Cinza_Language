@@ -5,7 +5,7 @@ fn main() {
   try { c.falha(); } except (b.Ruim e) { print(e.kind, e.message, e.line); }
   c.falha();
 }
-// expect: Ruim da caixa 14
-// expect-error: tests/modulos/cvm_base.cinza:14:24: Ruim: da caixa
+// expect: modulos.cvm_base.Ruim da caixa 14
+// expect-error: tests/modulos/cvm_base.cinza:14:24: modulos.cvm_base.Ruim: da caixa
 // expect-error:     em Caixa.falha (tests/modulos/cvm_base.cinza:14)
 // expect-error:     em main (tests/importacao/cvm_modulo_erro_metodo.cinza:6)

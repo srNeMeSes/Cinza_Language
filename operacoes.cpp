@@ -325,8 +325,7 @@ Value indexGet(const Value& obj, const Value& idx) {
             throw RuntimeError("IndexError: índice " + std::to_string(i0) +
                                " fora dos limites de uma string de tamanho " + std::to_string(n));
         if (cs->ascii()) return Value(std::string(1, s[static_cast<std::size_t>(i)]));   // Q11: um byte por caractere
-        const size_t b = byteDoCaractere(s, i);
-        return Value(s.substr(b, byteDoCaractere(s, i + 1) - b));
+        return Value(cs->caractere(i));   // revisão bruta, item 7: pelo índice da string (não anda i)
     }
     throw RuntimeError("Operador '[]' em tipo inválido");
 }
@@ -379,23 +378,19 @@ Value sliceGet(const Value& sv, const Value& iv, const Value& fv, const Value& p
         throw RuntimeError("IndexError: fatia '" + texto() + "' fora dos limites de uma string de tamanho " +
                            std::to_string(n));
     };
-    // byte onde começa cada caractere (e o fim do texto no último lugar)
-    std::vector<size_t> inicio;
-    inicio.reserve(s.size() + 1);
-    for (size_t i = 0; i < s.size(); ++i)
-        if (!utf8::continuacao(s[i])) inicio.push_back(i);
-    inicio.push_back(s.size());
-    auto caractere = [&](std::int64_t k) {
-        const size_t b = inicio[static_cast<size_t>(k)];
-        return s.substr(b, inicio[static_cast<size_t>(k) + 1] - b);
-    };
+    // Revisão bruta, item 8: os bytes pelo índice da própria string (CzString::byteDoCaractere) — antes,
+    // cada fatia montava a posição de TODOS os caracteres do texto, e s[i:i+2] num laço era quadrático
+    const auto* cs = static_cast<const CzString*>(sv.objeto());
+    auto caractere = [&](std::int64_t k) { return cs->caractere(k); };
     std::string out;
     if (passo > 0) {
         const std::int64_t a = tem_i ? normal(iv.asInt()) : 0;
         const std::int64_t b = tem_f ? normal(fv.asInt()) : n;
         if (a < 0 || b > n || a > b) fora();
-        if (passo == 1)
-            return Value(s.substr(inicio[static_cast<size_t>(a)], inicio[static_cast<size_t>(b)] - inicio[static_cast<size_t>(a)]));
+        if (passo == 1) {
+            const size_t ba = cs->byteDoCaractere(a);
+            return Value(s.substr(ba, cs->byteDoCaractere(b) - ba));
+        }
         // passo enorme: somar estouraria o int64 — o estouro já passou do fim
         for (std::int64_t k = a; k < b;) {
             out += caractere(k);
@@ -507,7 +502,7 @@ Value callBuiltin(Builtin b, Value& obj, std::span<const Value> args) {
                 throw RuntimeError("IndexError: índice " + std::to_string(idx) +
                                    " fora dos limites ao chamar 'remove' (tamanho: " +
                                    std::to_string(sz) + ")");
-            elems.erase(elems.begin() + idx);
+            removeDaLista(elems, static_cast<std::size_t>(idx));   // revisão bruta, item 14: em bloco
             return Value();
         }
         case Builtin::DictAdd: {

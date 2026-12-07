@@ -91,6 +91,39 @@ struct CzString : CzObjeto {
         return n_caracteres;
     }
     bool ascii() const noexcept { return caracteres() == static_cast<std::int64_t>(texto.size()); }
+
+    // Revisão bruta, itens 7 e 8: o byte onde começa o caractere `i` (0 <= i; de caracteres() em
+    // diante, o fim do texto). Em ASCII é o próprio i; num texto com acentos, um índice criado no
+    // primeiro uso guarda o byte de cada 32º caractere (~1/4 de byte por caractere), e achar o
+    // caractere i anda no máximo 31 caracteres — antes, andava i: percorrer s[i] era quadrático
+    static constexpr std::int64_t PASSO_DO_INDICE = 32;
+    mutable std::unique_ptr<std::size_t[]> posicoes;
+    std::size_t byteDoCaractere(std::int64_t i) const {
+        if (ascii()) return static_cast<std::size_t>(i);
+        if (i >= caracteres()) return texto.size();
+        if (!posicoes) {
+            posicoes = std::make_unique<std::size_t[]>(static_cast<std::size_t>(caracteres() / PASSO_DO_INDICE + 1));
+            std::int64_t k = 0;
+            for (std::size_t b = 0; b < texto.size(); ++b)
+                if ((static_cast<unsigned char>(texto[b]) & 0xC0) != 0x80) {
+                    if (k % PASSO_DO_INDICE == 0) posicoes[static_cast<std::size_t>(k / PASSO_DO_INDICE)] = b;
+                    ++k;
+                }
+        }
+        std::size_t b = posicoes[static_cast<std::size_t>(i / PASSO_DO_INDICE)];
+        for (std::int64_t r = i % PASSO_DO_INDICE; r > 0; --r) {
+            ++b;
+            while (b < texto.size() && (static_cast<unsigned char>(texto[b]) & 0xC0) == 0x80) ++b;
+        }
+        return b;
+    }
+    // os bytes do caractere `i` (0 <= i < caracteres())
+    std::string caractere(std::int64_t i) const {
+        const std::size_t b = byteDoCaractere(i);
+        std::size_t f = b + 1;
+        while (f < texto.size() && (static_cast<unsigned char>(texto[f]) & 0xC0) == 0x80) ++f;
+        return texto.substr(b, f - b);
+    }
 };
 
 // ============================================================================
@@ -938,15 +971,15 @@ inline std::string folhaTexto(const Value& v) {
         case Kind::STRING:  return v.asString();
         case Kind::BOOL:    return v.asBool() ? "true" : "false";
         case Kind::INSTANCE:
-            return "<" + (v.asInstance()->classe() ? displayName(v.asInstance()->classe()->nome)
+            return "<" + (v.asInstance()->classe() ? nomeDeTipo(v.asInstance()->classe()->nome)
                                                    : std::string("?")) + " object>";
         case Kind::ERROR:
             // C4: "ValueError: mensagem"
-            return displayName(v.asError()->kind) + ": " + v.asError()->message;
+            return nomeDeTipo(v.asError()->kind) + ": " + v.asError()->message;
         case Kind::TYPE:
-            return stripModulePrefixes(v.asType()->str());   // "i64", "list<i32>", "Ponto"
+            return v.asType()->str();   // "i64", "list<i32>", "Ponto", "util.Ponto" (decisão 7)
         case Kind::ENUM:   // "Cor.Verde"
-            return displayName(v.asEnum().desc->nome) + "." + v.asEnum().desc->valores[v.asEnum().index];
+            return nomeDeTipo(v.asEnum().desc->nome) + "." + v.asEnum().desc->valores[v.asEnum().index];
         default:
             return "<unknown>";
     }
@@ -1060,7 +1093,7 @@ inline std::string Value::toString() const {
             case Kind::STRUCT: {
                 // C3: Nome{campo: valor, ...}, com strings entre aspas
                 const auto& sv = *v.asStruct();
-                out += sv.tipo() ? displayName(sv.tipo()->nome) : std::string("struct");
+                out += sv.tipo() ? nomeDeTipo(sv.tipo()->nome) : std::string("struct");
                 out += '{';
                 fixo("}");
                 for (std::size_t i = sv.fields.size(); i-- > 0;) {
@@ -1083,6 +1116,26 @@ inline std::string Value::toString() const {
 // FACTORY HELPERS
 // Funções globais para criar valores de coleção de forma expressiva.
 // ============================================================================
+
+// Revisão bruta, item 14: tirar ou pôr um elemento no meio de uma lista move os seguintes EM BLOCO —
+// o Value é realocável (só os 16 bytes do CzValor, sem ponteiro para si mesmo) —, em vez de um a um
+// pelo move de Value (que testa e solta cada um: l.remove(0) em 100 mil levava 34 s). Continua O(n)
+// por chamada, como numa lista contígua de qualquer linguagem (spec 5.7)
+inline void removeDaLista(std::vector<Value>& v, std::size_t i) {
+    Value morto = std::move(v[i]);   // solto ao sair (depois de a lista estar consistente)
+    if (i + 1 < v.size())
+        std::memmove(static_cast<void*>(&v[i]), static_cast<const void*>(&v[i + 1]),
+                     (v.size() - i - 1) * sizeof(Value));
+    ::new (static_cast<void*>(&v.back())) Value();   // o último é cópia rasa do penúltimo: some sem soltar
+    v.pop_back();
+}
+inline void insereNaLista(std::vector<Value>& v, std::size_t i, Value x) {
+    v.emplace_back();   // o lugar novo, vazio (pode realocar: aí o vector move cada um, uma vez)
+    if (i + 1 < v.size())
+        std::memmove(static_cast<void*>(&v[i + 1]), static_cast<const void*>(&v[i]),
+                     (v.size() - 1 - i) * sizeof(Value));
+    ::new (static_cast<void*>(&v[i])) Value(std::move(x));   // v[i] era cópia rasa de v[i + 1]
+}
 
 // Q11: as fábricas fora de linha (a alocação e o registro da coleta não entram em quem chama)
 [[gnu::noinline]] inline Value makeList(std::vector<Value> elems = {}) {

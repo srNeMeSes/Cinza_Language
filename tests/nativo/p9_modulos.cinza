@@ -17,10 +17,10 @@ fn main() {
 }
 // expect: Banco Cinza 0.5 50
 // expect: ok 6.5 negado: saldo 6.5 < 30.5
-// expect: Tipo.Poupanca true Conta
-// expect: Registro[f64]{valor: 2.5, nota: "Banco Cinza"} 9 b
+// expect: modulos.p9_banco.Tipo.Poupanca true modulos.p9_banco.Conta
+// expect: modulos.p9_banco.Registro[f64]{valor: 2.5, nota: "Banco Cinza"} 9 b
 // expect: 5
-// expect-error: tests/modulos/p9_banco.cinza:22:15: SemSaldo: saldo 5 < 50.5
+// expect-error: tests/modulos/p9_banco.cinza:22:15: modulos.p9_banco.SemSaldo: saldo 5 < 50.5
 // expect-error: em Conta.saca (tests/modulos/p9_banco.cinza:22)
 // expect-error: em saque_direto (tests/modulos/p9_caixa.cinza:19)
 // expect-error: em main (tests/nativo/p9_modulos.cinza:16)

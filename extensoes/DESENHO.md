@@ -305,6 +305,20 @@ lista guardar os números lado a lado; hoje a runtime guarda cada elemento num `
 então a visão direta exigiria a representação especializada das listas (citada no Q11). O
 recurso fica previsto na ABI (um bit) e só é ligado quando a representação existir; até lá, o SDK copia para um `std::vector<double>` quando o autor pedir `cz::Vetor<double>`.
 
+**ABI 1.1 (2026-12-07, a revisão bruta, itens 35 e 36)** — só acrescenta, no fim das estruturas
+(a runtime confere o `tamanho` de cada uma antes de ler um campo novo, e anda nos vetores da
+extensão pelo `tamanho` que ela declara, então uma extensão 1.0 continua carregando):
+
+- `CzFuncao.dado`, `CzMetodo.dado` e `CzClasse.dado_construtor`, um ponteiro devolvido por
+  `host->dado(c)` durante a chamada: uma só `CzImpl` atende várias funções (o SDK guarda ali o índice
+  do corpo). Era a falta dele que obrigava o SDK a ter um endereço de função por registro — a tabela
+  fixa de 1024 trampolins, o limite de funções de uma extensão;
+- `host->lista_le_varios(c, lista, ini, n, valores)` e `host->lista_acrescenta_varios(c, lista,
+  valores, n)`: as listas em lote, conferidas (de quem, de que tipo, se é const) uma vez por chamada,
+  e não por elemento; o SDK as usa nas conversões de `std::vector`, em blocos de 4096.
+
+Uma extensão que usa algo da 1.1 declara `minimo_menor = 1` (o SDK declara).
+
 ### 4.7 A partida: carregar e conferir
 
 O executável gerado pelo `cinzac` leva uma tabela de cada extensão que o programa usa: o nome da
@@ -533,8 +547,8 @@ das fábricas (`new` é erro).
 (C++17, só cabeçalho): `CINZA_EXTENSAO(nome, m)`, `m.funcao`, `m.classe<T>(...).construtor<...>()
 .metodo(...)`; a assinatura canônica deduzida dos tipos C++ (a tabela da seção 3.1, com
 `cz::Lista`/`cz::ListaConst` e `cz::Dict`/`cz::DictConst` para trabalhar na coleção da Cinza sem
-copiar, e `std::unique_ptr<T>` para as fábricas); as funções da ABI saem de uma tabela fixa de
-1024 trampolins; `cz::Erro` e qualquer exceção viram o erro da Cinza. O `cinza ext init` cria o
+copiar, e `std::unique_ptr<T>` para as fábricas); as funções da ABI saíam de uma tabela fixa de
+1024 trampolins (desde a ABI 1.1, uma só, pelo `dado`: sem limite); `cz::Erro` e qualquer exceção viram o erro da Cinza. O `cinza ext init` cria o
 projeto (o `czm.mod` com `nativo`, o contrato, o C++ e um teste) e o `cinza ext build` o compila em
 `nativo/` com o compilador do sistema (`CINZA_CXX`, `CINZA_CXXFLAGS`) e o SDK da instalação (o
 pacote leva `include/`). O livro ganhou o capítulo 27.

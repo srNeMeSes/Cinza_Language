@@ -27,6 +27,6 @@ fn main() {
   Files.delete(arquivo);
 }
 // expect: 7,3 Carla
-// expect: Contato{id: 8, nome: "Eva", telefone: "51955554444", email: "eva@x.com"} 7,3,8
+// expect: modelo.contato.Contato{id: 8, nome: "Eva", telefone: "51955554444", email: "eva@x.com"} 7,3,8
 // expect: 7,8 1 0
 // expect: ["7;Carla;31977776666;", "8;Eva;51955554444;eva@x.com"]

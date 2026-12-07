@@ -9,5 +9,5 @@ fn main() {
   list<b.Medida> l = [c, new b.Caixa(1)];
   print(p, c.valor(), usa.soma_caixas(l), type(c), type(b.Nivel.Alto));
 }
-// expect: 10 2.5 20 4 Nivel.Alto Nivel.Baixo
-// expect: Par{a: 7, b: 10} 25 46 Caixa Nivel
+// expect: 10 2.5 20 4 modulos.cvm_base.Nivel.Alto modulos.cvm_base.Nivel.Baixo
+// expect: modulos.cvm_base.Par{a: 7, b: 10} 25 46 modulos.cvm_base.Caixa modulos.cvm_base.Nivel

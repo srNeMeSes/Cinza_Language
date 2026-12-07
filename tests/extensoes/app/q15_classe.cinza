@@ -30,7 +30,7 @@ fn main() {
   outro.soma(10);
   print(c.valor(), outro == c);
 }
-// expect: passos 7 7 <Contador object> Contador
+// expect: passos 7 7 <geo.Contador object> geo.Contador
 // expect: fábrica 101 108
 // expect: 7
 // expect: 5

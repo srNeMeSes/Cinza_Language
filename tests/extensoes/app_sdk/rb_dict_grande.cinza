@@ -1,0 +1,15 @@
+// Revisão bruta (2026-12-05), item 12: a extensão lê um dict em ordem (o que o SDK faz) a partir da
+// última posição, e não do começo a cada entrada. Antes, ler 200 mil entradas era O(n²) (dezenas de
+// segundos: estouraria o limite do teste); agora, milissegundos. Com buracos (chaves removidas) também.
+import sdk;
+fn main() {
+  dict<string, i32> d;
+  i32 i = 0;
+  while (i < 200000) { d.add({"k" + i, 1}); i += 1; }
+  print(sdk.total(d));
+  i = 0;
+  while (i < 200000) { d.remove("k" + i); i += 2; }
+  print(d.size(), sdk.total(d));
+}
+// expect: 200000
+// expect: 100000 100000

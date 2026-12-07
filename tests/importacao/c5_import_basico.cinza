@@ -16,6 +16,6 @@ fn main() {
   }
 }
 // expect: 16 3 6 7
-// expect: Ponto{x: 5, y: 0}
+// expect: modulos.geom.Ponto{x: 5, y: 0}
 // expect: 2
-// expect: ForaDaArea valor alto
+// expect: modulos.geom.ForaDaArea valor alto

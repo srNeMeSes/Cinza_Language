@@ -4,4 +4,4 @@ fn main() {
   cr.Cor c = cr.favorita();
   print(c, c == cr.Cor.Azul, c == cr.Cor.Verde);
 }
-// expect: Cor.Azul true false
+// expect: modulos.cores.Cor.Azul true false

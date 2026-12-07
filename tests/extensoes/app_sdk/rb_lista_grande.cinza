@@ -1,0 +1,18 @@
+// Revisão bruta (2026-12-07), item 36: as listas atravessam a fronteira em lote (ABI 1.1: o SDK lê
+// e grava em blocos de 4096). Listas maiores que vários blocos, nos dois sentidos: a soma de 100 mil
+// (da Cinza para o C++) e as 10 mil partes de um texto (do C++ para a Cinza), com a ordem conferida.
+import sdk;
+import Strings;
+fn main() {
+  list<i64> l;
+  i32 i = 0;
+  while (i < 100000) { l.add(i); i += 1; }
+  print(sdk.soma(l));
+  list<string> partes;
+  i = 0;
+  while (i < 10001) { partes.add("p" + i); i += 1; }
+  list<string> volta = sdk.separa(Strings.join(partes, ","), ",");
+  print(volta.size(), volta[0], volta[4095], volta[4096], volta[8192], volta[10000], volta == partes);
+}
+// expect: 4999950000
+// expect: 10001 p0 p4095 p4096 p8192 p10000 true

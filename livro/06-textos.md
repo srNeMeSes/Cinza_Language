@@ -135,7 +135,9 @@ gato pato
 ```
 
 Para montar um texto aos pedaços num laço, `+=` funciona; quando as partes já estão numa lista,
-`Strings.join` diz melhor o que se quer:
+`Strings.join` diz melhor o que se quer. E num texto **grande** (milhares de partes), a lista com
+o `join` no fim é a forma certa: cada `+=` copia o texto inteiro, e as cópias se acumulam (o
+capítulo 24 mede a diferença):
 
 ```cinza
 import Strings;

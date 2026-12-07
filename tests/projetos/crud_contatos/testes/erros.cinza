@@ -43,13 +43,13 @@ fn main() {
   }
   Files.delete(arquivo);
 }
-// expect: ContatoInvalido: o nome não pode ficar vazio
-// expect: ContatoInvalido: telefone deve ter de 8 a 13 dígitos, sem espaços: '1199'
-// expect: ContatoInvalido: telefone deve ter de 8 a 13 dígitos, sem espaços: '11 99999 0000'
-// expect: ContatoInvalido: e-mail inválido: 'ana.exemplo.com'
-// expect: ContatoInvalido: ';' não pode aparecer nos campos
+// expect: modelo.contato.ContatoInvalido: o nome não pode ficar vazio
+// expect: modelo.contato.ContatoInvalido: telefone deve ter de 8 a 13 dígitos, sem espaços: '1199'
+// expect: modelo.contato.ContatoInvalido: telefone deve ter de 8 a 13 dígitos, sem espaços: '11 99999 0000'
+// expect: modelo.contato.ContatoInvalido: e-mail inválido: 'ana.exemplo.com'
+// expect: modelo.contato.ContatoInvalido: ';' não pode aparecer nos campos
 // expect: ok: Ana
-// expect: NaoEncontrado: não há contato com id 5
+// expect: servicos.agenda.NaoEncontrado: não há contato com id 5
 // expect: ["1;Ana;11999990000;"]
-// expect: LinhaInvalida: linha 2: esperados 4 campos, mas há 3
-// expect: LinhaInvalida: linha 1: id inválido 'x'
+// expect: dados.formato.LinhaInvalida: linha 2: esperados 4 campos, mas há 3
+// expect: dados.formato.LinhaInvalida: linha 1: id inválido 'x'

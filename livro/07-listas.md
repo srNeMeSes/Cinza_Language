@@ -443,7 +443,9 @@ fn main() {
 ```
 
 - `l.remove(i)` remove pelo **índice**; `Lists.remove_value(l, x)` remove o primeiro elemento
-  **igual** a `x`.
+  **igual** a `x`. Os elementos depois dele descem uma posição, então remover do começo de uma
+  lista grande custa proporcional ao tamanho dela, a cada vez: para tratar uma fila longa em ordem,
+  percorra com `for` (ou guarde o índice do próximo) em vez de `remove(0)` repetido.
 - `pop` remove e devolve o último; numa lista vazia, `IndexError` (como `first` e `last`).
 - `slice(l, ini, fim)` é o trecho de uma lista — as fatias `l[1:3]` são só de texto.
 

@@ -2969,8 +2969,15 @@ Alto
 - [x] 6. O servidor de linguagem acusava "Função 'main' não encontrada" em todo arquivo de módulo
   aberto no editor. **Etapa 2:** um arquivo com `module` é analisado sem exigir a `main`
   (`SemanticAnalyzer::exige_main`). Teste: `lsp/um módulo aberto não pede a main...`.
-- [ ] 7. `s[i]` num texto com acento é O(i): percorrer é quadrático (80 mil caracteres: 12,9 s). (etapa 3)
-- [ ] 8. Toda fatia de texto é O(texto inteiro), mesmo em ASCII. (etapa 3)
+- [x] 7. `s[i]` num texto com acento era O(i): percorrer era quadrático (80 mil caracteres: 12,9 s).
+  **Etapa 3:** `CzString::byteDoCaractere` — num texto não ASCII, um índice criado no primeiro uso com
+  o byte de cada 32º caractere (~1/4 de byte por caractere); achar o caractere i anda no máximo 31.
+  Medido: 12.895 → 7 ms. `Strings.char_at`/`substr`/`slice`/`left`/`right`/`find_from` também (antes,
+  char_at e substr decodificavam o texto inteiro a cada chamada, até em ASCII).
+- [x] 8. Toda fatia de texto era O(texto inteiro), mesmo em ASCII. **Etapa 3:** a fatia usa o mesmo
+  índice. Medido: s[i:i+2] em laço, 80 mil caracteres, 12.547 → 4 ms. Teste dos dois:
+  `tests/strings_e_printf/rb_desempenho_indices.cinza` (1 milhão de caracteres; a versão antiga
+  estouraria o limite de tempo do teste).
 - [ ] 9. A distribuição de uma extensão é de um arquivo só (o desenho, §7.1, fala em `.zip`): uma
   biblioteca com dependências (libtorch) não chega ao programa. Desenho próprio: manifesto das
   dependências nativas, pacote por plataforma, integridade, carga de todos os componentes. (etapa 4)
@@ -2985,14 +2992,19 @@ Médio
 - [x] 11. No Windows o `import` achava o arquivo sem conferir a caixa, e a mensagem sugeria a correção
   que quebrava no Linux. **Etapa 2:** o `resolve` procura cada trecho com a caixa exata nos dois
   sistemas; com outra caixa, o erro diz o nome do arquivo. Teste: `tests/importacao/rb_import_caixa.cinza`.
-- [ ] 12. Ler um dict pela extensão é O(n²) (`dict_item` anda do começo). (etapa 3)
+- [x] 12. Ler um dict pela extensão era O(n²) (`dict_item` andava do começo). **Etapa 3:** um cursor
+  por dict na chamada (o `dict_item` seguinte avança dele; uma escrita no dict o descarta). Medido:
+  100 mil entradas, 4.709 → 29 ms. Teste: `tests/extensoes/app_sdk/rb_dict_grande.cinza`.
 - [x] 13. Classe genérica com `-> No[No[T]]`: "Tipo desconhecido 'No[i32]'" no lugar do erro de
   "encadeadas demais". **Etapa 2:** uma cópia ainda em registro já é um tipo (`isKnownType` e
   `confereArgumentoDeTipo` olham `copia_classe`). Teste: `tests/genericos/rb_classe_aninhada_em_si.cinza`.
-- [ ] 14. `l.remove(0)` move elemento a elemento (100 mil: 34 s); continua O(n) por chamada (decisão
-  6: documentar). (etapa 3)
+- [x] 14. `l.remove(0)` movia elemento a elemento (100 mil: 34 s). **Etapa 3:** `removeDaLista` e
+  `insereNaLista` (value.h) movem os seguintes em bloco (o `Value` é realocável): `l.remove`,
+  `Lists.insert`, `Lists.remove_value` e o `lista_remove` das extensões. Medido: 33.910 → 2.191 ms.
+  Continua O(n) por chamada (decisão 6): documentado na spec 5.7 e no capítulo 7. Teste:
+  `tests/execucao/rb_desempenho_listas.cinza`.
 - [ ] 15. O CI não roda o ASan/UBSan nem o `make test-vscode`. (etapa 5)
-- [~] 16. Tipo privado em assinatura `pub` (decisão 2) e nomes de tipo de módulo sem o módulo nas
+- [x] 16. Tipo privado em assinatura `pub` (decisão 2) e nomes de tipo de módulo sem o módulo nas
   mensagens e no `type`/`print` ("declarado 'Segredo', mas atribuído 'Segredo'"). **Etapa 2:** a
   proibição (`conferePublicos`: funções, métodos e construtor públicos, campos de struct pub,
   interfaces e const pub, também dentro de list/dict/opcional/genérico); o módulo de teste
@@ -3000,7 +3012,12 @@ Médio
   **Decisão do autor (2026-12-05), para a etapa 4:** os nomes de tipo de um módulo saem **qualificados
   pelo módulo em todos os contextos** — `type(v)` mostra `m.Segredo`, o `print`, `m.Segredo{...}`, as
   mensagens, `m.Segredo` (também dentro de genéricos): a identidade e a forma dos tipos são
-  inequívocas, mesmo com dois módulos com tipos de mesmo nome.
+  inequívocas, mesmo com dois módulos com tipos de mesmo nome. **Feito (2026-12-07):** `nomeDeTipo`
+  (source_files.h) — o texto canônico dos tipos (types.h, que chega às mensagens e ao `type()`), a forma
+  textual de struct, objeto, enum e erro (value.h), o `e.kind` (cinzart.cpp) e o relato de um erro não
+  capturado (diagnostics.h); o nome do módulo é o caminho dele (`modulos.geom.Ponto`, `Json.Kind.List`,
+  `geo.ForaDoMapa`); as funções continuam pelo nome curto (o servidor de linguagem procura por ele).
+  Spec 5.4; 17 testes e o capítulo 22 do livro com a forma nova.
 - [x] 17. Corrida no cache do `cinza` na primeira compilação (uma de 12 execuções simultâneas falhava).
   **Etapa 2:** quem termina de compilar e acha uma entrada que confere usa a dela; só uma que não
   confere é trocada; se o executável sumir antes de rodar, prepara de novo, uma vez. Teste:
@@ -3027,10 +3044,13 @@ Baixo
   `tests/strings_e_printf/rb_texto_em_colecao.cinza`.
 - [ ] 23. `git clone` sem `--` antes da URL (endurecimento).
 - [ ] 24. O desenho das extensões (§4.8) diz que a runtime de depuração confere a thread; não confere.
-- [ ] 25. Cada chamada `extern` aloca várias vezes (custo fixo alto em laço).
+- [x] 25. Cada chamada `extern` alocava várias vezes. **Etapa 3:** o tipo do objeto de um método é
+  lido uma vez (na `Externa`), e até 8 argumentos vão num vetor na pilha. Medido: 1 milhão de
+  chamadas de função, 89 → 49 ms; de método, 321 → 155 ms.
 - [ ] 26. O servidor de linguagem cai com um `Content-Length` inválido ou enorme; o leitor JSON dele
   não limita a profundidade nem valida pares substitutos.
-- [ ] 27. `s += "x"` em laço é quadrático (documentar o `Strings.join`).
+- [x] 27. `s += "x"` em laço é quadrático. **Etapa 3:** documentado no capítulo 6 (num texto grande,
+  a lista e o `Strings.join`; o capítulo 24 já mede a diferença).
 - [ ] 28. Documentação atrasada: spec 1.6 (o `?` do ternário), 7.4 (os subcomandos), comentários do
   `VM::fail`.
 - [ ] 29. Mensagens: índice negativo diferente na leitura e na escrita; a entrada inteira dentro da
@@ -3043,7 +3063,71 @@ Baixo
 - [ ] 32. `cinza init` numa pasta de nome inválido cria o `czm.mod` sem `projeto`, sem aviso.
 - [ ] 33. Git Bash passa "?" para nomes CJK (é do shell): nota no `INSTALAR.md`.
 - [ ] 34. VS Code: `cinza.caminho` aceito de qualquer escopo (endurecimento; o Workspace Trust mitiga).
-- [ ] 35. Limite de 1024 funções e métodos por extensão, documentado só no desenho.
+- [x] 35. Limite de 1024 funções e métodos por extensão, documentado só no desenho. **Feito
+  (2026-12-07), ABI 1.1:** `CzFuncao`/`CzMetodo` ganharam `dado`, `CzClasse` ganhou `dado_construtor`, e o
+  host, `dado(c)`; o SDK usa uma só função da ABI, que acha o corpo pelo `dado` — a tabela fixa de 1024
+  trampolins saiu. Medido: 5000 funções pelo SDK, partida de 54 ms. Teste: `extensoes/app_muitas`
+  (1100 funções, gerado pelo run_tests.py). (Lembrado pelo
+  autor em 2026-12-06: um framework muito fragmentado esbarra nele. A tabela fixa de trampolins do
+  SDK, `extensao.hpp:455`, é o motivo; avaliar na etapa 4 uma tabela que cresce, ou trampolins por
+  classe, e documentar o limite no livro até lá.)
+- [~] 36. Ler uma lista da Cinza pela extensão é **elemento a elemento** (uma chamada do `CzHost`,
+  `lista_le`, por elemento, e uma conversão do `Value` de 16 bytes): pesa em bibliotecas de
+  processamento intensivo (números, imagens, tensores). O `CZ_RECURSO_LISTA_DIRETA` (desenho §4.6:
+  uma visão `const double*` de um `const list<f64>`) está previsto e desligado, porque a runtime
+  guarda cada elemento num `Value`, e não os números lado a lado. Caminho: uma representação
+  especializada das listas de números (a citada no Q11) e então ligar o recurso; até lá, documentar
+  que o dado pesado deve morar do lado do C++ (um objeto `extern class`), com a Cinza só
+  orquestrando. (Registrado em 2026-12-06, lembrado pelo autor; da conversa sobre o PyTorch.)
+  **Primeiro passo (combinado em 2026-12-06):** a leitura e a gravação **em lote** — uma função da
+  ABI (versão menor, sem quebrar nada) que copia um trecho inteiro da lista numa chamada só, usada
+  pelo SDK nas conversões (`std::vector`, `cz::Lista`). A representação especializada só entra se,
+  depois do lote, as medidas mostrarem que ainda é preciso. **Feito o primeiro passo (2026-12-07),
+  ABI 1.1:** `lista_le_varios` e `lista_acrescenta_varios` (a lista conferida uma vez por chamada); o
+  SDK converte `std::vector` em blocos de 4096. Medido: 10 milhões de i64 pela fronteira, 195 → 115 ms
+  (~11 ns por elemento; o resto é a conversão de cada `Value`). Teste:
+  `tests/extensoes/app_sdk/rb_lista_grande.cinza`. A representação especializada (o
+  `CZ_RECURSO_LISTA_DIRETA`) continua em aberto.
+
+- [x] 37. (Achado pela bateria de estresse, 2026-12-07.) A partida de um programa com uma extensão
+  grande é **quadrática no número de funções**: a conferência do contrato procura cada função do
+  contrato na lista inteira da extensão (`registrada`, llvm/extensoes.cpp), criando um texto a cada
+  comparação. Medido: 10 mil funções pela ABI em C, 960 ms só de partida. Correção: um mapa do nome
+  para a função, montado uma vez por biblioteca. **Feito (2026-12-07):** os mapas das funções, das
+  classes e dos métodos na `Biblioteca` (`indexa`). Medido de novo, cinco execuções seguidas: 10 mil
+  funções, ~34 ms de partida (26 ms com 100 funções). Nota honesta: a primeira execução de uma DLL
+  recém-criada passa de 400 ms no Windows (o antivírus a examina), então o "960 ms" de antes também
+  incluía esse custo; a parte quadrática era real pela leitura do código, mas o número não a isola.
+
+**A bateria de estresse — os números de antes (2026-12-07, Windows, -O2):** 10 mil funções pela ABI
+em C: funciona, partida de 960 ms (o item 37); 1100 funções pelo SDK: recusada ("mais de 1024", o
+item 35); 1 milhão de chamadas de função 43 ms, de método 145 ms; uma lista de 10 milhões pela
+fronteira (soma no C++) 195 ms (~20 ns por elemento, o item 36); um texto de 10 MB 57 ms; duas
+extensões no mesmo programa, ok. O gerador fica no scratchpad da sessão (estresse/gera.py) até virar
+teste. **Depois da ABI 1.1 (2026-12-07):** 5000 funções pelo SDK funcionam (54 ms); a partida com 10 mil
+funções, ~34 ms; a lista de 10 milhões, 115 ms; chamadas e o texto de 10 MB, iguais. Compatibilidade:
+uma extensão compilada com o cabeçalho da 1.0 (congelado em `tests/extensoes/abi10`) passa nos 13
+testes do app (`extensoes/app_abi10`).
+
+**Antes de mexer nos itens 9, 35 e 36 (combinado em 2026-12-06): uma bateria de estresse das
+extensões**, para medir o estado de agora e depois provar o efeito de cada correção: 10 mil funções
+registradas (hoje falha: o item 35), 1 milhão de chamadas (hoje ~49 ms), 10 milhões de acessos a
+listas pela fronteira, textos grandes atravessando, várias extensões no mesmo programa e
+dependências nativas encadeadas. Ordem: fechar a etapa 3 e a decisão 7 → a bateria (os números de
+antes) → o item 35 → a leitura em lote (36) → o desenho do item 9 (com as decisões do autor) → o
+livro das extensões.
+
+**Próximo grande passo (pedido do autor, 2026-12-06): o livro das extensões.** Escrever no livro
+uma ou mais páginas de como os usuários escrevem **bibliotecas e frameworks em C++ para a Cinza**,
+com a conexão inteira explicada: o contrato `.cinza` com `extern fn` e `extern class`; a ABI em C
+(`cz_extensao_1`, o `CzHost`, o `CzValor`, a posse e a vida dos valores, os erros e o
+`ExtensionError`); o SDK em C++ (`extensao.hpp`: funções, classes, listas, dicts, opcionais,
+`cz::Erro`); o `cinza ext init` e o `cinza ext build`; o `nativo` no `czm.mod` e o consentimento no
+`requer`; a distribuição (o binário do release, a fonte compilada, o hash no `czm.lock`); a partida
+(a conferência do contrato); Windows e Linux (a glibc 2.28); a segurança e os limites (sem funções
+como valor, sem threads na runtime, 1024 funções por extensão) — e como montar um framework (várias
+classes, um pacote com módulos em Cinza por cima da extensão). O capítulo 27 (`livro/27-extensoes.md`)
+é o ponto de partida, e o `extensoes/DESENHO.md` é a fonte técnica.
 
 Suspeitas: S1, uma execução presa >120 s na corrida do cache (não reproduziu); S2, o servidor de
 linguagem reanalisa o projeto inteiro a cada tecla; S3, `size()` acima de 2³¹ convertido para `i32`

@@ -460,7 +460,7 @@ extern "C" void cz_erro_campo(CzObjeto* e, std::int32_t qual, CzValor* r) noexce
     fronteira([&] {   // o campo de um erro
         const auto* ev = static_cast<const ErrorValue*>(e);
         switch (qual) {
-            case 0:  *r = Value(displayName(ev->kind)).entrega(); break;
+            case 0:  *r = Value(nomeDeTipo(ev->kind)).entrega(); break;   // decisão 7
             case 1:  *r = Value(ev->message).entrega(); break;
             case 2:  *r = Value::i32(static_cast<std::int32_t>(ev->line)).entrega(); break;
             default: *r = Value::i32(static_cast<std::int32_t>(ev->column)).entrega(); break;

@@ -7,4 +7,4 @@ fn main() {
   usuario.Usuario x = cadastro.cadastra("ana");
   print(x, cadastro.descreve(x), cadastro.descreve(usuario.novo("bia", 2)));
 }
-// expect: Usuario{nome: "ana", id: 1} ana#1 bia#2
+// expect: modulos.modelos.usuario.Usuario{nome: "ana", id: 1} ana#1 bia#2

@@ -146,15 +146,21 @@ Value strReplace(Args a) {
 }
 
 // substr(s, inicio, tamanho): em caracteres; o trecho precisa caber na string
+// Revisão bruta, itens 7 e 8: o texto como CzString, para os índices pelo índice dela
+// (CzString::byteDoCaractere): char_at, substr, slice, left, right e find_from não decodificam nem
+// percorrem o texto inteiro a cada chamada (antes, um laço com eles era quadrático)
+const CzString& cz(const Value& v) { return *static_cast<const CzString*>(v.objeto()); }
+
 Value strSubstr(Args a) {
-    const std::u32string s = decodifica(a[0].asString());
+    const CzString& t = cz(a[0]);
     const std::int64_t ini = a[1].asInt();
     const std::int64_t len = a[2].asInt();
-    const auto n = static_cast<std::int64_t>(s.size());
+    const std::int64_t n = t.caracteres();
     if (ini < 0 || len < 0 || ini > n || len > n - ini)
         falha("IndexError: 'substr(" + std::to_string(ini) + ", " + std::to_string(len) +
               ")' fora dos limites de uma string de tamanho " + std::to_string(n));
-    return Value(codifica(s.substr(static_cast<size_t>(ini), static_cast<size_t>(len))));
+    const size_t b = t.byteDoCaractere(ini);
+    return Value(t.texto.substr(b, t.byteDoCaractere(ini + len) - b));
 }
 
 // Q1b: as buscas devolvem um i32? — null quando não acham (não há -1, um null com outro nome)
@@ -190,11 +196,11 @@ Value strFindLast(Args a) {
 Value strFindFrom(Args a) {
     const std::string& s = a[0].asString();
     const std::int64_t ini = a[2].asInt();
-    const std::int64_t n = utf8::tamanho(s);
+    const std::int64_t n = cz(a[0]).caracteres();
     if (ini < 0 || ini > n)
         falha("IndexError: início " + std::to_string(ini) + " fora dos limites de uma string de tamanho " +
               std::to_string(n));
-    const size_t pos = s.find(a[1].asString(), utf8::byteDoCaractere(s, ini));
+    const size_t pos = s.find(a[1].asString(), cz(a[0]).byteDoCaractere(ini));
     if (pos == std::string::npos) return Value::nulo();
     return i32Valor(utf8::indiceDoByte(s, pos));
 }
@@ -227,12 +233,12 @@ Value strCount(Args a) {
 }
 
 Value strCharAt(Args a) {
-    const std::u32string s = decodifica(a[0].asString());
+    const CzString& t = cz(a[0]);
     const std::int64_t i = a[1].asInt();
-    if (i < 0 || i >= static_cast<std::int64_t>(s.size()))
+    if (i < 0 || i >= t.caracteres())
         falha("IndexError: índice " + std::to_string(i) + " fora dos limites de uma string de tamanho " +
-              std::to_string(s.size()));
-    return Value(codifica(std::u32string(1, s[static_cast<size_t>(i)])));
+              std::to_string(t.caracteres()));
+    return Value(t.caractere(i));
 }
 
 // left/right: os n primeiros/últimos caracteres; n maior que o tamanho dá o texto todo
@@ -241,24 +247,24 @@ std::int64_t quantidade(std::int64_t n, const char* fn) {
     return n;
 }
 Value strLeft(Args a) {
-    const std::string& s = a[0].asString();
-    return Value(s.substr(0, utf8::byteDoCaractere(s, quantidade(a[1].asInt(), "left"))));
+    const CzString& t = cz(a[0]);
+    return Value(t.texto.substr(0, t.byteDoCaractere(quantidade(a[1].asInt(), "left"))));
 }
 Value strRight(Args a) {
-    const std::string& s = a[0].asString();
-    const std::int64_t n = quantidade(a[1].asInt(), "right"), total = utf8::tamanho(s);
-    return Value(n >= total ? s : s.substr(utf8::byteDoCaractere(s, total - n)));
+    const CzString& t = cz(a[0]);
+    const std::int64_t n = quantidade(a[1].asInt(), "right"), total = t.caracteres();
+    return Value(n >= total ? t.texto : t.texto.substr(t.byteDoCaractere(total - n)));
 }
 
 // slice(s, ini, fim): de ini até fim (exclusive), como Lists.slice
 Value strSlice(Args a) {
-    const std::string& s = a[0].asString();
-    const std::int64_t ini = a[1].asInt(), fim = a[2].asInt(), n = utf8::tamanho(s);
+    const CzString& t = cz(a[0]);
+    const std::int64_t ini = a[1].asInt(), fim = a[2].asInt(), n = t.caracteres();
     if (ini < 0 || fim < ini || fim > n)
         falha("IndexError: 'slice(" + std::to_string(ini) + ", " + std::to_string(fim) +
               ")' fora dos limites de uma string de tamanho " + std::to_string(n));
-    const size_t b = utf8::byteDoCaractere(s, ini);
-    return Value(s.substr(b, utf8::byteDoCaractere(s, fim) - b));
+    const size_t b = t.byteDoCaractere(ini);
+    return Value(t.texto.substr(b, t.byteDoCaractere(fim) - b));
 }
 
 Value strChars(Args a) {
@@ -1509,7 +1515,7 @@ Value listInsert(Args a) {
     const std::int64_t i = a[1].asInt();
     if (i < 0 || i > static_cast<std::int64_t>(elems.size())) falha(foraDosLimites(i, elems.size()));
     Value x = a[2];   // cópia antes de mexer no vetor (x pode ser elemento dele)
-    elems.insert(elems.begin() + i, std::move(x));
+    insereNaLista(elems, static_cast<std::size_t>(i), std::move(x));   // revisão bruta, item 14
     return Value();
 }
 
@@ -1527,7 +1533,7 @@ Value listRemoveValue(Args a) {
     auto& elems = a[0].asList()->elements;
     auto it = std::find(elems.begin(), elems.end(), a[1]);
     if (it == elems.end()) falha("ValueError: 'remove_value': " + a[1].toString() + " não está na lista");
-    elems.erase(it);
+    removeDaLista(elems, static_cast<std::size_t>(it - elems.begin()));   // item 14
     return Value();
 }
 
