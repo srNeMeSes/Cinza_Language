@@ -202,7 +202,8 @@ void printHelp() {
     std::cout << "  --version        Mostra a versão da linguagem e do cinza\n";
     std::cout << "  fmt [--check] arquivo...  Formata os arquivos (o estilo da Cinza; --check só confere)\n";
     std::cout << "  init [pasta]     Cria o czm.mod: a pasta vira a raiz de um projeto (os imports partem dela)\n";
-    std::cout << "  add <url> [versão] [as nome]   Adiciona um pacote git ao czm.mod (sem versão: a última tag)\n";
+    std::cout << "  add <url> [versão] [as nome] [--nativo]   Adiciona um pacote git ao czm.mod (sem versão: a\n"
+                 "                   última tag; --nativo: aceita o código C++ de um pacote com extensão)\n";
     std::cout << "  add <./caminho> [as nome]      Adiciona uma dependência local\n";
     std::cout << "  remove <nome>    Tira a dependência do czm.mod\n";
     std::cout << "  get              Escolhe as versões, baixa os pacotes git para o cache e grava o czm.lock\n";
@@ -248,13 +249,21 @@ static int iniciaProjeto(const std::vector<std::string>& args) {
     const std::string versao = CINZA_VERSAO;
     std::ofstream out(arquivo, std::ios::binary);
     out << "// czm.mod: esta pasta é a raiz de um projeto Cinza (os imports partem dela)\n";
+    // revisão bruta, item 32: um nome de pasta que não é um nome de projeto (meu-app, 2024, ação)
+    // fica de fora, com o aviso e a linha comentada no czm.mod — o projeto principal pode ficar sem
+    // nome, mas um pacote precisa dele (ou de um 'as' em quem o usa)
     if (valido) out << "projeto " << nome << "\n";
+    else out << "// projeto nome   (o nome da pasta, '" << nome << "', não é um nome de projeto: letras, dígitos e _)\n";
     out << "cinza " << versao.substr(0, versao.rfind('.')) << "\n";
     if (!out) {
         std::cerr << "cinza init: não foi possível criar '" << textoCaminho(arquivo) << "'\n";
         return 1;
     }
     std::cout << "projeto criado: " << textoCaminho(arquivo) << "\n";
+    if (!valido)
+        std::cerr << "cinza init: aviso: o nome da pasta ('" << nome << "') não é um nome de projeto (letras, dígitos "
+                     "e _, sem começar por dígito): o czm.mod ficou sem 'projeto'. Para um programa, tudo bem; para "
+                     "um pacote, escreva 'projeto nome' nele\n";
     return 0;
 }
 

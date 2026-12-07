@@ -162,6 +162,7 @@ fn main() {
 =   +=  -=  *=  /=  %=     atribuição
 ->                         tipo de retorno
 ?                          tipo opcional (T?, seção 3.10)
+?   :                      operador ternário (c ? a : b, seção 5.3)
 .   ,   ;   :              ponto, vírgula, ponto e vírgula, dois-pontos
 (   )   {   }   [   ]      agrupadores
 ```

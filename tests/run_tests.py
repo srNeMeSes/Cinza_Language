@@ -31,7 +31,7 @@ No livro (livro/*.md, Q7) o código fica limpo e a saída vem num bloco à parte
 exata, linha por linha) e/ou ```erro (cada linha, um trecho da mensagem de erro). Antes do
 código, comentários HTML que o leitor não vê: <!-- args: a b -->, <!-- stdin: linha -->,
 <!-- env: NOME=valor -->, <!-- exit: N --> e <!-- nao: trecho -->. Cada exemplo é extraído para
-<pasta temporária>/cinza_livro_exemplos/<capítulo>_<linha>/<nome> (fora de qualquer projeto, como
+<pasta temporária>/cinza_livro_exemplos_<sufixo>/<capítulo>_<linha>/<nome> (fora de qualquer projeto, como
 o programa do leitor) e roda de dentro dessa pasta, com o nome puro, para as mensagens mostrarem o
 arquivo como o leitor o chamaria (ola.cinza:2:23: ...). Um ```cinza sem ```saida, ```erro nem
 <!-- exit --> é só ilustrativo. As soluções dos exercícios (livro/solucoes/*.md) seguem o mesmo
@@ -54,6 +54,7 @@ aparecer em stdout+stderr; linhas `expect`, se houver, devem casar com o
 início do stdout.
 """
 
+import atexit
 import io
 import json
 import os
@@ -74,7 +75,10 @@ DIR_LIVRO = RAIZ / "livro"   # Q7
 DIR_EXEMPLOS = DIR_TESTES / "spec_exemplos"   # gerado a cada execução (fora do git)
 # Q7: uma pasta por exemplo (gerado), fora do repositório: o tests/ é um projeto (tem czm.mod), e o
 # exemplo de um arquivo só roda como o do leitor, fora de qualquer projeto
-DIR_EXEMPLOS_LIVRO = Path(tempfile.gettempdir()) / "cinza_livro_exemplos"
+# uma pasta por execução da suíte (revisão bruta, etapa 5): duas suítes ao mesmo tempo (o make test e
+# o make test-llvm) apagavam os exemplos uma da outra numa pasta fixa
+DIR_EXEMPLOS_LIVRO = Path(tempfile.mkdtemp(prefix="cinza_livro_exemplos_"))
+atexit.register(shutil.rmtree, DIR_EXEMPLOS_LIVRO, True)
 RE_BLOCO = re.compile(r"^```cinza[ \t]*\r?\n(.*?)^```", re.M | re.S)
 RE_PENDENTES = re.compile(r"<!--\s*exemplos-pendentes:\s*(.*?)\s*-->")
 # Folgado para o build com sanitizers (-O0 + ASan é dezenas de vezes mais lento:
@@ -608,6 +612,10 @@ def testes_de_pacotes(binario):
          1, "o pacote 'alfa' não tem o módulo 'zz'"),
         ("git sem versão", {"czm.mod": "requer github.com/ana/json\n", "main.cinza": "fn main() { }\n"},
          1, "precisa da versão (uma tag)"),
+        # revisão bruta, item 23: uma origem que o git leria como opção
+        ("origem que começa com -", {"czm.mod": "requer --upload-pack=touch://x v1.0.0\n",
+                                     "main.cinza": "fn main() { }\n"},
+         1, "começa com '-' (o git a leria como uma opção)"),
     ]
     for nome, arquivos, rc_esperado, esperado in casos:
         with tempfile.TemporaryDirectory(prefix="cinza_pacote_") as pasta:
@@ -845,6 +853,29 @@ def teste_do_tamanho(binario):
                  "o executável cresceu além do limite (Q12: o --gc-sections e o -s da ligação)")]
 
 
+def testes_da_versao(binario):
+    """Revisão bruta, item 18: a versão é uma só — a do versao.h é a do cinza --version, da spec, do
+    INSTALAR.md, do capítulo 1 do livro e da extensão do VS Code (a 0.9.0 publicada ficou para trás
+    da linguagem sem ninguém notar)."""
+    texto = (RAIZ / "versao.h").read_text(encoding="utf-8")
+    m = re.search(r'#define CINZA_VERSAO "([0-9]+\.[0-9]+\.[0-9]+)"', texto)
+    v = m.group(1) if m else "?"
+    p = subprocess.run([str(binario), "--version"], capture_output=True, timeout=TIMEOUT_S)
+    saida = p.stdout.decode("utf-8", "replace")
+    pacote = json.loads((RAIZ / "editor" / "vscode" / "package.json").read_text(encoding="utf-8"))
+    lugares = {
+        "cinza --version": v in saida,
+        "spec/README.md": f"Versão {v} " in (RAIZ / "spec" / "README.md").read_text(encoding="utf-8"),
+        "INSTALAR.md": f"cinza {v}\n" in (RAIZ / "INSTALAR.md").read_text(encoding="utf-8").replace("\r\n", "\n"),
+        "livro/01-comecando.md": f"cinza {v}\n" in
+                                 (RAIZ / "livro" / "01-comecando.md").read_text(encoding="utf-8").replace("\r\n", "\n"),
+        "editor/vscode/package.json": pacote.get("version") == v,
+    }
+    fora = [k for k, ok in lugares.items() if not ok]
+    return [("versao/a mesma versão em todos os lugares", bool(m) and not fora,
+             f"versao.h: {v}; não conferem: {fora}; --version: {saida.strip()!r}")]
+
+
 def testes_do_projeto(binario):
     """Q1f: sem czm.mod, um import de arquivo é erro (só os nativos valem); 'cinza init' cria o
     czm.mod e o mesmo programa passa a rodar; um segundo 'init' recusa."""
@@ -867,12 +898,19 @@ def testes_do_projeto(binario):
         rc, out, err = roda("init")
         mod = (pasta / "czm.mod").read_text(encoding="utf-8") if (pasta / "czm.mod").is_file() else ""
         # Q10: com o nome do projeto (o da pasta) e a versão da linguagem
-        r.append(("projeto/cinza init cria o czm.mod", rc == 0 and f"projeto {pasta.name}" in mod and "cinza 0.9" in mod,
+        r.append(("projeto/cinza init cria o czm.mod", rc == 0 and f"projeto {pasta.name}" in mod and "cinza 0.10" in mod,
                   f"código {rc}, {out!r} {err!r}, czm.mod {mod!r}"))
         rc, out, err = roda("main.cinza")
         r.append(("projeto/com czm.mod, o import vale", rc == 0 and out == "42 1\n", f"código {rc}, saída {out!r} {err.strip()!r}"))
         rc, out, err = roda("init")
         r.append(("projeto/init de novo recusa", rc == 1 and "já existe" in err, f"código {rc}, stderr {err.strip()!r}"))
+        # revisão bruta, item 32: numa pasta de nome inválido, o czm.mod sai sem 'projeto', com o aviso
+        (pasta / "meu-app").mkdir()
+        rc, out, err = roda("init", "meu-app")
+        mod = (pasta / "meu-app" / "czm.mod").read_text(encoding="utf-8")
+        r.append(("projeto/init numa pasta de nome inválido avisa e deixa o 'projeto' comentado",
+                  rc == 0 and "aviso" in err and "'meu-app'" in err and "\nprojeto" not in mod and
+                  "// projeto nome" in mod and "cinza 0.10" in mod, f"código {rc}, {err!r}, czm.mod {mod!r}"))
     return r
 
 
@@ -1460,6 +1498,58 @@ def testes_de_extensoes(binario):
         shutil.copytree(destino / "app", destino / "app_abi10")
         (destino / "app_abi10" / "czm.mod").write_text("projeto app\ncinza 0.9\nrequer ../geo_abi10 nativo\n",
                                                        encoding="utf-8")
+        # revisão bruta, item 24 (extensoes/DESENHO.md 4.8): uma extensão que usa o CzHost de outra
+        # thread — a runtime confere e termina o programa com a mensagem (antes, nada conferia)
+        th = destino / "threads"
+        (th / "nativo").mkdir(parents=True)
+        (th / "czm.mod").write_text("projeto threads\ncinza 0.9\nnativo threads\n", encoding="utf-8")
+        (th / "threads.cinza").write_text("module threads;\npub extern fn outra() -> i32;\n", encoding="utf-8")
+        (th / "threads.c").write_text(r"""#include <cinza/extensao.h>
+#ifdef _WIN32
+#include <windows.h>
+#else
+#include <pthread.h>
+#endif
+static const CzHost* H;
+static CzChamada* C;
+#ifdef _WIN32
+static DWORD WINAPI corpo(LPVOID p) { (void)p; H->lista_nova(C, "list<i64>"); return 0; }
+#else
+static void* corpo(void* p) { (void)p; H->lista_nova(C, "list<i64>"); return 0; }
+#endif
+static int32_t outra(CzChamada* c, const CzValor* a, CzValor* r) {
+    (void)a;
+    C = c;
+#ifdef _WIN32
+    HANDLE t = CreateThread(0, 0, corpo, 0, 0, 0);
+    WaitForSingleObject(t, INFINITE);
+#else
+    pthread_t t;
+    pthread_create(&t, 0, corpo, 0);
+    pthread_join(t, 0);
+#endif
+    r->tipo = CZ_I32; r->_reservado = 0; r->u.i64 = 0; r->u.i32 = 1;
+    return 0;
+}
+static const CzFuncao FUNCOES[] = {{sizeof(CzFuncao), "outra()->i32", outra}};
+static const CzExtensao EXT = {sizeof(CzExtensao), CZ_ABI_MENOR, 0, "threads", 1, FUNCOES, 0, 0};
+CZ_EXPORTA const CzExtensao* cz_extensao_1(const CzHost* host) { H = host; return &EXT; }
+""", encoding="utf-8")
+        cmd = [cc, "-shared", "-O2", "-I", str(RAIZ / "extensoes" / "include"), "-o",
+               str(th / "nativo" / ("threads" + ext)), str(th / "threads.c")]
+        if os.name != "nt":
+            cmd[1:1] = ["-fPIC", "-pthread"]
+        p = subprocess.run(cmd, capture_output=True)
+        if p.returncode != 0:
+            return [("extensoes/compilar threads" + ext, False, p.stderr.decode("utf-8", "replace")[:800])]
+        (destino / "app_threads").mkdir()
+        (destino / "app_threads" / "czm.mod").write_text("projeto app_threads\ncinza 0.9\nrequer ../threads nativo\n",
+                                                         encoding="utf-8")
+        (destino / "app_threads" / "rb_host_outra_thread.cinza").write_text(
+            "// revisão bruta, item 24: o CzHost usado de outra thread termina o programa, com a mensagem\n"
+            "import threads;\nfn main() { print(threads.outra()); }\n"
+            "// expect-error: ExtensionError: uma extensão chamou lista_nova do CzHost de outra thread\n",
+            encoding="utf-8")
         # a extensão do SDK (C++17): as mesmas opções do cinza ext build
         cxx = compilador_cxx()
         if cxx:
@@ -1614,6 +1704,47 @@ def testes_do_lsp(binario):
         finally:
             rc = c.encerra()
         r.append(("lsp/shutdown e exit", rc == 0, f"código de saída {rc}"))
+    r += testes_do_lsp_robustez(binario)
+    return r
+
+
+def testes_do_lsp_robustez(binario):
+    """Revisão bruta, item 26: o servidor de linguagem diante de mensagens ruins. Um Content-Length
+    que não é número encerra o servidor com a mensagem (sem ele, não há como achar a mensagem
+    seguinte); um grande demais é pulado sem alocar; um JSON aninhado demais e um par substituto
+    incompleto são recusados — e o servidor continua respondendo. Antes: o stoul lançava (o
+    servidor caía), o assign do tamanho alocava o que viesse e a recursão do leitor estourava a
+    pilha."""
+    def msg(corpo):
+        b = corpo.encode("utf-8") if isinstance(corpo, str) else corpo
+        return b"Content-Length: " + str(len(b)).encode() + b"\r\n\r\n" + b
+
+    init = msg('{"jsonrpc":"2.0","id":7,"method":"initialize","params":{"processId":null,"capabilities":{}}}')
+
+    def roda(entrada):
+        p = subprocess.run([str(binario), "--lsp"], input=entrada, capture_output=True, timeout=TIMEOUT_S * 2)
+        return p.returncode, p.stdout.decode("utf-8", "replace"), p.stderr.decode("utf-8", "replace")
+
+    r = []
+    rc, o, e = roda(b"Content-Length: abc\r\n\r\n{}")
+    r.append(("lsp/um Content-Length que não é número encerra o servidor, com a mensagem",
+              rc == 1 and "Content-Length inválido" in e, f"{rc} {e[-300:]!r}"))
+    rc, o, e = roda(b"Content-Length: 99999999999999999999999\r\n\r\n{}")
+    r.append(("lsp/um Content-Length que não cabe num número encerra o servidor",
+              rc == 1 and "Content-Length inválido" in e, f"{rc} {e[-300:]!r}"))
+    grande = 70 << 20
+    rc, o, e = roda(b"Content-Length: " + str(grande).encode() + b"\r\n\r\n" + b" " * grande + init)
+    r.append(("lsp/uma mensagem acima do limite é pulada, e a seguinte é respondida",
+              "acima do limite" in e and '"id":7' in o, f"{rc} {o[:200]!r} {e[-300:]!r}"))
+    rc, o, e = roda(msg("[" * 200000 + "]" * 200000) + init)
+    r.append(("lsp/um JSON aninhado demais é recusado, e o servidor segue",
+              "aninhado demais" in e and '"id":7' in o, f"{rc} {o[:200]!r} {e[-300:]!r}"))
+    rc, o, e = roda(msg('{"jsonrpc":"2.0","method":"x","params":"\\ud800"}') +
+                    msg('{"jsonrpc":"2.0","method":"x","params":"\\udc00"}') +
+                    msg('{"jsonrpc":"2.0","method":"x","params":"\\u12g4"}') + init)
+    r.append(("lsp/um par substituto incompleto e um \\u inválido são recusados, e o servidor segue",
+              "substituto alto sem o baixo" in e and "substituto baixo sem o alto" in e and "hexadecimal" in e
+              and '"id":7' in o, f"{rc} {o[:200]!r} {e[-400:]!r}"))
     return r
 
 
@@ -1773,7 +1904,8 @@ def roda_suite(binario, filtro):
               and filtro in p.relative_to(DIR_TESTES).as_posix() and eh_teste(p)]
     testes += exemplos_da_spec(filtro)
     testes += testes_do_livro(filtro)
-    so_formatador = filtro and ((not CINZAC and (filtro in "formatador/" or filtro in "lsp/" or filtro in "cache/"))
+    so_formatador = filtro and ((not CINZAC and (filtro in "formatador/" or filtro in "lsp/" or filtro in "cache/"
+                                                 or filtro in "versao/"))
                                 or filtro in "extensoes/" or filtro in "integridade/")
     if not testes and not so_formatador and not CONFERENCIAS_LIVRO:   # Q7: um apêndice só com conferências
         print(f"Nenhum teste encontrado em {DIR_TESTES} com o filtro '{filtro}'")
@@ -1789,6 +1921,8 @@ def roda_suite(binario, filtro):
         extras_lista += testes_do_lsp(binario)
     if not CINZAC and "projeto" in (filtro or "projeto"):
         extras_lista += testes_do_projeto(binario)
+    if not CINZAC and "versao" in (filtro or "versao"):   # revisão bruta, item 18
+        extras_lista += testes_da_versao(binario)
     if not CINZAC and "cache" in (filtro or "cache"):
         extras_lista += testes_do_cache(binario)
     if not CINZAC and "pacote" in (filtro or "pacote"):

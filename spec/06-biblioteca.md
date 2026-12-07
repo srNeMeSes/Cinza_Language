@@ -82,6 +82,10 @@ Largura de até 1000 e de 0 a 100 casas. Largura começando com `0` (`{n:05}`) �
 compilação. `{{` e `}}` escrevem uma chave; uma chave sem par, `{}` vazio, uma expressão
 `void` ou mal escrita são erros de compilação.
 
+Um texto dentro da expressão leva as aspas com a barra, como qualquer aspa dentro de um texto:
+`printf("{d[\"a\"]}")`. Sem a barra, a aspa fecha o texto do `printf`, e o compilador diz isso na
+mensagem.
+
 Como `print`, uma função do programa chamada `printf` ou `format` tem precedência — e recebe o
 texto sem interpolação.
 

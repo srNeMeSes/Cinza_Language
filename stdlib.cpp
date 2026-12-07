@@ -502,6 +502,16 @@ Value textoValor(const fs::path& p) { return Value(texto(p)); }
     falha("IOError: " + motivo + " '" + c + "'");
 }
 
+// Revisão bruta, item 29: a entrada dentro de uma mensagem de erro, cortada — um padrão de 100 KB
+// virava uma linha de erro de 100 KB. Até 120 bytes (sem partir um caractere UTF-8), e o tamanho
+std::string trechoDaEntrada(const std::string& t) {
+    constexpr std::size_t MAXIMO = 120;
+    if (t.size() <= MAXIMO) return t;
+    std::size_t n = MAXIMO;
+    while (n > 0 && (static_cast<unsigned char>(t[n]) & 0xC0) == 0x80) --n;   // no começo de um caractere
+    return t.substr(0, n) + "... (" + std::to_string(t.size()) + " bytes)";
+}
+
 // Revisão bruta, decisão 1: o texto que entra na Cinza é UTF-8 válido — o que não é, é ValueError
 // (sem troca silenciosa por U+FFFD); `onde` diz de onde veio. Num arquivo, a saída é ler os bytes e
 // converter a codificação dele
@@ -1821,7 +1831,7 @@ const std::string& semStrftime(const std::string& padrao, const char* fn) {
         ++i;
     }
     if (tem)
-        falha(std::string("ValueError: Time.") + fn + ": o padrão '" + padrao + "' usa os campos do strftime (%d, "
+        falha(std::string("ValueError: Time.") + fn + ": o padrão '" + trechoDaEntrada(padrao) + "' usa os campos do strftime (%d, "
               "%m, %Y...); na Cinza os campos são yyyy, MM, dd, HH, mm e ss" +
               (traduz ? ": '" + traduzido + "'" : std::string()));
     return padrao;
@@ -1834,7 +1844,8 @@ Value timeFormatUtc(Args a) { return Value(formata(partesUtc(a[0].asInt()), semS
 // o número exato de dígitos); o que o padrão não traz vale 1970, mês 1, dia 1, 0 h
 std::int64_t interpreta(const std::string& texto, const std::string& padrao) {
     std::int64_t v[6] = {1970, 1, 1, 0, 0, 0};   // ano, mês, dia, hora, minuto, segundo
-    const std::string erro = "ValueError: '" + texto + "' não corresponde ao padrão '" + padrao + "'";
+    const std::string erro = "ValueError: '" + trechoDaEntrada(texto) + "' não corresponde ao padrão '" +
+                             trechoDaEntrada(padrao) + "'";
     size_t j = 0;
     for (size_t i = 0; i < padrao.size();) {
         const Campo* c = campoEm(padrao, i);
@@ -2087,7 +2098,7 @@ const regex::Regex& padrao(const Value& v, const char* fn) {
         re = std::make_unique<regex::Regex>(decodifica(p));
     } catch (const regex::ErroDePadrao& e) {
         falha(std::string("ValueError: '") + fn + "': padrão inválido: " + e.what() + " (na posição " +
-              std::to_string(e.posicao) + " de '" + p + "')");
+              std::to_string(e.posicao) + " de '" + trechoDaEntrada(p) + "')");
     }
     if (cache.size() >= 64) cache.clear();
     return *cache.emplace(p, std::move(re)).first->second;

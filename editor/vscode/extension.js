@@ -1,7 +1,8 @@
 // A extensão da Cinza: o destaque de sintaxe (syntaxes/cinza.tmLanguage.json) e, desde a 0.8, o
 // servidor de linguagem do próprio cinza (`cinza --lsp`, REVISAO_V2.md Q6): os erros do compilador
 // enquanto se digita e a formatação do documento (o `cinza fmt`). O executável vem da configuração
-// `cinza.caminho` (padrão: `cinza`, procurado no PATH).
+// `cinza.caminho` (padrão: `cinza`, procurado no PATH) — só a do usuário: revisão bruta, item 34, um
+// projeto aberto (o .vscode/settings.json dele) não escolhe o programa que o editor roda.
 const vscode = require("vscode");
 
 // Na pasta de desenvolvimento (editor/vscode, sem `npm install`) a biblioteca do cliente pode não
@@ -23,7 +24,10 @@ function inicia() {
         );
         return Promise.resolve();
     }
-    const exe = vscode.workspace.getConfiguration("cinza").get("caminho") || "cinza";
+    // o escopo "machine" (package.json) já faz o VS Code ignorar o valor da pasta; aqui, de novo, só
+    // o global (o das configurações do usuário) vale
+    const info = vscode.workspace.getConfiguration("cinza").inspect("caminho");
+    const exe = (info && info.globalValue) || "cinza";
     const servidor = { command: exe, args: ["--lsp"] };
     cliente = new LanguageClient(
         "cinza",

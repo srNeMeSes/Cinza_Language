@@ -428,9 +428,9 @@ Value* indexPlace(Value& obj, const Value& key) {
         auto& elems = obj.asList()->elements;
         std::int64_t i  = key.asInt();
         std::int64_t sz = static_cast<std::int64_t>(elems.size());
-        if (i < 0)
-            throw RuntimeError("IndexError: índice negativo em lista não é permitido");
-        if (i >= sz)
+        // revisão bruta, item 29: a mesma mensagem da leitura (antes: "índice negativo em lista não
+        // é permitido" só na escrita)
+        if (i < 0 || i >= sz)
             throw RuntimeError("IndexError: índice " + std::to_string(i) +
                                " fora dos limites (tamanho: " + std::to_string(sz) + ")");
         return &elems[static_cast<size_t>(i)];
@@ -483,13 +483,22 @@ Builtin builtinFor(Value::Kind kind, const std::string& name) {
     throw RuntimeError("Tipo não possui métodos");
 }
 
+// Revisão bruta, suspeita S3: size() é i32 (spec 5.7); acima de 2.147.483.647, o OverflowError — o
+// static_cast o deixava negativo em silêncio (o código gerado já conferia, pelo Converte)
+static Value tamanhoI32(std::size_t n, const char* oque) {
+    if (n > static_cast<std::size_t>(INT32_MAX))
+        throw RuntimeError(std::string("OverflowError: ") + oque + " tem " + std::to_string(n) +
+                           " elementos, e size() é i32 (até 2147483647)");
+    return Value::i32(static_cast<std::int32_t>(n));
+}
+
 Value callBuiltin(Builtin b, Value& obj, std::span<const Value> args) {
     switch (b) {
         case Builtin::ListAdd:
             obj.asList()->elements.push_back(args[0]);
             return Value();
         case Builtin::ListSize:
-            return Value::i32(static_cast<std::int32_t>(obj.asList()->elements.size()));   // seção K
+            return tamanhoI32(obj.asList()->elements.size(), "a lista");   // seção K
         case Builtin::ListHas: {
             std::int64_t idx = args[0].asInt();
             return Value(idx >= 0 && idx < static_cast<std::int64_t>(obj.asList()->elements.size()));
@@ -519,7 +528,7 @@ Value callBuiltin(Builtin b, Value& obj, std::span<const Value> args) {
             return Value();
         }
         case Builtin::DictSize:
-            return Value::i32(static_cast<std::int32_t>(obj.asDict()->entries.size()));
+            return tamanhoI32(obj.asDict()->entries.size(), "o dict");
         case Builtin::DictKeys: {
             std::vector<Value> keys;
             keys.reserve(obj.asDict()->entries.size());
@@ -533,7 +542,7 @@ Value callBuiltin(Builtin b, Value& obj, std::span<const Value> args) {
             return makeList(std::move(vals));
         }
         case Builtin::StrSize:   // A10: conta caracteres (code points UTF-8), não bytes
-            return Value::i32(static_cast<std::int32_t>(static_cast<const CzString*>(obj.objeto())->caracteres()));
+            return tamanhoI32(static_cast<std::size_t>(static_cast<const CzString*>(obj.objeto())->caracteres()), "o texto");
         case Builtin::COUNT: break;
     }
     throw RuntimeError("Erro interno: método embutido desconhecido");

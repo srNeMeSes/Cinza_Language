@@ -3,11 +3,20 @@
 // cada trecho marcado como inválido ("arquivo<TAB>linha:coluna<TAB>escopo<TAB>texto").
 // Roda pelo Node do próprio VS Code (conferir.py cuida disso):
 //   ELECTRON_RUN_AS_NODE=1 Code.exe varre.js <pasta app do VS Code> <raiz do repositório>
+// ou, sem o VS Code (o CI; revisão bruta, item 15), por um Node qualquer com os dois pacotes do npm:
+//   node varre.js <pasta node_modules com vscode-textmate e vscode-oniguruma> <raiz do repositório>
 const fs = require('fs');
 const path = require('path');
 const [app, raiz] = process.argv.slice(2);
-const tm = require(path.join(app, 'node_modules.asar', 'vscode-textmate'));
-const onig = require(path.join(app, 'node_modules.asar', 'vscode-oniguruma'));
+// o pacote: dentro do VS Code (node_modules.asar, ou node_modules nas versões sem asar) ou na pasta
+function pacote(nome) {
+  for (const p of [path.join(app, 'node_modules.asar', nome), path.join(app, 'node_modules', nome), path.join(app, nome)]) {
+    if (fs.existsSync(p)) return p;
+  }
+  throw new Error(`não achei ${nome} em ${app}`);
+}
+const tm = require(pacote('vscode-textmate'));
+const onig = require(pacote('vscode-oniguruma'));
 
 // os programas: tests/ (sem os gerados) e exemplos/
 const FORA = new Set(['spec_exemplos', 'tests_adm']);
@@ -21,7 +30,9 @@ function lista(pasta, saida) {
 }
 
 (async () => {
-  const wasm = fs.readFileSync(path.join(app, 'node_modules.asar.unpacked', 'vscode-oniguruma', 'release', 'onig.wasm'));
+  const onigWasm = [path.join(app, 'node_modules.asar.unpacked', 'vscode-oniguruma', 'release', 'onig.wasm'),
+                    path.join(pacote('vscode-oniguruma'), 'release', 'onig.wasm')].find((p) => fs.existsSync(p));
+  const wasm = fs.readFileSync(onigWasm);
   await onig.loadWASM(wasm.buffer);
   const gramatica = path.join(__dirname, '..', 'syntaxes', 'cinza.tmLanguage.json');
   const registry = new tm.Registry({

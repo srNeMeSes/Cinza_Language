@@ -9,6 +9,7 @@
 #include "../source_files.h"
 #include "../utf8.h"
 #include "../versao.h"
+#include <algorithm>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -24,26 +25,57 @@ using json::Valor;
 
 // ── o transporte ────────────────────────────────────────────────────────────
 
-// Uma mensagem: os cabeçalhos até a linha vazia (só o Content-Length importa) e o corpo
+// Revisão bruta, item 26: o maior corpo aceito (um documento de 64 MB já é absurdo para um editor);
+// um maior é lido e descartado, sem alocar
+constexpr std::size_t MAIOR_MENSAGEM = 64u << 20;
+
+// Uma mensagem: os cabeçalhos até a linha vazia (só o Content-Length importa) e o corpo. Revisão
+// bruta, item 26: um Content-Length que não é um número decimal (o stoul lançava, e o servidor
+// caía) encerra o servidor com a mensagem — sem ele não há como achar o começo da mensagem
+// seguinte; um grande demais é pulado, e o servidor segue
 bool leMensagem(std::string& corpo) {
-    std::size_t tamanho = 0;
-    bool tem = false;
-    std::string linha;
-    while (std::getline(std::cin, linha)) {
-        if (!linha.empty() && linha.back() == '\r') linha.pop_back();
-        if (linha.empty()) {
-            if (tem) break;
+    while (true) {
+        std::size_t tamanho = 0;
+        bool tem = false;
+        std::string linha;
+        while (std::getline(std::cin, linha)) {
+            if (!linha.empty() && linha.back() == '\r') linha.pop_back();
+            if (linha.empty()) {
+                if (tem) break;
+                continue;
+            }
+            if (linha.rfind("Content-Length:", 0) == 0) {
+                std::size_t k = 15;
+                while (k < linha.size() && (linha[k] == ' ' || linha[k] == '\t')) ++k;
+                const std::size_t ini = k;
+                bool cabe = true;
+                for (; k < linha.size() && linha[k] >= '0' && linha[k] <= '9'; ++k) {
+                    if (tamanho > (static_cast<std::size_t>(-1) - 9) / 10) cabe = false;
+                    else tamanho = tamanho * 10 + static_cast<std::size_t>(linha[k] - '0');
+                }
+                while (k < linha.size() && (linha[k] == ' ' || linha[k] == '\t')) ++k;
+                if (k == ini || k != linha.size() || !cabe) {
+                    std::cerr << "cinza --lsp: Content-Length inválido ('" << linha.substr(15, 40)
+                              << "'): o servidor termina\n";
+                    return false;
+                }
+                tem = true;
+            }
+        }
+        if (!tem) return false;
+        if (tamanho > MAIOR_MENSAGEM) {
+            std::cerr << "cinza --lsp: mensagem de " << tamanho << " bytes, acima do limite de " << MAIOR_MENSAGEM
+                      << ": ignorada\n";
+            char buf[65536];
+            while (tamanho > 0 && std::cin.read(buf, static_cast<std::streamsize>(std::min(tamanho, sizeof buf))))
+                tamanho -= static_cast<std::size_t>(std::cin.gcount());
+            if (tamanho > 0) return false;   // o fim da entrada no meio dela
             continue;
         }
-        if (linha.rfind("Content-Length:", 0) == 0) {
-            tamanho = static_cast<std::size_t>(std::stoul(linha.substr(15)));
-            tem = true;
-        }
+        corpo.assign(tamanho, '\0');
+        std::cin.read(corpo.data(), static_cast<std::streamsize>(tamanho));
+        return std::cin.gcount() == static_cast<std::streamsize>(tamanho);
     }
-    if (!tem) return false;
-    corpo.assign(tamanho, '\0');
-    std::cin.read(corpo.data(), static_cast<std::streamsize>(tamanho));
-    return std::cin.gcount() == static_cast<std::streamsize>(tamanho);
 }
 
 void envia(const Valor& v) {

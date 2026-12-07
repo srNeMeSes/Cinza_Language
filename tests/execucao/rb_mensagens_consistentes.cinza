@@ -1,0 +1,19 @@
+// Revisão bruta, item 29: o mesmo erro, a mesma mensagem — o índice negativo de uma lista na
+// escrita dizia "índice negativo em lista não é permitido", e na leitura, "fora dos limites"; o
+// Json.as_f64/as_i64 fora da faixa citava o cast interno da biblioteca
+import Json;
+
+fn main() {
+  list<i32> l = [1, 2];
+  i32 i = -1;
+  try { print(l[i]); } except (IndexError e) { print(e.message); }
+  try { l[i] = 3; } except (IndexError e) { print(e.message); }
+  try { print(Json.parse("1e400").as_f64()); } except (OverflowError e) { print(e.message); }
+  try { print(Json.parse("99999999999999999999").as_i64()); } except (OverflowError e) { print(e.message); }
+  print(Json.parse("2.5").as_f64(), Json.parse("-7").as_i64());
+}
+// expect: índice -1 fora dos limites (tamanho: 2)
+// expect: índice -1 fora dos limites (tamanho: 2)
+// expect: Json: 'as_f64': 1e400 está fora da faixa do f64
+// expect: Json: 'as_i64': 99999999999999999999 está fora da faixa do i64
+// expect: 2.5 -7

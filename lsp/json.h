@@ -68,6 +68,8 @@ public:
 private:
     const std::string& s_;
     std::size_t        i_ = 0;
+    int                profundidade_ = 0;   // revisão bruta, item 26: [[[[...]]]] sem fim estouraria a pilha
+    static constexpr int PROFUNDIDADE_MAXIMA = 256;
 
     void pula() { while (i_ < s_.size() && (s_[i_] == ' ' || s_[i_] == '\t' || s_[i_] == '\n' || s_[i_] == '\r')) ++i_; }
     char olha() { pula(); if (i_ >= s_.size()) throw std::runtime_error("JSON: fim do texto"); return s_[i_]; }
@@ -87,10 +89,18 @@ private:
             out += static_cast<char>(0x80 | (cp & 0x3F));
         }
     }
+    // revisão bruta, item 26: quatro dígitos hexadecimais, nem mais nem menos (o stoul aceitava
+    // espaços e sinais: "\\u +12")
     std::uint32_t hex4() {
         if (i_ + 4 > s_.size()) throw std::runtime_error("JSON: \\u incompleto");
-        std::uint32_t v = static_cast<std::uint32_t>(std::stoul(s_.substr(i_, 4), nullptr, 16));
-        i_ += 4;
+        std::uint32_t v = 0;
+        for (int k = 0; k < 4; ++k) {
+            const char c = s_[i_++];
+            const int d = c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10
+                        : c >= 'A' && c <= 'F' ? c - 'A' + 10 : -1;
+            if (d < 0) throw std::runtime_error("JSON: \\u com um dígito que não é hexadecimal");
+            v = v * 16 + static_cast<std::uint32_t>(d);
+        }
         return v;
     }
     std::string texto() {
@@ -113,10 +123,16 @@ private:
                 case 'r': out += '\r'; break;
                 case 't': out += '\t'; break;
                 case 'u': {
+                    // revisão bruta, item 26: um par substituto só vale completo (o alto seguido do
+                    // baixo); um sozinho viraria UTF-8 inválido no texto do programa
                     std::uint32_t cp = hex4();
-                    if (cp >= 0xD800 && cp <= 0xDBFF && i_ + 1 < s_.size() && s_[i_] == '\\' && s_[i_ + 1] == 'u') {
+                    if (cp >= 0xDC00 && cp <= 0xDFFF) throw std::runtime_error("JSON: substituto baixo sem o alto");
+                    if (cp >= 0xD800 && cp <= 0xDBFF) {
+                        if (!(i_ + 1 < s_.size() && s_[i_] == '\\' && s_[i_ + 1] == 'u'))
+                            throw std::runtime_error("JSON: substituto alto sem o baixo");
                         i_ += 2;
                         const std::uint32_t baixo = hex4();
+                        if (baixo < 0xDC00 || baixo > 0xDFFF) throw std::runtime_error("JSON: substituto alto sem o baixo");
                         cp = 0x10000 + ((cp - 0xD800) << 10) + (baixo - 0xDC00);
                     }
                     codifica(out, cp);
@@ -126,7 +142,22 @@ private:
             }
         }
     }
+    struct Nivel {   // um nível a mais de objeto ou lista, enquanto ele é lido
+        int& p;
+        explicit Nivel(int& x) : p(x) {
+            if (++p > PROFUNDIDADE_MAXIMA) throw std::runtime_error("JSON: aninhado demais");
+        }
+        ~Nivel() { --p; }
+    };
     Valor valor() {
+        const char c = olha();
+        if (c == '{' || c == '[') {
+            Nivel n(profundidade_);
+            return c == '{' ? objeto() : lista();
+        }
+        return escalar(c);
+    }
+    Valor objeto() {
         const char c = olha();
         if (c == '{') {
             ++i_;
@@ -141,6 +172,10 @@ private:
                 return o;
             }
         }
+        return Valor();
+    }
+    Valor lista() {
+        const char c = olha();
         if (c == '[') {
             ++i_;
             Valor l = Valor::listaVazia();
@@ -152,6 +187,9 @@ private:
                 return l;
             }
         }
+        return Valor();
+    }
+    Valor escalar(const char c) {
         if (c == '"') return Valor(texto());
         if (s_.compare(i_, 4, "true") == 0) { i_ += 4; return Valor(true); }
         if (s_.compare(i_, 5, "false") == 0) { i_ += 5; return Valor(false); }

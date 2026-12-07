@@ -1,0 +1,7 @@
+// Revisão bruta, item 31: um texto dentro de {...} sem a barra nas aspas fecha o texto da
+// interpolação; a mensagem diz isso e mostra a forma certa (antes: só "Esperado ')' após argumentos")
+fn main() {
+  dict<string, i32> d = {{"a", 1}};
+  printf("{d["a"]}");
+}
+// expect-error: um texto dentro de {...} fecha o texto da interpolação — escreva as aspas dele com a barra: printf("{d[\"a\"]}")

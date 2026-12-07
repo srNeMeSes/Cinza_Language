@@ -33,8 +33,9 @@ também dentro de um módulo importado; e o completar sugere, depois de `.`, os 
 valor ou do módulo, e sem ponto as variáveis já declaradas, as funções e os tipos do arquivo, o
 prelúdio e as palavras-chave. Isso vem da última versão do texto que compilou sem erros.
 
-O executável vem da configuração `cinza.caminho` (padrão: `cinza`, procurado no `PATH`). Sem ele,
-a extensão avisa e segue só com o destaque de sintaxe.
+O executável vem da configuração `cinza.caminho` (padrão: `cinza`, procurado no `PATH`), que só vale
+nas configurações do usuário: o `.vscode/settings.json` de um projeto aberto não escolhe o programa
+que o editor roda. Sem ele, a extensão avisa e segue só com o destaque de sintaxe.
 
 ## Erros no painel Problemas (tarefas)
 
@@ -93,6 +94,8 @@ grava a lista nova.
 
 ## Histórico
 
+- 0.10.0 — o `cinza.caminho` só nas configurações do usuário (um projeto aberto não escolhe o
+  programa que o editor roda); a mesma versão da linguagem.
 - 0.9.0 — o opcional: `null` como constante, `yield` como palavra de fluxo e o `?` de `T?` como
   operador (antes marcado como caractere inválido).
 - 0.8.0 — o servidor de linguagem do cinza (`cinza --lsp`): os erros enquanto se digita, a

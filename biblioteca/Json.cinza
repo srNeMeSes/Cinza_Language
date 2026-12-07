@@ -127,7 +127,12 @@ pub class Value {
     }
     fn as_f64() -> f64 {
       confere(Kind.Number, "as_f64");
-      return cast<f64>(texto);
+      // revisão bruta, item 29: a mensagem é a do Json, não a do cast interno
+      try {
+        return cast<f64>(texto);
+      } except (Error e) {
+        throw OverflowError("Json: 'as_f64': " + texto + " está fora da faixa do f64");
+      }
     }
     // Exato em toda a faixa de i64; um número com ponto ou expoente não é inteiro
     fn as_i64() -> i64 {
@@ -135,7 +140,11 @@ pub class Value {
       if (Strings.contains(texto, ".") || Strings.contains(texto, "e") || Strings.contains(texto, "E")) {
         throw ValueError("Json: 'as_i64': " + texto + " não é um número inteiro");
       }
-      return cast<i64>(texto);
+      try {
+        return cast<i64>(texto);
+      } except (Error e) {
+        throw OverflowError("Json: 'as_i64': " + texto + " está fora da faixa do i64");
+      }
     }
     fn as_text() -> string {
       confere(Kind.Text, "as_text");

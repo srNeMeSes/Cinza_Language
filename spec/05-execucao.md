@@ -431,6 +431,9 @@ Termina o programa com código 1 e mostra o erro no formato do capítulo 7, segu
 | `s[ini:fim]`       | o trecho de `ini` até `fim` (exclusive); `ini` omitido é `0`, `fim` omitido é o tamanho |
 | `s[ini:fim:passo]` | de `passo` em `passo`; passo negativo anda para trás (`s[::-1]` inverte); passo `0` lança `ValueError` |
 
+O `size()` de uma lista, de um dict e de um texto é `i32`: um tamanho acima de 2.147.483.647 lança
+`OverflowError` em vez de chegar ao programa.
+
 Índices e fatias contam **caracteres** e aceitam negativos, que contam do fim. As fatias **não**
 ajustam limites: com passo positivo, `ini` e `fim` precisam ficar entre `0` e o tamanho, com
 `ini ≤ fim` (o fim pode ser a posição depois do último caractere); com passo negativo, simétrico:

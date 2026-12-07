@@ -348,7 +348,7 @@ fn main() {
 ```erro
 idade.cinza:5:25: ValueError: Json: 'as_text' de um valor número (é para texto)
     em Value.confere (<biblioteca>/Json.cinza:65)
-    em Value.as_text (<biblioteca>/Json.cinza:141)
+    em Value.as_text (<biblioteca>/Json.cinza:150)
     em main (idade.cinza:5)
 ```
 

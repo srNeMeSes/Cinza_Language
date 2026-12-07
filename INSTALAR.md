@@ -46,6 +46,11 @@ executáveis estáticos: rodam em qualquer distribuição.
 
 3. Abra um terminal **novo** (o `PATH` é lido quando o terminal abre).
 
+Use o PowerShell, o Prompt de Comando ou o Windows Terminal. No Git Bash, um nome de arquivo ou um
+argumento com caracteres fora do alfabeto latino (`文.cinza`, `日本`) chega ao `cinza` como `?` — a
+conversão é do próprio Git Bash, antes de o `cinza` receber a linha de comando; os acentos do
+português passam.
+
 ### Linux
 
 ```console
@@ -60,9 +65,9 @@ $ source ~/.bashrc
 
 ```console
 $ cinza --version
-cinza 0.9.0
+cinza 0.10.0
 $ cinzac --version
-cinzac 0.9.0 (LLVM 20.1.8, alvo x86_64-w64-windows-gnu)
+cinzac 0.10.0 (LLVM 20.1.8, alvo x86_64-w64-windows-gnu)
 ```
 
 E um primeiro programa, `ola.cinza`:

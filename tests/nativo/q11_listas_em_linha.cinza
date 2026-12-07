@@ -85,7 +85,7 @@ fn main() {
 // expect: IndexError índice 3 fora dos limites (tamanho: 3)
 // expect: 30
 // expect: IndexError índice 3 fora dos limites (tamanho: 3)
-// expect: IndexError índice negativo em lista não é permitido
+// expect: IndexError índice -2 fora dos limites (tamanho: 3)
 // expect: [0, 1, 4, 9, 16] 5
 // expect: 30 10
 // expect: 1

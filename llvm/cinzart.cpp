@@ -72,8 +72,8 @@ std::vector<std::string> traceAtual(int linha_erro) {
     return t;
 }
 
-// RuntimeError → o erro pendente (substitui um que já estivesse pendente). Como o
-// VM::fail: sem posição, ganha a da operação (`p`); sem trace, o da sombra da pilha
+// RuntimeError → o erro pendente (substitui um que já estivesse pendente): sem posição, ganha a
+// da operação (`p`); sem trace, o da sombra da pilha
 void defineErro(const RuntimeError& e, const CzPos* p) {
     auto ev     = novo<ErrorValue>();
     ev->kind    = e.kind;
@@ -87,7 +87,7 @@ void defineErro(const RuntimeError& e, const CzPos* p) {
         ev->file_id = p->arquivo;
     }
     ev->trace = e.trace.empty() ? traceAtual(static_cast<int>(ev->line)) : e.trace;
-    // Q8: como o VM::fail — um erro dentro de um módulo da biblioteca escrito em Cinza (o Json)
+    // Q8: um erro dentro de um módulo da biblioteca escrito em Cinza (o Json)
     // aponta a chamada do programa que entrou na biblioteca; as linhas dela ficam no trace
     if (daBiblioteca(ev->file_id)) {
         for (std::int32_t k = cz_exec.prof; k-- > 0;) {

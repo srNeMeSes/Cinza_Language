@@ -3022,7 +3022,11 @@ Médio
   `Lists.insert`, `Lists.remove_value` e o `lista_remove` das extensões. Medido: 33.910 → 2.191 ms.
   Continua O(n) por chamada (decisão 6): documentado na spec 5.7 e no capítulo 7. Teste:
   `tests/execucao/rb_desempenho_listas.cinza`.
-- [ ] 15. O CI não roda o ASan/UBSan nem o `make test-vscode`. (etapa 5)
+- [x] 15. O CI não roda o ASan/UBSan nem o `make test-vscode`. (etapa 5) **Feito (2026-12-07):** o job
+  `linux-sanitizers` (Clang 20: `make cinzac-debug` e `make test-llvm-debug` — o cinzac, a runtime e
+  o código gerado instrumentados); o job da extensão roda o `editor/vscode/teste/conferir.py` pelos
+  pacotes `vscode-textmate` e `vscode-oniguruma` do npm (o mesmo motor de cores do VS Code; o
+  `varre.js` e o `conferir.py` aceitam a pasta deles, pela variável `CINZA_TEXTMATE`).
 - [x] 16. Tipo privado em assinatura `pub` (decisão 2) e nomes de tipo de módulo sem o módulo nas
   mensagens e no `type`/`print` ("declarado 'Segredo', mas atribuído 'Segredo'"). **Etapa 2:** a
   proibição (`conferePublicos`: funções, métodos e construtor públicos, campos de struct pub,
@@ -3041,8 +3045,11 @@ Médio
   **Etapa 2:** quem termina de compilar e acha uma entrada que confere usa a dela; só uma que não
   confere é trocada; se o executável sumir antes de rodar, prepara de novo, uma vez. Teste:
   `integridade/12 execuções simultâneas...` (3 rodadas).
-- [ ] 18. A linguagem mudou depois da tag `v0.9.0` e a versão continua 0.9.0; o desenho das
-  extensões usa `cinza 0.10`. (etapa 5)
+- [x] 18. A linguagem mudou depois da tag `v0.9.0` e a versão continua 0.9.0; o desenho das
+  extensões usa `cinza 0.10`. (etapa 5) **Feito (2026-12-07):** a 0.10.0 no `versao.h`, na spec, no
+  `INSTALAR.md`, no capítulo 1 do livro e na extensão do VS Code (com a entrada dela no README).
+  Teste: `versao/a mesma versão em todos os lugares` (o `cinza --version` também). Sem tag: o
+  release sai quando o autor pedir.
 - [x] 19. `cinzac p.cinza -o p.cinza` gravava o executável por cima do fonte (elevado a alto pela
   revisão). **Etapa 1:** a saída (e o `.o` dela) não pode ser nenhum arquivo de entrada da compilação —
   o principal, um módulo, um `czm.mod`/`czm.lock` lido, a biblioteca de uma extensão —, comparados como
@@ -3061,27 +3068,56 @@ Baixo
 - [x] 22. Texto dentro de coleções sem escape no `print`. **Etapa 2 (decisão 4):** entre aspas e
   escapado (`\"`, `\\`, `\n`, `\t`, `\r`; outros controles, `\u00XX`). Spec 5.4. Teste:
   `tests/strings_e_printf/rb_texto_em_colecao.cinza`.
-- [ ] 23. `git clone` sem `--` antes da URL (endurecimento).
-- [ ] 24. O desenho das extensões (§4.8) diz que a runtime de depuração confere a thread; não confere.
+- [x] 23. `git clone` sem `--` antes da URL (endurecimento). **Etapa 4 (2026-12-07):** uma origem git
+  que começa com `-` é erro no `czm.mod` ("o git a leria como uma opção"); o clone leva o `--` antes da
+  URL e da pasta, e `-c protocol.ext.allow=never` (o transporte `ext::` roda um comando). Teste:
+  `pacotes/origem que começa com -`.
+- [x] 24. O desenho das extensões (§4.8) diz que a runtime de depuração confere a thread; não confere.
+  **Etapa 4:** a runtime confere a thread em toda função do `CzHost`, sempre (uma comparação): de
+  outra thread, o programa termina com `ExtensionError: uma extensão chamou <função> do CzHost de
+  outra thread` e o código 1 (não há como lançar na thread da Cinza). Desenho §4.8 reescrito. Teste:
+  `extensoes/app_threads/rb_host_outra_thread.cinza` (uma extensão em C, gerada pelo run_tests.py,
+  que chama `lista_nova` de uma thread dela).
 - [x] 25. Cada chamada `extern` alocava várias vezes. **Etapa 3:** o tipo do objeto de um método é
   lido uma vez (na `Externa`), e até 8 argumentos vão num vetor na pilha. Medido: 1 milhão de
   chamadas de função, 89 → 49 ms; de método, 321 → 155 ms.
-- [ ] 26. O servidor de linguagem cai com um `Content-Length` inválido ou enorme; o leitor JSON dele
-  não limita a profundidade nem valida pares substitutos.
+- [x] 26. O servidor de linguagem cai com um `Content-Length` inválido ou enorme; o leitor JSON dele
+  não limita a profundidade nem valida pares substitutos. **Etapa 4:** o `Content-Length` lido à mão
+  (só dígitos, sem estourar); inválido, o servidor termina com a mensagem (sem ele não há como achar
+  a mensagem seguinte); acima de 64 MB, a mensagem é lida em blocos e descartada, e o servidor segue.
+  O leitor JSON: no máximo 256 níveis de objeto e lista, `\u` com quatro dígitos hexadecimais (o
+  `stoul` aceitava espaço e sinal) e o par substituto só completo. Testes: `lsp/` (5, no
+  `testes_do_lsp_robustez`).
 - [x] 27. `s += "x"` em laço é quadrático. **Etapa 3:** documentado no capítulo 6 (num texto grande,
   a lista e o `Strings.join`; o capítulo 24 já mede a diferença).
-- [ ] 28. Documentação atrasada: spec 1.6 (o `?` do ternário), 7.4 (os subcomandos), comentários do
-  `VM::fail`.
-- [ ] 29. Mensagens: índice negativo diferente na leitura e na escrita; a entrada inteira dentro da
-  mensagem (um padrão de 100 KB); o `Json.as_f64` cita o `cast` interno.
+- [x] 28. Documentação atrasada: spec 1.6 (o `?` do ternário), 7.4 (os subcomandos), comentários do
+  `VM::fail`. **Etapa 5:** o `? :` na 1.6; a 7.4 com o `--version` e a tabela dos subcomandos (fmt,
+  init, add, remove, get, ext, --lsp); os comentários do `llvm/cinzart.cpp`; a ajuda do `cinza`
+  com o `--nativo` do `add`.
+- [x] 29. Mensagens: índice negativo diferente na leitura e na escrita; a entrada inteira dentro da
+  mensagem (um padrão de 100 KB); o `Json.as_f64` cita o `cast` interno. **Etapa 5:** a escrita com a
+  mensagem da leitura ("índice -1 fora dos limites (tamanho: 2)"); `trechoDaEntrada` (stdlib.cpp:
+  até 120 bytes, sem partir um caractere, e o tamanho) no padrão do `Regex` e nos textos do `Time`;
+  o `Json` com `OverflowError: Json: 'as_f64': 1e400 está fora da faixa do f64` (o mesmo tipo do
+  cast). Testes: `execucao/rb_mensagens_consistentes`, `biblioteca/rb_mensagem_entrada_grande`, e o
+  `nativo/q11_listas_em_linha` atualizado.
 - [x] 30. `StackOverflowError` apontava a declaração da função. **Etapa 2 (decisão 5):** aponta a
   chamada (a posição em andamento no quadro de quem chama), com "(declarada em ...)" na mensagem.
   Capítulo 5 e apêndice E do livro, `llvm/DESENHO.md` e três testes atualizados.
-- [ ] 31. Interpolação: um texto dentro de `{...}` precisa de aspas escapadas, e a mensagem sem elas
-  confunde.
-- [ ] 32. `cinza init` numa pasta de nome inválido cria o `czm.mod` sem `projeto`, sem aviso.
-- [ ] 33. Git Bash passa "?" para nomes CJK (é do shell): nota no `INSTALAR.md`.
-- [ ] 34. VS Code: `cinza.caminho` aceito de qualquer escopo (endurecimento; o Workspace Trust mitiga).
+- [x] 31. Interpolação: um texto dentro de `{...}` precisa de aspas escapadas, e a mensagem sem elas
+  confunde. **Etapa 5:** a mensagem diz que a aspa fechou o texto da interpolação e mostra a forma
+  com a barra (o parser vê que o texto anterior terminou com uma `{` aberta); spec 6.1. A sintaxe
+  não mudou. Teste: `strings_e_printf/rb_interpolacao_aspas`.
+- [x] 32. `cinza init` numa pasta de nome inválido cria o `czm.mod` sem `projeto`, sem aviso. **Etapa
+  4:** o aviso (para um programa tudo bem; um pacote precisa do nome) e a linha `// projeto nome`
+  comentada no `czm.mod`, com o motivo. Teste: `projeto/init numa pasta de nome inválido...`.
+- [x] 33. Git Bash passa "?" para nomes CJK (é do shell): nota no `INSTALAR.md`. **Etapa 5:** a nota
+  (use o PowerShell, o Prompt de Comando ou o Windows Terminal). Sem teste: é do shell.
+- [x] 34. VS Code: `cinza.caminho` aceito de qualquer escopo (endurecimento; o Workspace Trust mitiga).
+  **Etapa 4:** o escopo `machine` no `package.json` (o VS Code ignora o valor de uma pasta), a
+  configuração restrita numa pasta sem confiança (`capabilities.untrustedWorkspaces`), e a extensão
+  lendo só o valor global (`inspect("caminho").globalValue`). O `make test-vscode` confere os três
+  (`confere_configuracao` em `editor/vscode/teste/conferir.py`). README da extensão.
 - [x] 35. Limite de 1024 funções e métodos por extensão, documentado só no desenho. **Feito
   (2026-12-07), ABI 1.1:** `CzFuncao`/`CzMetodo` ganharam `dado`, `CzClasse` ganhou `dado_construtor`, e o
   host, `dado(c)`; o SDK usa uma só função da ABI, que acha o corpo pelo `dado` — a tabela fixa de 1024
@@ -3150,7 +3186,13 @@ classes, um pacote com módulos em Cinza por cima da extensão). O capítulo 27 
 
 Suspeitas: S1, uma execução presa >120 s na corrida do cache (não reproduziu); S2, o servidor de
 linguagem reanalisa o projeto inteiro a cada tecla; S3, `size()` acima de 2³¹ convertido para `i32`
-sem conferência.
+sem conferência. **S3, etapa 5:** o código gerado já conferia (o `Converte` para `i32` do
+`l.size()` e do `s.size()` em linha lança); o `callBuiltin` (o `d.size()` e os outros caminhos)
+convertia com `static_cast` — agora `tamanhoI32` lança `OverflowError` acima de 2.147.483.647, e a
+spec 5.7 diz isso. Sem teste: exigiria uma coleção de 2³¹ elementos (~32 GB).
+
+Etapa 5, também: a pasta dos exemplos do livro na suíte é uma por execução (`mkdtemp`; antes, fixa
+em `cinza_livro_exemplos`, e duas suítes ao mesmo tempo apagavam os exemplos uma da outra).
 
 ## Registro de decisões
 

@@ -126,7 +126,26 @@ cinza [opções] arquivo.cinza [argumentos para main...]
 |------------------|--------|
 | `--tokens`, `-t` | mostra os tokens do arquivo principal |
 | `--ast`, `-a`    | mostra a árvore sintática do arquivo principal |
+| `--version`      | mostra a versão da linguagem e do `cinza` |
 | `--help`, `-h`   | mostra a ajuda |
+
+O `cinza` também é o ponto de entrada das ferramentas da linguagem, cada uma por um subcomando no
+lugar do arquivo:
+
+| Subcomando | Efeito |
+|------------|--------|
+| `cinza fmt [--check] arquivo...` | formata os arquivos no estilo da Cinza; `--check` só confere (sai com 1 se algum mudaria); `cinza fmt -` lê a entrada e escreve o resultado |
+| `cinza init [pasta]` | cria o `czm.mod`: a pasta vira a raiz de um projeto (seção 4.11) |
+| `cinza add <origem> [versão] [as nome] [--nativo]` | acrescenta uma dependência ao `czm.mod` (seção 4.11) |
+| `cinza remove <nome>` | tira a dependência do `czm.mod` |
+| `cinza get` | escolhe as versões, baixa os pacotes git e grava o `czm.lock` |
+| `cinza ext init <nome> [pasta]` | cria um projeto de extensão em C++ (seção 4.12) |
+| `cinza ext build [--empacotar <versão>]` | compila a extensão em `nativo/`; com `--empacotar`, cria o pacote do release |
+| `cinza --lsp` | o servidor de linguagem (LSP), pela entrada e pela saída padrão |
+
+O executável de um programa fica num cache (`~/.cinza/cache`, ou a pasta de `CINZA_CACHE`) e roda
+de novo sem compilar enquanto nenhum arquivo dele mudar; o `cinzac` gera o executável para
+entregar (`cinzac -O2 prog.cinza -o prog`).
 
 As opções vêm **antes** do arquivo; tudo o que vem depois dele vai para `main(list<string> args)`,
 mesmo que comece com `-`.

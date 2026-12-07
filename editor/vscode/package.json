@@ -2,7 +2,7 @@
   "name": "cinza-language",
   "displayName": "Cinza Language",
   "description": "A linguagem Cinza: destaque de sintaxe, os erros do compilador enquanto se digita e a formatação (o servidor de linguagem do cinza)",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "publisher": "cinza",
   "license": "MIT",
   "repository": {
@@ -11,6 +11,13 @@
   },
   "engines": {
     "vscode": "^1.82.0"
+  },
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": "limited",
+      "description": "Numa pasta sem confiança, o cinza.caminho de uma configuração da pasta não é usado.",
+      "restrictedConfigurations": ["cinza.caminho"]
+    }
   },
   "categories": [
     "Programming Languages"
@@ -70,7 +77,8 @@
         "cinza.caminho": {
           "type": "string",
           "default": "cinza",
-          "description": "O executável do cinza, para o servidor de linguagem (cinza --lsp). Padrão: cinza, procurado no PATH."
+          "scope": "machine",
+          "description": "O executável do cinza, para o servidor de linguagem (cinza --lsp). Padrão: cinza, procurado no PATH. Só vale nas configurações do usuário: um projeto aberto não escolhe o programa que o editor roda."
         }
       }
     }

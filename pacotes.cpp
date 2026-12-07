@@ -211,6 +211,10 @@ bool leManifesto(const std::string& texto, Manifesto& m, std::string& erro, int&
             if (w.size() < 2) return falha("'requer' leva a origem: requer ../caminho, ou requer url v1.2.0");
             r.origem = w[1];
             r.local  = origemLocal(r.origem);
+            // revisão bruta, item 23: uma origem que começa com '-' seria lida pelo git como uma opção
+            // (--upload-pack=...); o clone também leva o '--' antes da URL
+            if (!r.local && r.origem[0] == '-')
+                return falha("a origem '" + r.origem + "' começa com '-' (o git a leria como uma opção)");
             std::size_t k = 2;
             if (!r.local) {
                 int v[3];
@@ -558,8 +562,11 @@ bool baixa(const std::string& origem, const std::string& ver, std::string& commi
     std::cout << "baixando " << origem << " " << ver << std::endl;
     std::string e;
     // sem conversão de fins de linha: o conteúdo (e o hash) é o mesmo em todo sistema
-    if (!git({"-c", "core.autocrlf=false", "-c", "core.eol=lf", "-c", "advice.detachedHead=false", "clone",
-              "--quiet", "--depth", "1", "--branch", ver, urlDe(origem), textoCaminho(tmp)}, nullptr, e)) {
+    // revisão bruta, item 23: o '--' antes da URL e da pasta (nenhuma delas vira opção), e o transporte
+    // ext:: (que roda um comando) recusado mesmo num git configurado para aceitá-lo
+    if (!git({"-c", "core.autocrlf=false", "-c", "core.eol=lf", "-c", "advice.detachedHead=false", "-c",
+              "protocol.ext.allow=never", "clone", "--quiet", "--depth", "1", "--branch", ver, "--", urlDe(origem),
+              textoCaminho(tmp)}, nullptr, e)) {
         erro = "não foi possível baixar '" + origem + "' " + ver + ": " + e + " (a tag existe? o endereço está certo?)";
         apagaArvore(tmp, ec);
         return false;

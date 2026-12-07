@@ -9,7 +9,9 @@ novo (algo válido ficou vermelho) ou uma marca perdida.
 
 Uso: python editor/vscode/teste/conferir.py [--atualizar]
      (--atualizar grava a saída atual como a esperada, depois de conferida à mão)
-O VS Code é procurado em VSCODE (o Code.exe), senão no lugar padrão da instalação.
+O VS Code é procurado em VSCODE (o Code.exe), senão no lugar padrão da instalação. Sem ele, a
+variável CINZA_TEXTMATE aponta uma pasta node_modules com os pacotes vscode-textmate e
+vscode-oniguruma do npm (o mesmo motor), rodados pelo node do PATH — é o que o CI faz.
 """
 
 import os
@@ -41,10 +43,37 @@ def acha_vscode():
     return None, None
 
 
+def confere_configuracao():
+    """Revisão bruta, item 34: o cinza.caminho (o programa que o editor roda) só vem das
+    configurações do usuário — o escopo "machine", a restrição numa pasta sem confiança, e a
+    extensão lendo só o valor global. Sem o VS Code: lê os arquivos da extensão."""
+    import json
+    pacote = json.loads((AQUI.parent / "package.json").read_text(encoding="utf-8"))
+    cfg = pacote["contributes"]["configuration"]["properties"]["cinza.caminho"]
+    restrito = pacote.get("capabilities", {}).get("untrustedWorkspaces", {}).get("restrictedConfigurations", [])
+    js = (AQUI.parent / "extension.js").read_text(encoding="utf-8")
+    erros = []
+    if cfg.get("scope") != "machine":
+        erros.append("o cinza.caminho precisa do escopo \"machine\" no package.json")
+    if "cinza.caminho" not in restrito:
+        erros.append("o cinza.caminho precisa estar em capabilities.untrustedWorkspaces.restrictedConfigurations")
+    if 'inspect("caminho")' not in js or "globalValue" not in js or '.get("caminho")' in js:
+        erros.append("o extension.js precisa ler só o valor global do cinza.caminho (inspect(...).globalValue)")
+    for e in erros:
+        print("CONFIGURAÇÃO  " + e)
+    if not erros:
+        print("configuração: ok (o cinza.caminho só vem do usuário)")
+    return not erros
+
+
 def main():
+    if not confere_configuracao():
+        return 1
     exe, app = acha_vscode()
+    if not exe and os.environ.get("CINZA_TEXTMATE"):
+        exe, app = "node", Path(os.environ["CINZA_TEXTMATE"])
     if not exe:
-        print("VS Code não encontrado (defina VSCODE com o caminho do Code.exe): teste não rodou")
+        print("VS Code não encontrado (defina VSCODE com o caminho do Code.exe, ou CINZA_TEXTMATE): teste não rodou")
         return 1
     env = dict(os.environ, ELECTRON_RUN_AS_NODE="1")
     proc = subprocess.run([str(exe), str(AQUI / "varre.js"), str(app), str(RAIZ)],

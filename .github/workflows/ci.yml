@@ -58,6 +58,29 @@ jobs:
         if: always()
         run: make test-llvm CXX=clang++-20
 
+  # Revisão bruta, item 15: a suíte pelo cinzac de depuração com o ASan e o UBSan — o cinzac, a
+  # runtime e o código gerado instrumentados, cada programa ligado com o runtime dos sanitizers
+  # (make cinzac-debug e make test-llvm-debug; o UBSan interrompe o programa no primeiro aviso)
+  linux-sanitizers:
+    name: Linux (ASan e UBSan, Clang 20)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - name: Clang e LLVM 20
+        run: |
+          wget -q https://apt.llvm.org/llvm.sh
+          chmod +x llvm.sh
+          sudo ./llvm.sh 20
+          sudo apt-get install -y --no-install-recommends llvm-20-dev libxml2-dev
+          sudo ln -sf /usr/bin/clang++-20 /usr/local/bin/clang++   # o test-llvm-debug liga pelo clang++
+      - name: cinzac com os sanitizers
+        # sem -j no cinzac-debug: ele depende do clean, que rodaria junto da compilação
+        run: |
+          make cinzac-debug CXX=clang++-20
+          make -j"$(nproc)" all CXX=clang++-20
+      - name: suíte (pelo cinzac, ASan e UBSan)
+        run: make test-llvm-debug CXX=clang++-20 PYTHON=python3
+
   # Q15 (extensoes/DESENHO.md 6.2): a runtime para a glibc 2.28, com que o cinzac estático do
   # pacote liga os programas que usam extensões em C++ (dinâmicos, para carregar a .so); montada
   # num contêiner com a glibc mínima, com as fachadas dela (só os símbolos e as versões)
@@ -283,6 +306,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      # revisão bruta, item 15: o make test-vscode — a configuração e a gramática, pelo mesmo motor de
+      # cores do VS Code (os pacotes do npm), contra os trechos inválidos esperados
+      - name: a gramática e a configuração (make test-vscode)
+        run: |
+          mkdir -p /tmp/textmate && cd /tmp/textmate
+          npm install --no-save --no-audit --no-fund vscode-textmate@9 vscode-oniguruma@1
+          cd - && CINZA_TEXTMATE=/tmp/textmate/node_modules python3 editor/vscode/teste/conferir.py
       - name: vsce package
         run: |
           mkdir -p dist

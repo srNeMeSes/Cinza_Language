@@ -344,7 +344,12 @@ Um erro na partida termina o programa com código 1, antes de ele fazer qualquer
 ### 4.8 Threads e reentrância
 
 - Só a thread que fez a chamada usa o `CzHost`, e só enquanto a chamada dura (ou dentro de
-  `destroi`). A runtime de depuração confere e acusa; a normal não confere.
+  `destroi`). A runtime confere a thread em toda função do `CzHost`, sempre (uma comparação; revisão
+  bruta, item 24): de outra thread, o programa termina na hora com `ExtensionError: uma extensão
+  chamou <função> do CzHost de outra thread` e o código 1 — não há como lançar um erro na thread da
+  Cinza a partir de outra. A extensão pode ter as threads dela à vontade, desde que só a da chamada
+  fale com o host. Um `CzRef` usado depois da chamada (numa chamada seguinte) é recusado pela
+  conferência de cada referência (seção 4.3).
 - A extensão não chama código Cinza (não há como: não existem funções como valor), então não há
   reentrância.
 

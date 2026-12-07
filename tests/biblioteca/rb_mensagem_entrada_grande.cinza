@@ -1,0 +1,16 @@
+// Revisão bruta, item 29: a entrada dentro de uma mensagem de erro é cortada (até 120 bytes, sem
+// partir um caractere, e o tamanho) — um padrão inválido de 100 KB virava uma linha de 100 KB
+import Regex;
+import Strings;
+
+fn main() {
+  string p = "ç" + Strings.repeat("a", 100000) + "(";
+  try {
+    Regex.matches("x", p);
+  } except (ValueError e) {
+    print(e.message.size() < 400, Strings.contains(e.message, "... (100003 bytes)"));
+    print(Strings.contains(e.message, "padrão inválido"));
+  }
+}
+// expect: true true
+// expect: true

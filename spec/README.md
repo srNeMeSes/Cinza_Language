@@ -1,6 +1,6 @@
 # Especificação da linguagem Cinza
 
-Versão 0.9.0 · dezembro de 2026 (a prévia pública)
+Versão 0.10.0 · dezembro de 2026 (depois da revisão bruta)
 
 Este documento define a linguagem Cinza: o que é um programa válido e o que ele faz ao
 executar. É a referência para quem implementa a linguagem — o compilador (`cinzac`, pelo LLVM, que

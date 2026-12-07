@@ -9,6 +9,7 @@
 #include <cctype>
 #include <cstddef>   // offsetof (ABI 1.1)
 #include <cmath>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
@@ -17,6 +18,7 @@
 #include <set>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <unordered_map>
 #include <vector>
 #ifdef _WIN32
@@ -263,7 +265,22 @@ const CzClasseDesc* descClassePorNome(const std::string& nome);   // cinzart.cpp
 namespace cinza::ext {
 namespace {
 
+// Revisão bruta, item 24 (extensoes/DESENHO.md 4.8): só a thread da Cinza usa o CzHost — a runtime
+// não é segura para threads, e um uso de outra thread corromperia a memória em silêncio. Conferido
+// sempre (uma comparação por chamada); de outra thread, o programa termina na hora, com a mensagem
+// (não há como lançar um erro na thread da Cinza a partir de outra)
+std::thread::id thread_da_cinza;
+void confereThread(const char* funcao) {
+    if (std::this_thread::get_id() == thread_da_cinza) return;
+    std::fprintf(stderr,
+                 "ExtensionError: uma extensão chamou %s do CzHost de outra thread (só a thread da chamada pode "
+                 "usá-lo: extensoes/DESENHO.md 4.8)\n", funcao);
+    std::fflush(stderr);
+    std::_Exit(1);
+}
+
 void hostErro(CzChamada* c, const char* tipo, const char* mensagem, std::size_t n) {
+    confereThread("erro");
     if (!c || c->falhou) return;   // vale o primeiro
     try {
         c->falhou    = true;
@@ -388,6 +405,7 @@ bool deAbi(const ::CzValor& a, const TipoP& t, CzChamada& c, Value& out, std::st
 // ── o CzHost ────────────────────────────────────────────────────────────────
 
 const char* hostTextoBytes(const CzRef* texto, std::size_t* n) {
+    confereThread("texto_bytes");
     const auto* s = reinterpret_cast<const CzString*>(texto);
     if (n) *n = s ? s->texto.size() : 0;
     return s ? s->texto.data() : "";
@@ -401,6 +419,7 @@ CzRef* guardaCriado(CzChamada* c, Value v, const TipoP& t) {
 }
 
 CzRef* hostTextoNovo(CzChamada* c, const char* bytes, std::size_t n) {
+    confereThread("texto_novo");
     if (!c) return nullptr;
     if (n && !bytes) {
         erroTexto(c, "texto_novo recebeu bytes nulos");
@@ -438,6 +457,7 @@ bool podeMudar(CzChamada* c, const InfoRef& info, const char* funcao) {
 }
 
 std::int64_t hostListaTamanho(const CzRef* lista) {
+    confereThread("lista_tamanho");
     const auto* o = reinterpret_cast<const CzObjeto*>(lista);
     if (!o || o->gc_kind != GcKind::List) return -1;
     return static_cast<std::int64_t>(reinterpret_cast<const CinzaList*>(lista)->elements.size());
@@ -448,6 +468,7 @@ std::string foraDosLimites(std::int64_t i, std::size_t n) {
 }
 
 std::int32_t hostListaLe(CzChamada* c, const CzRef* lista, std::int64_t i, ::CzValor* valor) {
+    confereThread("lista_le");
     try {
         const InfoRef* info = colecao(c, lista, TipoExt::K::Lista, "lista_le");
         if (!info || !valor) return 1;
@@ -467,6 +488,7 @@ std::int32_t hostListaLe(CzChamada* c, const CzRef* lista, std::int64_t i, ::CzV
 }
 
 CzRef* hostListaNova(CzChamada* c, const char* tipo) {
+    confereThread("lista_nova");
     if (!c) return nullptr;
     try {
         TipoP t = tipo ? leTipoTodo(tipo) : nullptr;
@@ -510,13 +532,16 @@ std::int32_t poeNaLista(CzChamada* c, CzRef* lista, std::int64_t i, const ::CzVa
 }
 
 std::int32_t hostListaPoe(CzChamada* c, CzRef* lista, std::int64_t i, const ::CzValor* valor) {
+    confereThread("lista_poe");
     return poeNaLista(c, lista, i, valor, false, "lista_poe");
 }
 std::int32_t hostListaAcrescenta(CzChamada* c, CzRef* lista, const ::CzValor* valor) {
+    confereThread("lista_acrescenta");
     return poeNaLista(c, lista, 0, valor, true, "lista_acrescenta");
 }
 
 std::int32_t hostListaRemove(CzChamada* c, CzRef* lista, std::int64_t i) {
+    confereThread("lista_remove");
     try {
         const InfoRef* info = colecao(c, lista, TipoExt::K::Lista, "lista_remove");
         if (!info || !podeMudar(c, *info, "lista_remove")) return 1;
@@ -536,6 +561,7 @@ std::int32_t hostListaRemove(CzChamada* c, CzRef* lista, std::int64_t i) {
 }
 
 std::int64_t hostDictTamanho(const CzRef* dict) {
+    confereThread("dict_tamanho");
     const auto* o = reinterpret_cast<const CzObjeto*>(dict);
     if (!o || o->gc_kind != GcKind::Dict) return -1;
     return static_cast<std::int64_t>(reinterpret_cast<const CinzaDict*>(dict)->entries.size());
@@ -549,6 +575,7 @@ bool chaveDe(CzChamada* c, const InfoRef& info, const ::CzValor* chave, Value& k
 }
 
 std::int32_t hostDictLe(CzChamada* c, const CzRef* dict, const ::CzValor* chave, ::CzValor* valor) {
+    confereThread("dict_le");
     try {
         const InfoRef* info = colecao(c, dict, TipoExt::K::Dict, "dict_le");
         Value k;
@@ -565,6 +592,7 @@ std::int32_t hostDictLe(CzChamada* c, const CzRef* dict, const ::CzValor* chave,
 }
 
 std::int32_t hostDictItem(CzChamada* c, const CzRef* dict, std::int64_t i, ::CzValor* chave, ::CzValor* valor) {
+    confereThread("dict_item");
     try {
         const InfoRef* info = colecao(c, dict, TipoExt::K::Dict, "dict_item");
         if (!info || !chave || !valor) return 1;
@@ -591,6 +619,7 @@ std::int32_t hostDictItem(CzChamada* c, const CzRef* dict, std::int64_t i, ::CzV
 }
 
 CzRef* hostDictNovo(CzChamada* c, const char* tipo) {
+    confereThread("dict_novo");
     if (!c) return nullptr;
     try {
         TipoP t = tipo ? leTipoTodo(tipo) : nullptr;
@@ -606,6 +635,7 @@ CzRef* hostDictNovo(CzChamada* c, const char* tipo) {
 }
 
 std::int32_t hostDictPoe(CzChamada* c, CzRef* dict, const ::CzValor* chave, const ::CzValor* valor) {
+    confereThread("dict_poe");
     try {
         const InfoRef* info = colecao(c, dict, TipoExt::K::Dict, "dict_poe");
         Value k, v;
@@ -625,6 +655,7 @@ std::int32_t hostDictPoe(CzChamada* c, CzRef* dict, const ::CzValor* chave, cons
 }
 
 std::int32_t hostDictRemove(CzChamada* c, CzRef* dict, const ::CzValor* chave) {
+    confereThread("dict_remove");
     try {
         const InfoRef* info = colecao(c, dict, TipoExt::K::Dict, "dict_remove");
         Value k;
@@ -650,6 +681,7 @@ void poeDado(ClassInstance& o, void* dado, void (*destroi)(void*)) {
 }
 
 std::int32_t hostObjetoInicia(CzChamada* c, CzRef* objeto, void* dado) {
+    confereThread("objeto_inicia");
     if (!c) return 1;
     if (!c->novo_objeto || reinterpret_cast<CzObjeto*>(objeto) != c->novo_objeto || c->iniciado) {
         erroTexto(c, "objeto_inicia só vale no construtor, uma vez, com o objeto novo (args[0])");
@@ -665,6 +697,7 @@ std::int32_t hostObjetoInicia(CzChamada* c, CzRef* objeto, void* dado) {
 }
 
 CzRef* hostObjetoNovo(CzChamada* c, const char* classe, void* dado) {
+    confereThread("objeto_novo");
     if (!c) return nullptr;
     try {
         const Biblioteca& b = *c->fn->bib;
@@ -689,11 +722,15 @@ CzRef* hostObjetoNovo(CzChamada* c, const char* classe, void* dado) {
 }
 
 // ABI 1.1: o dado da função desta chamada
-void* hostDado(CzChamada* c) { return c && c->fn ? c->fn->dado : nullptr; }
+void* hostDado(CzChamada* c) {
+    confereThread("dado");
+    return c && c->fn ? c->fn->dado : nullptr;
+}
 
 // ABI 1.1 (revisão bruta, item 36): as listas em lote — a lista é conferida (de quem, de que tipo,
 // se é const) uma vez, e não a cada elemento; os elementos vão num laço daqui
 std::int32_t hostListaLeVarios(CzChamada* c, const CzRef* lista, std::int64_t ini, std::int64_t n, ::CzValor* valores) {
+    confereThread("lista_le_varios");
     try {
         const InfoRef* info = colecao(c, lista, TipoExt::K::Lista, "lista_le_varios");
         if (!info || (n > 0 && !valores)) return 1;
@@ -719,6 +756,7 @@ std::int32_t hostListaLeVarios(CzChamada* c, const CzRef* lista, std::int64_t in
 }
 
 std::int32_t hostListaAcrescentaVarios(CzChamada* c, CzRef* lista, const ::CzValor* valores, std::int64_t n) {
+    confereThread("lista_acrescenta_varios");
     try {
         const InfoRef* info = colecao(c, lista, TipoExt::K::Lista, "lista_acrescenta_varios");
         if (!info || n < 0 || (n > 0 && !valores) || !podeMudar(c, *info, "lista_acrescenta_varios")) return 1;
@@ -744,6 +782,7 @@ std::int32_t hostListaAcrescentaVarios(CzChamada* c, CzRef* lista, const ::CzVal
 }
 
 void* hostObjetoDado(const CzRef* objeto) {
+    confereThread("objeto_dado");
     const auto* o = reinterpret_cast<const CzObjeto*>(objeto);
     if (!o || o->gc_kind != GcKind::Instance) return nullptr;
     const auto* x = reinterpret_cast<const ClassInstance*>(o);
@@ -796,6 +835,7 @@ void problema(const std::string& msg) { problemas().push_back(msg); }
 // que o cinza ext build grava na biblioteca
 void carrega(Biblioteca& b) {
     b.tentou = true;
+    thread_da_cinza = std::this_thread::get_id();   // a partida roda na thread da Cinza (item 24)
 #ifdef _WIN32
     const char* extensao = ".dll";
 #else

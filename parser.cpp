@@ -94,6 +94,19 @@ const Token& Parser::consume(TokenType type, const std::string& message) {
               "(new Ponto(x: 1)); numa chamada, os argumentos vão em ordem", peek());
         throw ParseError(message, peek());
     }
+    // Revisão bruta, item 31: printf("{d["a"]}") — a aspa do texto de dentro fecha o texto da
+    // interpolação, e o que sobra não é um argumento. O texto anterior terminou com uma '{' aberta:
+    // a dica é a aspa com escape
+    if (type == TokenType::RPAREN && current > 0 && previous().type == TokenType::STRING_LITERAL) {
+        const std::string& t = previous().lexeme;
+        const std::size_t abre = t.rfind('{');
+        if (abre != std::string::npos && t.find('}', abre) == std::string::npos &&
+            !(abre > 0 && t[abre - 1] == '{')) {
+            error(message + ": um texto dentro de {...} fecha o texto da interpolação — escreva as aspas "
+                  "dele com a barra: printf(\"{d[\\\"a\\\"]}\")", peek());
+            throw ParseError(message, peek());
+        }
+    }
     if (check(TokenType::OP_ASSIGN) &&
         (type == TokenType::RPAREN || type == TokenType::COMMA || type == TokenType::SEMICOLON)) {
         // (antes do ';': a atribuição encadeada, i32 b = a = 5; ou x = y = 0;)
