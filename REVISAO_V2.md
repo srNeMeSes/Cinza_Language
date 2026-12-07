@@ -3194,6 +3194,27 @@ spec 5.7 diz isso. Sem teste: exigiria uma coleção de 2³¹ elementos (~32 GB)
 Etapa 5, também: a pasta dos exemplos do livro na suíte é uma por execução (`mkdtemp`; antes, fixa
 em `cinza_livro_exemplos`, e duas suítes ao mesmo tempo apagavam os exemplos uma da outra).
 
+**A auditoria final (2026-12-07): a estabilização está fechada.** Os mesmos instrumentos da revisão,
+de novo, depois das cinco etapas (commits `fe44b4e`, `7497741`, `a4cebea`, `2825c05`, `1efb2c4`,
+`e1a1904`):
+- **o fuzzer** (`tests/fuzz/fuzz.py`, 1200 s, semente 20261207): 15.180 mutantes, 107 no diferencial
+  `-O0`×`-O2`, **0 defeitos**;
+- **as 162 sondas da revisão**, pelo `cinza` e pelo `cinzac -O2`: nenhuma queda, travamento ou erro
+  interno; os achados de antes corrigidos (o struct cíclico imprime `S{filhos: [S{filhos: [...]}]}`
+  e o `==` termina; o padrão de 100 KB vira uma mensagem curta). As 8 diferenças entre os dois
+  modos são tempos medidos (7) e o `Random.gauss` sem semente perto do limite do `f64` (1) — nenhuma
+  é um defeito;
+- **o ASan e o UBSan**: 2172/2172 no Windows (`make test-llvm-debug`) e 2172/2172 no Linux, agora
+  no CI (o job `linux-sanitizers`, item 15), sem nenhum relato;
+- **as suítes**: `make test` 2275/2275 e `make test-llvm` 2172/2172 no Windows; o CI verde nos dois
+  sistemas (GCC 15, Clang 20, Alpine estático, AlmaLinux 8 com as extensões, Windows), com a
+  gramática do VS Code.
+
+Continuam em aberto, de propósito: o item 36 completo (a representação direta das listas de
+números, só se as medidas pedirem) e as suspeitas S1 (não reproduziu) e S2 (o servidor de linguagem
+reanalisa o projeto a cada tecla: desempenho, não correção). O próximo grande passo é o livro das
+extensões em C++ (acima).
+
 ## Registro de decisões
 
 | Data | Item | Decisão | Motivo |
