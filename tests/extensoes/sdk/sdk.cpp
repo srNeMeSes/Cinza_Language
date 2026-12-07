@@ -17,6 +17,13 @@ std::string grita(std::string_view s) {
 
 int64_t soma(const std::vector<int64_t>& l) { return std::accumulate(l.begin(), l.end(), int64_t{0}); }
 
+// 0, 1, ..., n-1: uma lista grande do C++ para a Cinza (o retorno passa pelo lista_acrescenta_varios)
+std::vector<int64_t> sequencia(int32_t n) {
+    std::vector<int64_t> r(static_cast<std::size_t>(n));
+    std::iota(r.begin(), r.end(), int64_t{0});
+    return r;
+}
+
 std::vector<std::string> separa(const std::string& s, const std::string& sep) {
     std::vector<std::string> r;
     std::size_t i = 0;
@@ -93,6 +100,7 @@ CINZA_EXTENSAO(sdk, m) {
     m.funcao("hipotenusa", &hipotenusa);
     m.funcao("grita", &grita);
     m.funcao("soma", &soma);
+    m.funcao("sequencia", &sequencia);
     m.funcao("separa", &separa);
     m.funcao("frequencia", &frequencia);
     m.funcao("posicao", &posicao);

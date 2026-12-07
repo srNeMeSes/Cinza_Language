@@ -3,6 +3,10 @@
 Os termos da linguagem e do livro, em ordem alfabética, com o capítulo onde aparecem com mais
 detalhe.
 
+**ABI das extensões.** A fronteira em C entre a runtime da Cinza e uma extensão
+(`cinza/extensao.h`): a função `cz_extensao_1`, a descrição das funções e classes, o host e o
+`CzValor`. O SDK em C++ é escrito em cima dela. (Capítulo 28.)
+
 **Alargamento.** A passagem automática de um número para um tipo maior da mesma família, onde nada
 se perde: um `i32` vale onde se espera um `i64`, um `f32` onde se espera um `f64`. O contrário pede
 `cast`. (Capítulo 2.)

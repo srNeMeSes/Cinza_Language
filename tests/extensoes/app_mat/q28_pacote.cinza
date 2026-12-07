@@ -1,0 +1,13 @@
+// Capítulo 28 do livro: o framework mat usado de outro projeto (requer ../mat nativo) — os dois
+// módulos pelo nome do pacote, e o nome qualificado do tipo da extern class
+import mat.nucleo;
+import mat.algebra;
+
+fn main() {
+  nucleo.Matriz a = algebra.de_linhas([[2.ff, 0.ff], [0.ff, 3.ff]]);
+  print(algebra.mostra(algebra.potencia(a, 3)));
+  print(type(a));
+}
+// expect: [8 0]
+// expect: [0 27]
+// expect: mat.nucleo.Matriz

@@ -220,6 +220,16 @@ versão roda sozinha: o leitor pode pular para qualquer capítulo.
   inteiro, com módulos, classes, interfaces, genéricos, opcionais, erros, JSON em arquivo e datas,
   comentado parte por parte; como estendê-lo. O código em `livro/exemplos/tarefas_final/` (o
   `tarefas/` é o do capítulo 18), rodado pela suíte.
+- [x] **27. Extensões em C++** (2026-12-04) — quando escrever uma; `cinza ext init` e `ext build`; o
+  contrato; o SDK; usar e entregar. *Spec: 4.12, 7.1.*
+- [x] **28. Bibliotecas e frameworks em C++** (2026-12-07, o "grande próximo passo" pedido pelo autor
+  em 2026-12-06) — o caminho de uma chamada (a compilação, a entrega, a partida e a conferência do
+  contrato, o `CzValor`); a ABI em C sem o SDK e o que o SDK faz; a posse e a vida dos valores, os
+  objetos e as threads; o custo da fronteira, medido, e as três regras de desenho; o framework em
+  duas camadas (o núcleo em C++, a API em Cinza; a interface cumprida pela `extern class`); uma
+  biblioteca de terceiros com as dependências (`CINZA_CXXFLAGS`, a pasta `nativo/`, o
+  `--empacotar`); os limites, com honestidade (sem callbacks, o que atravessa, sem sobrecarga de
+  operadores, e o PyTorch). *Spec: 4.12; extensoes/DESENHO.md.*
 
 ### Apêndices
 
@@ -313,5 +323,6 @@ a seção 15.5 o mostra, e o valor que ninguém altera nasce no const. Mensagens
 | 2026-12-02 | O prefácio (`00-prefacio.md`): o que é a Cinza e o que a distingue, para quem é o livro, as partes, o `tarefas` que atravessa os capítulos, como ler os exemplos (os blocos saida e erro, com dois exemplos que a suíte roda), os três quadros (Por quê?, Vindo de outra linguagem, Cuidado), o fim de cada capítulo, o livro e a spec, a versão 0.6. No sumário do README, antes da Parte I; no PDF, a primeira página depois do sumário, no lugar da apresentação do README, que ele repetia. |
 | 2026-12-03 | A prévia 0.9.0 (Q8), no livro: a versão 0.9 (prefácio, README, capítulo 1, os `czm.mod` mostrados e os de exemplo); o retorno `-> const T` no 15.4 (subseção nova, com o objetivo, o resumo, a tabela de outras linguagens e o glossário); no 22, o erro do `Json` apontando o programa, com as linhas da biblioteca no stack trace; no 23, os campos do `strftime` recusados, com um exemplo de erro; no 24 e nas soluções, o executável de pouco mais de 1 MB e a opção `--depuracao`. |
 | 2026-12-03 | O backend único (Q13, `REVISAO_V2.md`): a CVM saiu. O capítulo 24 reescrito como "O compilador" (o caminho até o executável, o `cinza` com o cache, comparar sem e com o `-O2`, a CIR no lugar do bytecode, os tempos medidos de novo); o capítulo 1, o prefácio, o README, os apêndices F e G e as menções aos "dois compiladores" acompanham. A suíte roda o livro pelo `cinza` (em `-O0`) e pelo `cinzac -O2`. |
+| 2026-12-07 | O capítulo 28, "Bibliotecas e frameworks em C++" (o próximo grande passo depois da revisão bruta, pedido pelo autor em 2026-12-06), com 4 exercícios e as soluções. O programa do capítulo é o framework `mat` (o núcleo em C++, a camada em Cinza), que roda na suíte em `tests/extensoes/mat` e `app_mat` (o mesmo código do livro); os exemplos de C e de C++ do capítulo foram compilados e rodados antes de entrar. **Bug achado e corrigido** ao medir para a seção 28.4 (item 38 do REVISAO): uma lista do C++ para a Cinza era quadrática (a reserva exata a cada bloco do lote) — 1 milhão de `f64`, 806 → 26 ms; teste `extensoes/app_sdk/rb_lista_grande_volta`. A Parte V vai do 24 ao 28; o glossário ganhou "ABI das extensões"; o README do livro cobre a 0.10. |
 | 2026-12-04 | O capítulo 27, "Extensões em C++" (Q15, fase 4): quando escrever uma extensão, o `cinza ext init` e o `cinza ext build`, o contrato (`extern fn`, `extern class`), o SDK em C++ (a tabela dos tipos, as coleções sem copiar, os erros, as classes), o `requer ... nativo` e a entrega; o programa do capítulo é a extensão `estat`. Os exemplos que dependem de uma extensão compilada são ilustrativos (a suíte não compila C++ a partir do livro: a extensão de teste do SDK fica em `tests/extensoes/sdk`); o erro de uma `extern fn` fora de um projeto nativo roda na suíte. A Parte V passa a ir do 24 ao 27; o glossário ganhou "Extensão" e "`extern`". |
 | 2026-11-25 | Revisão externa do plano: entram a regra editorial do porquê, objetivos e pré-requisitos por capítulo, o mapa do sistema de tipos (cap. 2), o caminho da compilação e o diagnóstico (cap. 24), C++ e C# no apêndice F. |

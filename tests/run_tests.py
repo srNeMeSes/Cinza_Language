@@ -1566,6 +1566,17 @@ CZ_EXPORTA const CzExtensao* cz_extensao_1(const CzHost* host) { H = host; retur
             if p.returncode != 0:
                 return [("extensoes/compilar sdk" + ext, False,
                          f"{' '.join(cmd)}: {p.stderr.decode('utf-8', 'replace').strip()[:1500]}")]
+            # o programa do capítulo 28 do livro: o framework mat (o núcleo em C++ pelo SDK, a camada
+            # em Cinza), compilado com as mesmas opções; os testes em mat/ e app_mat/
+            cmd_mat = [x if x != str(destino / "sdk" / "sdk.cpp") else str(destino / "mat" / "mat.cpp") for x in cmd]
+            cmd_mat[cmd_mat.index("-o") + 1] = str(destino / "mat" / "nativo" / ("mat" + ext))
+            (destino / "mat" / "nativo").mkdir(parents=True, exist_ok=True)
+            p = subprocess.run(cmd_mat, capture_output=True)
+            if p.returncode != 0 and os.name != "nt":
+                p = subprocess.run([x for x in cmd_mat if x not in ("-static-libstdc++", "-static-libgcc")],
+                                   capture_output=True)
+            if p.returncode != 0:
+                return [("extensoes/compilar mat" + ext, False, p.stderr.decode("utf-8", "replace")[:800])]
             # ABI 1.1 (revisão bruta, item 35): uma extensão pelo SDK com mais de 1024 funções (antes, a
             # tabela fixa de trampolins recusava o registro: "mais de 1024 funções")
             muitas, n_muitas = destino / "muitas", 1100
@@ -1598,6 +1609,8 @@ CZ_EXPORTA const CzExtensao* cz_extensao_1(const CzHost* host) { H = host; retur
         else:
             r.append(("extensoes/sdk pulado: sem compilador de C++ (c++, g++ ou clang++; ou CINZA_CXX)", True, ""))
             shutil.rmtree(destino / "app_sdk", ignore_errors=True)
+            shutil.rmtree(destino / "mat", ignore_errors=True)
+            shutil.rmtree(destino / "app_mat", ignore_errors=True)
         # cinza ext init + ext build + rodar o teste gerado (o fluxo de quem escreve uma extensão)
         if cxx and not CINZAC:
             amb = dict(os.environ, CINZA_CXX=cxx)

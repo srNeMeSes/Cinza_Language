@@ -1,0 +1,66 @@
+// A camada em Cinza do framework: o que se escreve bem em Cinza fica em Cinza — com as garantias
+// da linguagem —, e o trabalho pesado vai numa chamada só ao núcleo
+module algebra;
+
+import nucleo;
+import Strings;
+
+// Uma matriz a partir das linhas: confere que todas têm o mesmo tamanho e manda os números ao C++
+// de uma vez (uma chamada, não uma por número)
+pub fn de_linhas(list<list<f64>> linhas) -> nucleo.Matriz {
+  if (linhas.size() == 0) {
+    throw nucleo.DimensaoErrada("uma matriz tem ao menos uma linha");
+  }
+  i32 colunas = linhas[0].size();
+  list<f64> todos;
+  for (list<f64> l in linhas) {
+    if (l.size() != colunas) {
+      throw nucleo.DimensaoErrada("todas as linhas precisam ter " + colunas + " números");
+    }
+    for (f64 x in l) {
+      todos.add(x);
+    }
+  }
+  nucleo.Matriz m = new nucleo.Matriz(linhas.size(), colunas);
+  m.preenche(todos);
+  return m;
+}
+
+// m elevada a k, por quadrados sucessivos: o algoritmo em Cinza, as multiplicações no C++
+pub fn potencia(nucleo.Matriz m, i32 k) -> nucleo.Matriz {
+  if (m.linhas() != m.colunas()) {
+    throw nucleo.DimensaoErrada("só uma matriz quadrada tem potência");
+  }
+  nucleo.Matriz r = nucleo.identidade(m.linhas());
+  nucleo.Matriz base = m;
+  i32 e = k;
+  while (e > 0) {
+    if (e % 2 == 1) {
+      r = r.multiplica(base);
+    }
+    base = base.multiplica(base);
+    e = e / 2;
+  }
+  return r;
+}
+
+// O texto da matriz, uma linha por linha
+pub fn mostra(nucleo.Matriz m) -> string {
+  list<f64> v = m.valores();
+  string s = "";
+  i32 i = 0;
+  while (i < m.linhas()) {
+    list<string> linha;
+    i32 j = 0;
+    while (j < m.colunas()) {
+      linha.add("" + v[i * m.colunas() + j]);
+      j += 1;
+    }
+    s += "[" + Strings.join(linha, " ") + "]";
+    if (i + 1 < m.linhas()) {
+      s += "\n";
+    }
+    i += 1;
+  }
+  return s;
+}

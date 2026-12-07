@@ -6,6 +6,7 @@ pub error Negativo;
 pub extern fn hipotenusa(f64 a, f64 b) -> f64;
 pub extern fn grita(string s) -> string;
 pub extern fn soma(const list<i64> l) -> i64;
+pub extern fn sequencia(i32 n) -> list<i64>;
 pub extern fn separa(string s, string sep) -> list<string>;
 pub extern fn frequencia(const list<string> ps) -> dict<string, i32>;
 pub extern fn posicao(const list<string> l, string x) -> i32?;

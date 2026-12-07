@@ -1,0 +1,12 @@
+// Uma lista grande do C++ para a Cinza (o retorno de um std::vector, que o SDK grava em blocos de
+// 4096). A runtime reservava o tamanho exato a cada bloco e movia a lista inteira de novo:
+// quadrático — 1 milhão levava 806 ms, e 8 milhões passariam do limite do teste (achado ao medir
+// para o capítulo 28 do livro). Agora cresce como o push_back
+import sdk;
+fn main() {
+  list<i64> l = sdk.sequencia(8000000);
+  print(l.size(), l[0], l[4095], l[4096], l[7999999]);
+  print(sdk.soma(l));
+}
+// expect: 8000000 0 4095 4096 7999999
+// expect: 31999996000000

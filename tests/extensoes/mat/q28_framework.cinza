@@ -1,0 +1,43 @@
+// O programa do capítulo 28 do livro (o framework mat): o núcleo em C++ (mat.cpp, o contrato
+// nucleo.cinza) e a camada em Cinza (algebra.cinza). Os erros DimensaoErrada vêm dos dois lados: o
+// da camada em Cinza (de_linhas) e o do C++ (multiplica, o índice fora da matriz)
+import nucleo;
+import algebra;
+
+fn main() {
+  nucleo.Matriz f = algebra.de_linhas([[1.ff, 1.ff], [1.ff, 0.ff]]);
+  print(algebra.mostra(algebra.potencia(f, 10)));
+  print(algebra.mostra(f.transposta()));
+  try {
+    algebra.de_linhas([[1.ff, 2.ff], [3.ff]]);
+  } except (nucleo.DimensaoErrada e) {
+    print("erro:", e.message);
+  }
+  try {
+    f.multiplica(new nucleo.Matriz(3, 1));
+  } except (nucleo.DimensaoErrada e) {
+    print("erro:", e.message);
+  }
+  try {
+    print(f.get(2, 0));
+  } except (nucleo.DimensaoErrada e) {
+    print("erro:", e.message);
+  }
+  nucleo.Matriz grande = new nucleo.Matriz(1000, 1000);
+  list<f64> uns;
+  i32 i = 0;
+  while (i < 1000000) {
+    uns.add(1.ff);
+    i += 1;
+  }
+  grande.preenche(uns);
+  print(grande.valores().size(), grande.multiplica(nucleo.identidade(1000)).get(999, 999));
+}
+// expect: [89 55]
+// expect: [55 34]
+// expect: [1 1]
+// expect: [1 0]
+// expect: erro: todas as linhas precisam ter 2 números
+// expect: erro: 2x2 vezes 3x1
+// expect: erro: (2, 0) fora de 2x2
+// expect: 1000000 1

@@ -3153,6 +3153,13 @@ Baixo
   funções, ~34 ms de partida (26 ms com 100 funções). Nota honesta: a primeira execução de uma DLL
   recém-criada passa de 400 ms no Windows (o antivírus a examina), então o "960 ms" de antes também
   incluía esse custo; a parte quadrática era real pela leitura do código, mas o número não a isola.
+- [x] 38. (Achado ao medir para o capítulo 28 do livro, 2026-12-07.) Uma lista grande do C++ para a
+  Cinza era **quadrática**: o `lista_acrescenta_varios` (ABI 1.1, item 36) reservava o tamanho exato
+  da lista a cada bloco de 4096 que o SDK grava, e cada bloco realocava e movia a lista inteira.
+  Medido: 1 milhão de `f64` devolvidos por um `std::vector`, 806 ms (11 ms no sentido contrário). A
+  bateria de estresse mediu só o sentido da Cinza para o C++. **Feito:** o crescimento geométrico,
+  como o do `push_back` — 806 → 26 ms. Teste: `tests/extensoes/app_sdk/rb_lista_grande_volta.cinza`
+  (8 milhões, que passariam do limite do teste com o defeito; a `sdk.sequencia` nova).
 
 **A bateria de estresse — os números de antes (2026-12-07, Windows, -O2):** 10 mil funções pela ABI
 em C: funciona, partida de 960 ms (o item 37); 1100 funções pelo SDK: recusada ("mais de 1024", o
@@ -3182,7 +3189,12 @@ com a conexão inteira explicada: o contrato `.cinza` com `extern fn` e `extern 
 (a conferência do contrato); Windows e Linux (a glibc 2.28); a segurança e os limites (sem funções
 como valor, sem threads na runtime, 1024 funções por extensão) — e como montar um framework (várias
 classes, um pacote com módulos em Cinza por cima da extensão). O capítulo 27 (`livro/27-extensoes.md`)
-é o ponto de partida, e o `extensoes/DESENHO.md` é a fonte técnica.
+é o ponto de partida, e o `extensoes/DESENHO.md` é a fonte técnica. **Feito (2026-12-07):** o capítulo 28,
+`livro/28-bibliotecas-em-cpp.md` ("Bibliotecas e frameworks em C++"), com as soluções — o caminho de
+uma chamada, a ABI em C sem o SDK, a posse e a vida dos valores, o custo da fronteira medido, o
+framework em duas camadas, as dependências de terceiros e os limites (o 1024 já não existe: a ABI
+1.1). O programa do capítulo, o framework `mat`, roda na suíte (`tests/extensoes/mat`, `app_mat`).
+Ao medir para ele, achado e corrigido o item 38.
 
 Suspeitas: S1, uma execução presa >120 s na corrida do cache (não reproduziu); S2, o servidor de
 linguagem reanalisa o projeto inteiro a cada tecla; S3, `size()` acima de 2³¹ convertido para `i32`

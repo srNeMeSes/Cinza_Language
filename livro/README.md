@@ -1,7 +1,7 @@
 # A linguagem Cinza
 
 Um livro para quem já programa e quer aprender a Cinza a fundo: a linguagem, a biblioteca, os
-o compilador e o porquê de cada decisão. Cobre a versão 0.9 da linguagem.
+o compilador e o porquê de cada decisão. Cobre a versão 0.10 da linguagem.
 
 Todo programa com saída mostrada neste livro roda na suíte de testes do compilador, sem e com o
 otimizador: se a linguagem mudar e um exemplo deixar de valer, a suíte acusa. A regra exata de cada assunto está na [especificação](../spec/README.md); o
@@ -52,6 +52,7 @@ livro ensina, a spec define.
 25. [Ferramentas e hábitos](25-ferramentas.md)
 26. [Projeto final: o `tarefas` completo](26-projeto-final.md)
 27. [Extensões em C++](27-extensoes.md)
+28. [Bibliotecas e frameworks em C++](28-bibliotecas-em-cpp.md)
 
 **Apêndices**
 

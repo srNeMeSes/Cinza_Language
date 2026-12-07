@@ -6,6 +6,7 @@
 #include "../plataforma.h"
 #include "../runtime_error.h"
 #include "../versao.h"
+#include <algorithm>
 #include <cctype>
 #include <cstddef>   // offsetof (ABI 1.1)
 #include <cmath>
@@ -772,7 +773,12 @@ std::int32_t hostListaAcrescentaVarios(CzChamada* c, CzRef* lista, const ::CzVal
             novos.push_back(std::move(v));
         }
         auto& els = reinterpret_cast<CinzaList*>(lista)->elements;
-        els.reserve(els.size() + novos.size());
+        // o crescimento geométrico, como o do push_back: a reserva do tamanho exato a cada bloco
+        // realocava e movia a lista inteira a cada 4096 elementos (o SDK devolve um std::vector em
+        // blocos) — quadrático: 1 milhão de f64 do C++ para a Cinza levava 806 ms (11 ms no outro
+        // sentido). Achado ao medir para o capítulo 28 do livro
+        if (els.capacity() < els.size() + novos.size())
+            els.reserve(std::max(els.size() + novos.size(), els.capacity() * 2));
         for (auto& v : novos) els.push_back(std::move(v));
         return 0;
     } catch (...) {

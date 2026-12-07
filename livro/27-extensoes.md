@@ -298,9 +298,9 @@ fn main() {
 
 **Entregar o programa.** O `cinzac` copia a pasta da extensão para `geo.nativo/`, ao lado do
 executável, e o programa a procura só ali: o `.exe` e a pasta `geo.nativo/` vão juntos. Compilar de
-novo copia só o que mudou, então uma extensão grande não custa a cada compilação. No Linux, um programa com extensão é ligado à glibc
-do sistema (a 2.28 ou mais nova), em vez de estático: roda nas distribuições dos últimos anos, mas
-não num Alpine.
+novo copia só o que mudou, então uma extensão grande não custa a cada compilação. No Linux, um
+programa com extensão é ligado à glibc do sistema (a 2.28 ou mais nova), em vez de estático: roda
+nas distribuições dos últimos anos, mas não num Alpine.
 
 ## Programa do capítulo: estatísticas em C++
 
@@ -425,3 +425,6 @@ As soluções estão em [`solucoes/27-extensoes.md`](solucoes/27-extensoes.md).
 - O `ExtensionError`: [7.1](../spec/07-erros.md)
 - A gramática de `extern fn` e `extern class`: [2.1](../spec/02-gramatica.md)
 - O desenho completo (a ABI, a distribuição): [`extensoes/DESENHO.md`](../extensoes/DESENHO.md)
+
+O capítulo 28 vai por baixo do SDK — o caminho de uma chamada, a ABI em C, a posse dos valores — e
+mostra como desenhar uma biblioteca grande ou um framework.
