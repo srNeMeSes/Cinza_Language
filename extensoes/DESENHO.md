@@ -363,8 +363,8 @@ Um erro na partida termina o programa com código 1, antes de ele fazer qualquer
 - **Runtime** (`llvm/extensoes.cpp`, na libcinzart): o carregador, o `CzHost`, as conversões, o
   `ExtensionError`; na fase 3, os objetos extern (um `GcKind` novo, sem rastreio).
 - **LSP e formatador**: leem o contrato como qualquer arquivo; nada é carregado.
-- **`cinza`** (o cache): a entrada do cache guarda também as bibliotecas (cópias), e o manifesto
-  as inclui pelo hash — trocar a `.dll` invalida a entrada.
+- **`cinza`** (o cache): a entrada do cache recebe a pasta de cada extensão por um link (seção
+  6.5), e o manifesto a inclui pela impressão — trocar qualquer arquivo da pasta invalida a entrada.
 
 ## 6. Distribuição
 
@@ -372,9 +372,9 @@ Um erro na partida termina o programa com código 1, antes de ele fazer qualquer
 
 - A extensão é uma DLL (`geo.dll`) que exporta só `cz_extensao_1`.
 - O executável continua estático (a runtime, a libc++ e o CRT do MinGW dentro) e carrega a DLL com
-  `LoadLibraryExW` pelo caminho completo (seção 6.3). As dependências da própria DLL ficam ao lado
-  dela (`LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR`); o `PATH` não é usado (evita carregar uma DLL
-  plantada).
+  `LoadLibraryExW` pelo caminho completo (seção 6.3). As dependências da própria DLL ficam na pasta
+  dela (`LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR`, seção 6.5); o `PATH` não é usado (evita carregar uma
+  DLL plantada).
 - Qualquer compilador que gere uma DLL x64 com a convenção de chamada padrão serve: a fronteira é
   só C. A biblioteca do C++ da extensão fica **dentro** da DLL (`/MT` no MSVC; `-static` no
   MinGW), para não depender de uma DLL de runtime instalada.
@@ -415,10 +415,11 @@ não carrega `.so`**. A proposta:
 
 ### 6.3 Onde o programa acha a biblioteca
 
-- **`cinzac prog.cinza -o prog`** grava, ao lado do executável, uma cópia de cada biblioteca que o
-  programa usa (`geo.dll`). O programa procura **só na própria pasta**: o executável e as
-  bibliotecas dele são entregues juntos. Ausente, o erro de partida diz o nome e a pasta.
-- **`cinza prog.cinza`**: a entrada do cache recebe as cópias junto do executável (seção 5).
+- **`cinzac prog.cinza -o prog`** grava, ao lado do executável, a pasta de cada extensão que o
+  programa usa (`geo.nativo/`, com `geo.dll` e o que mais ela trouxer; seção 6.5). O programa
+  procura **só ali**: o executável e as extensões dele são entregues juntos. Ausente, o erro de
+  partida diz o nome e o caminho.
+- **`cinza prog.cinza`**: a entrada do cache recebe a pasta de cada extensão por um link (seção 6.5).
 - Não há variável de ambiente para outros caminhos na versão 1 (um caminho a mais é um lugar a
   mais para carregar a biblioteca errada).
 
@@ -431,6 +432,62 @@ não carrega `.so`**. A proposta:
 
 O SDK exige C++17 (o `std::string_view` e o `std::optional`). A matriz é conferida no CI pela
 extensão de teste (seção 10).
+
+### 6.5 A extensão é uma pasta (revisão bruta, item 9; 2026-12-07)
+
+Uma extensão que liga uma biblioteca de terceiros (o libtorch, centenas de MB em dezenas de
+arquivos) precisa levar as dependências junto. Antes, a extensão era um arquivo só, em todo o
+caminho: o `ext build`, o release, o cache, a cópia ao lado do executável. Agora:
+
+- **A pasta.** A extensão é a pasta `nativo/` do projeto inteira: a biblioteca `nativo/<nome>.dll`
+  (ou `.so`), que o `ext build` compila, e o que o autor puser junto (as dependências, arquivos de
+  dados). O formato de um arquivo só saiu.
+- **Ao lado do executável.** O `cinzac -o` a entrega em `<nome>.nativo/`, na pasta do executável, e a
+  runtime carrega `<nome>.nativo/<nome>.dll`. A cópia é sincronizada: um arquivo só é copiado se
+  mudou (o tamanho e o instante da última modificação; a cópia leva o instante da origem), e o que
+  sobrou de uma cópia anterior sai — uma pasta de GB não é copiada a cada compilação. Uma saída
+  dentro da própria pasta da extensão é recusada (a cópia entraria nela mesma).
+- **No cache do `cinza`.** A entrada recebe um **link** para a pasta (uma junção no Windows, que não
+  exige administrador nem o modo de desenvolvedor; um link simbólico no POSIX), não uma cópia por
+  programa; sem link possível (uma pasta de rede), a cópia. A limpeza do cache apaga o link, nunca
+  o alvo (`apagaArvore`). O manifesto inclui a **impressão** da pasta (`pasta-<hex>`: o caminho, o
+  tamanho e o instante de cada arquivo) — trocar, acrescentar ou tirar um arquivo compila de novo.
+  A impressão não lê o conteúdo: ela é conferida a cada execução, numa pasta que pode ter GB.
+- **As dependências.** No **Windows**, na raiz da pasta: o `LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR` vale
+  durante toda a carga, então as dependências das dependências também são procuradas ali. No
+  **Linux**, o `ext build` liga a extensão com `-Wl,-rpath,$ORIGIN -Wl,--disable-new-dtags`: o
+  `RPATH` antigo, e não o `RUNPATH`, porque o `RUNPATH` vale só para as dependências diretas da
+  biblioteca que o tem, e o `RPATH` vale para a cadeia (o teste `extensoes/pasta` liga uma
+  dependência do meio sem `RPATH`, que acha a dela pelo da extensão). Uma biblioteca de terceiros
+  com outro caminho gravado aparece no teste de carga do `--empacotar`.
+- **O pacote do release:** `<nome>-<versão>-<plataforma>.tar.gz`, com o conteúdo da pasta na raiz do
+  arquivo. `cinza ext build --empacotar <versão>` o cria em `dist/` (pelo `tar` do sistema, com
+  `-h`: um link vira o arquivo apontado), confere-o como o `get` vai conferi-lo, extrai-o numa pasta
+  temporária e carrega a biblioteca dali num processo à parte (um carregador mínimo, compilado na
+  hora pelo mesmo compilador): uma dependência que ficou fora da pasta falha no computador do
+  autor. O `.tar.gz`, e não o `.zip`: o `tar` vem no Windows 10 ou mais novo (o bsdtar) e em todo
+  Linux, e os dois o leem; o `cinza get` já depende do `git` e do `curl` do sistema.
+- **A extração no `cinza get`**, pelo `tar` do sistema, com duas barreiras. Antes de extrair, a lista
+  das entradas (`tar -tzf` e `tar -tvzf`): só arquivos e pastas comuns (um link simbólico, um link
+  físico ou um arquivo especial recusa o pacote inteiro); cada nome relativo, sem `..` nem trecho
+  vazio, só em ASCII visível, sem `\ : * ? " < > |`, sem trecho terminado em ponto ou espaço, sem
+  nome de dispositivo do Windows (`CON`, `NUL`, `COM1`...); sem dois nomes iguais, nem só pela caixa.
+  Depois de extrair numa pasta de trabalho, de novo no disco: nada que não seja arquivo ou pasta
+  comum. Só então a pasta vai para o lugar (pelo `rename`), e a biblioteca precisa estar na raiz.
+  O `tar` roda dentro da pasta de trabalho, com nomes relativos: o do Windows só abre caminhos na
+  página de código ANSI, e a pasta do usuário pode ter outros caracteres (por isso também os
+  nomes das entradas ficam no ASCII). A extração interna (um descompressor dentro do `cinza`)
+  ficou de fora por ora; se um sistema sem `tar` aparecer, ela entra sem mudar o formato.
+- **O hash e o selo.** O `czm.lock` guarda o hash do `.tar.gz`. Depois de instalar, o `get` grava ao
+  lado da pasta um selo (`<pasta>.selo`): de onde ela veio (o hash, ou `fonte`) e a impressão dela.
+  A compilação confere o selo contra o lock e a impressão contra a pasta: uma pasta modificada
+  depois do `get` (ou de outro pacote) é `ImportError`, com a sugestão de rodar `cinza get`. A
+  conferência é pelo tamanho e pelo instante, não pelo conteúdo: ela pega a corrupção e a edição
+  comum, não um adulterador que preserve os dois — o hash do conteúdo é conferido no download, que
+  é onde o pacote vem de fora.
+- **Uma limitação do Windows, documentada:** duas extensões no mesmo programa que trazem DLLs com o
+  mesmo nome em versões diferentes não convivem — o carregador do Windows usa a que já está na
+  memória. (No Linux, o `RTLD_LOCAL` não isola as dependências pelo nome também: o mesmo cuidado.)
 
 ## 7. Pacotes e consentimento
 
@@ -446,9 +503,10 @@ nativo geo            // a biblioteca geo.dll / geo.so implementa os extern dest
 
 **[decidido]** Como a biblioteca chega a quem usa o pacote: as duas formas, os binários primeiro.
 
-1. **Binários pré-compilados no release do pacote** (`geo-1.2.0-windows-x64.zip`,
-   `geo-1.2.0-linux-x64.zip`, cada um com a biblioteca): o `cinza get` baixa o da plataforma e
-   grava o hash no `czm.lock`. Quem usa não precisa de compilador. É o caminho principal.
+1. **Binários pré-compilados no release do pacote** (`geo-v1.2.0-windows-x64.tar.gz`,
+   `geo-v1.2.0-linux-x64.tar.gz`, cada um com a pasta da extensão, seção 6.5): o `cinza get` baixa
+   o da plataforma, confere as entradas, extrai e grava o hash no `czm.lock`. Quem usa não precisa
+   de compilador. É o caminho principal.
 2. **Compilar a fonte** com o compilador do sistema (`cinza ext build`, fase 5): por uma receita
    simples no próprio pacote (as fontes e as opções) ou pelo CMake, se o pacote tiver um. É o
    caminho do autor durante o desenvolvimento, e o de quem usa uma plataforma sem binário
@@ -494,6 +552,8 @@ requer ../geo nativo
   garantias de memória da linguagem**. Por isso a marca `nativo` (seção 7.2): não é uma sandbox, é
   a confiança escrita no projeto.
 - O hash do `czm.lock` garante que o binário é o mesmo que se travou, não que ele é confiável.
+- O pacote do release é conferido antes de extraído (seção 6.5): nenhuma entrada sai da pasta, e
+  nenhum link é criado — o `get` não grava fora do cache, mesmo com um pacote malicioso.
 - O carregamento só pelo caminho completo, na pasta do programa (seção 6.3), fecha a porta a uma
   biblioteca plantada no `PATH` ou na pasta atual.
 
@@ -506,6 +566,12 @@ requer ../geo nativo
   recusado, os objetos (o `destroi` chamado uma vez, também no fim do programa; o
   `CINZA_VAZAMENTOS=1` sem nada sobrando).
 - O cache do `cinza`: trocar a biblioteca invalida a entrada.
+- A pasta (seção 6.5, `extensoes/pasta` no `run_tests.py`): uma extensão com uma cadeia de duas
+  dependências roda pelo cache (por link) e pelo `cinzac -o`; a cópia leva só o que mudou e tira as
+  sobras; a saída dentro da pasta é recusada; o `--empacotar` confere e carrega, e acusa uma
+  dependência que falta. Os pacotes maliciosos (`..`, caminho absoluto, link simbólico, link
+  físico, arquivo especial, nome de dispositivo, nomes iguais pela caixa, sem a biblioteca) são
+  recusados pelo `get`, sem gravar nada fora.
 - A matriz de compiladores (seção 6.4) no CI; o Linux com a glibc mínima rodando num contêiner com
   ela.
 - A partir do congelamento (seção 8), os binários antigos da ABI 1.

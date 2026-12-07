@@ -81,8 +81,9 @@ std::string identidade(const std::string& cinzac, const std::string& arquivo) {
     return s.str();
 }
 
-// O manifesto confere: cada arquivo lido tem ainda o mesmo conteúdo, e cada um que a compilação
-// procurou e não achou (a linha com '-') continua não existindo
+// O manifesto confere: cada arquivo lido tem ainda o mesmo conteúdo, cada um que a compilação
+// procurou e não achou (a linha com '-') continua não existindo, e a pasta de cada extensão (a
+// linha "pasta-<hex>", revisão bruta, item 9) tem a mesma impressão
 bool manifestoConfere(const fs::path& manifesto) {
     std::string texto;
     if (!leTudo(manifesto, texto)) return false;
@@ -95,6 +96,11 @@ bool manifestoConfere(const fs::path& manifesto) {
         std::error_code ec;
         if (l.compare(0, tab, "-") == 0) {
             if (fs::exists(caminho, ec) || ec) return false;
+            continue;
+        }
+        if (l.compare(0, 6, "pasta-") == 0) {
+            if (pacotes::impressaoDaPasta(textoCaminho(caminho)) != l.substr(0, tab)) return false;
+            algum = true;
             continue;
         }
         std::string conteudo;
@@ -169,8 +175,10 @@ int rodaPrograma(const std::string& arquivo, const std::vector<std::string>& arg
                 return 1;
             }
             const fs::path novo = temp / (std::string("programa") + EXE);
+            // as extensões por link (revisão bruta, item 9): a pasta de uma extensão pode ter GB, e
+            // cada programa do cache teria uma cópia dela
             const int r = executaProcesso({cinzac, arquivo, "-o", textoCaminho(novo), "--manifesto",
-                                           textoCaminho(temp / "manifesto")});
+                                           textoCaminho(temp / "manifesto"), "--extensoes-por-link"});
             if (r != 0) {   // o erro de compilação já foi mostrado pelo cinzac
                 apagaArvore(temp, ec);
                 if (r < 0) {

@@ -440,10 +440,11 @@ long ModuleLoader::visit(const std::string& path, const std::string& display,
             registraBiblioteca(ext, pr.raiz);
             continue;
         }
-        // Q15, fase 5: num pacote git, a biblioteca que o cinza get preparou (do release, conferida
-        // pelo hash do czm.lock; ou compilada da fonte), na pasta nativa do cache
-        const std::string arq = textoCaminho(caminhoUtf8(pacotes::pastaNativaNoCache(pr.origem, pr.versao)) /
-                                             (ext + extensaoDaBiblioteca()));
+        // Q15, fase 5: num pacote git, a extensão que o cinza get preparou (o pacote do release,
+        // conferido pelo hash do czm.lock; ou a fonte compilada), na pasta nativa do cache. Revisão
+        // bruta, item 9: a pasta confere com o selo que o get gravou (de onde veio e a impressão dela)
+        const std::string pasta = pacotes::pastaNativaNoCache(pr.origem, pr.versao);
+        const std::string arq = textoCaminho(caminhoUtf8(pasta) / (ext + extensaoDaBiblioteca()));
         std::vector<pacotes::TravadoNativo> nat;
         std::string erro_lock;
         int linha_lock = 0;
@@ -455,8 +456,9 @@ long ModuleLoader::visit(const std::string& path, const std::string& display,
         const std::string falta =
             !t ? "o czm.lock não tem a biblioteca dela para " + plataformaDaBiblioteca()
             : !fs::is_regular_file(caminhoUtf8(arq), ec_arq) ? "a biblioteca não está no cache (" + arq + ")"
-            : t->modo == "binario" && pacotes::hashDoArquivo(arq) != t->hash
-                ? "a biblioteca no cache (" + arq + ") não confere com o hash do czm.lock"
+            : !pacotes::seloConfere(pasta, t->modo == "fonte" ? "fonte" : t->hash)
+                ? "a pasta dela no cache (" + pasta + ") não confere com o czm.lock (foi modificada depois do "
+                  "cinza get, ou veio de outro pacote)"
                 : "";
         if (!falta.empty()) {
             diagnostics().report("ImportError",
@@ -465,7 +467,7 @@ long ModuleLoader::visit(const std::string& path, const std::string& display,
                                  s->token.loc());
             return -1;
         }
-        registraBiblioteca(ext, pr.raiz, arq);
+        registraBiblioteca(ext, pr.raiz, pasta);
     }
 
     // Imports, em profundidade
@@ -595,15 +597,11 @@ std::vector<BibliotecaNativa>& bibliotecasNativas() {
     return v;
 }
 
-void registraBiblioteca(const std::string& nome, const std::string& raiz, const std::string& arquivo) {
+void registraBiblioteca(const std::string& nome, const std::string& raiz, const std::string& pasta) {
     for (const auto& b : bibliotecasNativas())
         if (b.nome == nome) return;
-    if (!arquivo.empty()) {
-        bibliotecasNativas().push_back({nome, arquivo});
-        return;
-    }
-    const fs::path a = caminhoUtf8(raiz.empty() ? "." : raiz) / "nativo" / (nome + extensaoDaBiblioteca());
-    bibliotecasNativas().push_back({nome, textoCaminho(a)});
+    const fs::path p = pasta.empty() ? caminhoUtf8(raiz.empty() ? "." : raiz) / "nativo" : caminhoUtf8(pasta);
+    bibliotecasNativas().push_back({nome, textoCaminho(p), textoCaminho(p / (nome + extensaoDaBiblioteca()))});
 }
 
 std::string plataformaDaBiblioteca() {
@@ -621,6 +619,12 @@ void limpaRegistroDaCompilacao() {
 
 void registraLido(const std::string& caminho, const std::string& conteudo) {
     lidos().push_back({canonico(caminhoUtf8(caminho)), pacotes::sha256Hex(conteudo)});
+}
+
+void registraPastaLida(const std::string& pasta) {
+    const std::string impressao = pacotes::impressaoDaPasta(pasta);
+    if (impressao.empty()) registraAusente(caminhoUtf8(pasta));
+    else lidos().push_back({canonico(caminhoUtf8(pasta)), impressao});
 }
 
 } // namespace cinza

@@ -77,18 +77,23 @@ struct ArquivoLido {
 const std::vector<ArquivoLido>& arquivosLidos();
 
 // Q15: as extensões em C++ que o programa usa (as dos projetos com extern fn): o nome (o 'nativo'
-// do czm.mod) e o arquivo da biblioteca (nativo/<nome>.dll ou .so, na raiz do projeto)
+// do czm.mod), a pasta da extensão (revisão bruta, item 9: a biblioteca e o que ela traz —
+// nativo/ na raiz do projeto) e o arquivo da biblioteca nela (<nome>.dll ou .so)
 struct BibliotecaNativa {
     std::string nome;
+    std::string pasta;
     std::string arquivo;
 };
 std::vector<BibliotecaNativa>& bibliotecasNativas();
-// `arquivo` vazio: nativo/<nome> na raiz do projeto (um projeto local); senão, o da pasta nativa do
-// cache (um pacote git, fase 5)
-void registraBiblioteca(const std::string& nome, const std::string& raiz, const std::string& arquivo = "");
+// `pasta` vazia: nativo/ na raiz do projeto (um projeto local); senão, a pasta nativa do cache (um
+// pacote git, fase 5)
+void registraBiblioteca(const std::string& nome, const std::string& raiz, const std::string& pasta = "");
 const char* extensaoDaBiblioteca();   // ".dll" ou ".so"
 std::string plataformaDaBiblioteca();  // "windows-x64" ou "linux-x64"
 void registraLido(const std::string& caminho, const std::string& conteudo);
+// Revisão bruta, item 9: a pasta de uma extensão entra no manifesto pela impressão dela
+// (pacotes::impressaoDaPasta, "pasta-<hex>") — trocar qualquer arquivo dela compila de novo
+void registraPastaLida(const std::string& pasta);
 // Zera o registro dos arquivos lidos e das bibliotecas nativas: um processo que analisa muitas vezes
 // (o servidor de linguagem) o chama antes de cada análise, para ele não crescer sem fim
 void limpaRegistroDaCompilacao();

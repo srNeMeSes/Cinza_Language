@@ -10,7 +10,9 @@
 #include <fstream>
 #include <functional>
 #include <iostream>
+#include <cstring>
 #include <map>
+#include <random>
 #include <set>
 #include <sstream>
 
@@ -298,6 +300,188 @@ std::string hashDoArquivo(const std::string& caminho) {
     return "sha256-" + sha256Hex(conteudo);
 }
 
+// ── Revisão bruta, item 9: a extensão é uma pasta (extensoes/DESENHO.md 6.5) ──
+
+std::vector<ArquivoDaPasta> arquivosDaPasta(const std::string& pasta) {
+    std::vector<ArquivoDaPasta> r;
+    const fs::path base = caminhoUtf8(pasta);
+    std::error_code ec;
+    if (!fs::is_directory(base, ec)) return r;
+    for (auto it = fs::recursive_directory_iterator(base, ec); !ec && it != fs::recursive_directory_iterator();
+         it.increment(ec)) {
+        const fs::path& p = it->path();
+        std::error_code e;
+        if (!fs::is_regular_file(p, e)) continue;   // as pastas (e os links de pasta, que não são seguidos)
+        ArquivoDaPasta a;
+        a.relativo = textoCaminho(p.lexically_relative(base));
+        a.caminho  = textoCaminho(p);
+        a.tamanho  = fs::file_size(p, e);
+        instanteDoArquivo(p, a.instante);
+        r.push_back(std::move(a));
+    }
+    std::sort(r.begin(), r.end(), [](const ArquivoDaPasta& a, const ArquivoDaPasta& b) { return a.relativo < b.relativo; });
+    return r;
+}
+
+std::string impressaoDaPasta(const std::string& pasta) {
+    std::error_code ec;
+    if (!fs::is_directory(caminhoUtf8(pasta), ec)) return "";
+    std::ostringstream s;
+    for (const ArquivoDaPasta& a : arquivosDaPasta(pasta)) s << a.relativo << '\t' << a.tamanho << '\t' << a.instante << '\n';
+    return "pasta-" + sha256Hex(s.str());
+}
+
+bool seloConfere(const std::string& pasta, const std::string& origem) {
+    std::string texto;
+    if (!lerArquivo(caminhoUtf8(pasta + ".selo"), texto)) return false;
+    const std::string impressao = impressaoDaPasta(pasta);
+    return !impressao.empty() && texto == "origem " + origem + "\nimpressao " + impressao + "\n";
+}
+
+bool nomeDeEntradaValido(const std::string& nome, std::string& motivo) {
+    if (nome.empty()) { motivo = "um nome vazio"; return false; }
+    if (nome[0] == '/') { motivo = "um caminho absoluto"; return false; }
+    for (const unsigned char c : nome)
+        if (c < 0x20 || c > 0x7e || std::strchr("\\:*?\"<>|", c)) {
+            motivo = "um caractere fora do ASCII visível, ou um que o Windows não aceita num nome (\\ : * ? \" < > |)";
+            return false;
+        }
+    for (std::size_t i = 0; i <= nome.size();) {
+        const std::size_t f = std::min(nome.find('/', i), nome.size());
+        const std::string parte = nome.substr(i, f - i);
+        if (parte == "..") { motivo = "um '..' (sairia da pasta)"; return false; }
+        if (parte.empty() || parte == ".") { motivo = "um trecho vazio ou '.'"; return false; }
+        if (parte.back() == '.' || parte.back() == ' ') {
+            motivo = "um trecho que termina em ponto ou espaço (o Windows os tira)";
+            return false;
+        }
+        // os nomes de dispositivo do Windows, com qualquer extensão
+        std::string raiz = parte.substr(0, parte.find('.'));
+        for (char& c : raiz) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+        const bool dispositivo = raiz == "CON" || raiz == "PRN" || raiz == "AUX" || raiz == "NUL" ||
+                                 ((raiz.rfind("COM", 0) == 0 || raiz.rfind("LPT", 0) == 0) && raiz.size() == 4 &&
+                                  raiz[3] >= '1' && raiz[3] <= '9');
+        if (dispositivo) { motivo = "um nome de dispositivo do Windows ('" + parte + "')"; return false; }
+        i = f + 1;
+    }
+    return true;
+}
+
+namespace {
+
+std::vector<std::string> linhasNaoVazias(const std::string& texto) {
+    std::vector<std::string> r;
+    std::istringstream s(texto);
+    for (std::string l; std::getline(s, l);) {
+        if (!l.empty() && l.back() == '\r') l.pop_back();
+        if (!l.empty()) r.push_back(l);
+    }
+    return r;
+}
+
+// "./a/b/" → "a/b"; "./" e "." → "" (a própria raiz)
+std::string normalizaEntrada(std::string n) {
+    while (!n.empty() && n.back() == '/') n.pop_back();
+    while (n.rfind("./", 0) == 0) n.erase(0, 2);
+    return n == "." ? "" : n;
+}
+
+const char* SEM_TAR = "não foi possível executar o tar do sistema (ele vem no Windows 10 ou mais novo e em todo Linux)";
+
+}  // namespace
+
+bool conferePacote(const std::string& trabalho, const std::string& arquivo, std::string& erro) {
+    std::string nomes, tipos;
+    int c1 = 0, c2 = 0;
+    if (!executa({"tar", "-tzf", arquivo}, c1, &nomes, nullptr, trabalho) ||
+        !executa({"tar", "-tvzf", arquivo}, c2, &tipos, nullptr, trabalho)) {
+        erro = SEM_TAR;
+        return false;
+    }
+    if (c1 != 0 || c2 != 0) {
+        erro = "não é um arquivo .tar.gz válido (o tar não conseguiu lê-lo)";
+        return false;
+    }
+    const std::vector<std::string> n = linhasNaoVazias(nomes), t = linhasNaoVazias(tipos);
+    if (n.size() != t.size()) {
+        erro = "a lista das entradas não é consistente (um nome com uma quebra de linha?)";
+        return false;
+    }
+    std::set<std::string> vistos;
+    std::size_t arquivos = 0;
+    for (std::size_t i = 0; i < n.size(); ++i) {
+        const char tipo = t[i][0];
+        if (tipo != '-' && tipo != 'd') {
+            erro = "a entrada '" + n[i] + "' não é um arquivo nem uma pasta comum (" +
+                   (tipo == 'l' ? "um link simbólico" : tipo == 'h' ? "um link físico" : "um arquivo especial") +
+                   "): o pacote só pode ter arquivos e pastas";
+            return false;
+        }
+        const std::string nome = normalizaEntrada(n[i]);
+        if (nome.empty()) continue;   // a raiz ("./")
+        std::string motivo;
+        if (!nomeDeEntradaValido(nome, motivo)) {
+            erro = "a entrada '" + n[i] + "' tem " + motivo;
+            return false;
+        }
+        std::string chave = nome;
+        for (char& c : chave) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+        if (!vistos.insert(chave).second) {
+            erro = "a entrada '" + n[i] + "' aparece duas vezes (também conta a diferença só de maiúsculas e minúsculas)";
+            return false;
+        }
+        if (tipo == '-') ++arquivos;
+    }
+    if (arquivos == 0) {
+        erro = "o pacote está vazio";
+        return false;
+    }
+    return true;
+}
+
+bool extraiPacote(const std::string& trabalho, const std::string& arquivo, const std::string& para,
+                  const std::string& nome, std::string& erro) {
+    if (!conferePacote(trabalho, arquivo, erro)) return false;
+    const fs::path destino = caminhoUtf8(trabalho) / caminhoUtf8(para);
+    std::error_code ec;
+    if (fs::exists(destino, ec) || !fs::create_directories(destino, ec)) {
+        erro = "não foi possível criar a pasta '" + textoCaminho(destino) + "'";
+        return false;
+    }
+    int codigo = 0;
+    if (!executa({"tar", "-xzf", arquivo, "-C", para}, codigo, nullptr, nullptr, trabalho)) {
+        erro = SEM_TAR;
+        return false;
+    }
+    if (codigo != 0) {
+        erro = "o tar não conseguiu extrair o pacote";
+        return false;
+    }
+    // de novo, no disco: nada além de arquivos e pastas comuns (a lista já foi conferida; esta é a
+    // segunda barreira, contra um tar que lesse o pacote de outro jeito)
+    for (auto it = fs::recursive_directory_iterator(destino, ec); !ec && it != fs::recursive_directory_iterator();
+         it.increment(ec)) {
+        const fs::path& p = it->path();
+        std::error_code e;
+        const fs::file_status st = fs::symlink_status(p, e);
+        if (ehLink(p) || (st.type() != fs::file_type::regular && st.type() != fs::file_type::directory)) {
+            erro = "depois de extraído, o pacote tem um link ou um arquivo especial: '" +
+                   textoCaminho(p.lexically_relative(destino)) + "'";
+            return false;
+        }
+    }
+    if (ec) {
+        erro = "não foi possível conferir a pasta extraída";
+        return false;
+    }
+    const std::string biblioteca = nome + extensaoDaPlataforma();
+    if (!fs::is_regular_file(destino / biblioteca, ec)) {
+        erro = "o pacote não tem a biblioteca '" + biblioteca + "' na raiz";
+        return false;
+    }
+    return true;
+}
+
 std::string pastaDoCache() {
     std::string p;
     if (ambienteUtf8("CINZA_PACOTES", p) && !p.empty()) return p;
@@ -411,13 +595,14 @@ bool leManifestoDe(const fs::path& raiz, Manifesto& m, std::string& erro) {
     return true;
 }
 
-// Q15, fase 5 (extensoes/DESENHO.md 7.1): o binário de uma extensão no release do pacote — no
-// GitHub, <repositório>/releases/download/<versão>/<nome>-<versão>-<plataforma>.dll (ou .so); a
-// variável CINZA_NATIVO_BASE troca o começo (<base>/<versão>/<arquivo>), para outros servidores e
-// para os testes. Baixado pelo curl; false se não houver (ou não der)
-bool baixaBinario(const std::string& origem, const std::string& versao, const std::string& nome,
-                  const std::string& destino, std::string& url) {
-    const std::string arquivo = nome + "-" + versao + "-" + plataformaAtual() + extensaoDaPlataforma();
+// Q15, fase 5 (extensoes/DESENHO.md 7.1 e 6.5): o pacote de uma extensão no release do pacote — no
+// GitHub, <repositório>/releases/download/<versão>/<nome>-<versão>-<plataforma>.tar.gz, com a pasta
+// da extensão (revisão bruta, item 9); a variável CINZA_NATIVO_BASE troca o começo
+// (<base>/<versão>/<arquivo>), para outros servidores e para os testes. Baixado pelo curl; false
+// se não houver (ou não der)
+bool baixaPacote(const std::string& origem, const std::string& versao, const std::string& nome,
+                 const std::string& destino, std::string& url) {
+    const std::string arquivo = nome + "-" + versao + "-" + plataformaAtual() + ".tar.gz";
     std::string base;
     if (ambienteUtf8("CINZA_NATIVO_BASE", base) && !base.empty()) {
         url = base + "/" + versao + "/" + arquivo;
@@ -446,9 +631,40 @@ std::string linhaNativo(const TravadoNativo& t) {
            (t.hash.empty() ? "" : " " + t.hash) + "\n";
 }
 
-// A biblioteca de cada pacote git com código nativo, nesta plataforma: a do czm.lock, se ainda
-// confere; senão, o binário do release (o hash vai para o lock) ou a fonte compilada aqui. As
-// linhas das outras plataformas continuam no lock
+std::string sufixoAleatorio() {
+    std::random_device rd;
+    std::ostringstream s;
+    s << std::hex << rd() << rd();
+    return s.str();
+}
+
+// Revisão bruta, item 9: a pasta `conteudo` (já conferida) passa a ser a pasta nativa do pacote. O
+// selo antigo sai primeiro (uma instalação interrompida fica sem selo, e a compilação manda rodar
+// o cinza get), depois a pasta antiga; a nova entra pelo rename, e o selo por último
+bool instalaPastaNativa(const fs::path& conteudo, const fs::path& pasta, const std::string& origem, std::string& erro) {
+    std::error_code ec;
+    const fs::path selo = caminhoUtf8(textoCaminho(pasta) + ".selo");
+    fs::remove(selo, ec);
+    apagaArvore(pasta, ec);
+    ec.clear();
+    fs::rename(conteudo, pasta, ec);
+    if (ec) {
+        erro = "não foi possível pôr a extensão no lugar, em '" + textoCaminho(pasta) + "'";
+        return false;
+    }
+    std::ofstream f(selo, std::ios::binary);
+    f << "origem " << origem << "\nimpressao " << impressaoDaPasta(textoCaminho(pasta)) << "\n";
+    if (!f) {
+        erro = "não foi possível gravar '" + textoCaminho(selo) + "'";
+        return false;
+    }
+    return true;
+}
+
+// A pasta da extensão de cada pacote git com código nativo, nesta plataforma: a que está no cache,
+// se o selo dela confere com o czm.lock; senão, o pacote .tar.gz do release (o hash vai para o
+// lock), conferido e extraído, ou a fonte compilada aqui. As linhas das outras plataformas
+// continuam no lock
 bool preparaNativos(const std::string& raiz, const std::map<std::string, std::string>& versoes,
                     std::ostringstream& lock) {
     std::vector<TravadoNativo> antigos;
@@ -463,8 +679,7 @@ bool preparaNativos(const std::string& raiz, const std::map<std::string, std::st
         Manifesto pm;
         std::string e;
         if (!leManifestoDe(caminhoUtf8(pastaNoCache(origem, versao)), pm, e) || pm.nativo.empty()) continue;
-        const std::string lib =
-            textoCaminho(caminhoUtf8(pastaNativaNoCache(origem, versao)) / (pm.nativo + extensaoDaPlataforma()));
+        const fs::path pasta = caminhoUtf8(pastaNativaNoCache(origem, versao));
         const TravadoNativo* aqui = nullptr;
         for (const auto& t : antigos) {
             if (t.origem != origem || t.versao != versao) continue;
@@ -472,33 +687,47 @@ bool preparaNativos(const std::string& raiz, const std::map<std::string, std::st
             else lock << linhaNativo(t);
         }
         TravadoNativo novo{origem, versao, plat, "", ""};
-        const std::string atual = hashDoArquivo(lib);
-        std::string url;
-        if (aqui && !atual.empty() && (aqui->modo == "fonte" || aqui->hash == atual)) {
-            novo = *aqui;
-        } else if (aqui && aqui->modo == "binario") {
-            if (!baixaBinario(origem, versao, pm.nativo, lib, url) || hashDoArquivo(lib) != aqui->hash) {
-                std::cerr << "cinza get: o binário da extensão '" << pm.nativo << "' de '" << origem << "' " << versao
-                          << " para " << plat << " não confere com o hash do czm.lock (ou não foi possível baixá-lo de "
-                          << "novo" << (url.empty() ? "" : " de " + url) << "). Se a mudança é esperada, tire a linha "
-                          << "'nativo' dele do czm.lock e rode 'cinza get'\n";
-                return false;
-            }
-            novo = *aqui;
-        } else if (baixaBinario(origem, versao, pm.nativo, lib, url)) {
+        if (aqui && seloConfere(textoCaminho(pasta), aqui->modo == "fonte" ? "fonte" : aqui->hash)) {
+            lock << linhaNativo(*aqui);
+            continue;
+        }
+        // numa pasta de trabalho ao lado da final: o pacote baixado e a pasta extraída (ou compilada)
+        const fs::path trabalho = caminhoUtf8(textoCaminho(pasta) + ".tmp-" + sufixoAleatorio());
+        std::error_code ec;
+        fs::create_directories(trabalho, ec);
+        auto falha = [&](const std::string& msg) {
+            std::cerr << "cinza get: " << msg << "\n";
+            apagaArvore(trabalho, ec);
+            return false;
+        };
+        const std::string quem = "a extensão '" + pm.nativo + "' de '" + origem + "' " + versao;
+        std::string url, hash, erro_p;
+        const bool baixou = !(aqui && aqui->modo == "fonte") &&
+                            baixaPacote(origem, versao, pm.nativo, textoCaminho(trabalho / "pacote.tar.gz"), url);
+        if (baixou) hash = hashDoArquivo(textoCaminho(trabalho / "pacote.tar.gz"));
+        if (aqui && aqui->modo == "binario" && (!baixou || hash != aqui->hash))
+            return falha("o pacote d" + quem + " para " + plat + " não confere com o hash do czm.lock (ou não foi " +
+                         "possível baixá-lo de novo" + (url.empty() ? "" : " de " + url) + "). Se a mudança é " +
+                         "esperada, tire a linha 'nativo' dele do czm.lock e rode 'cinza get'");
+        if (baixou) {
+            if (!extraiPacote(textoCaminho(trabalho), "pacote.tar.gz", "conteudo", pm.nativo, erro_p) ||
+                !instalaPastaNativa(trabalho / "conteudo", pasta, hash, erro_p))
+                return falha("o pacote d" + quem + " (" + url + ") foi recusado: " + erro_p);
             novo.modo = "binario";
-            novo.hash = hashDoArquivo(lib);
-            std::cout << "extensão " << pm.nativo << " (" << origem << " " << versao << "): o binário de " << url << "\n";
+            novo.hash = hash;
+            if (!aqui) std::cout << "extensão " << pm.nativo << " (" << origem << " " << versao << "): o pacote de " << url << "\n";
         } else {
             std::string erro_c;
-            if (!compilaExtensao(pastaNoCache(origem, versao), pm.nativo, lib, erro_c)) {
-                std::cerr << "cinza get: o pacote '" << origem << "' " << versao << " tem código nativo (a extensão '"
-                          << pm.nativo << "'), sem um binário para " << plat << (url.empty() ? "" : " em " + url)
-                          << ", e a compilação da fonte não deu certo: " << erro_c << "\n";
-                return false;
-            }
+            const fs::path conteudo = trabalho / "conteudo";
+            if (!compilaExtensao(pastaNoCache(origem, versao), pm.nativo,
+                                 textoCaminho(conteudo / (pm.nativo + extensaoDaPlataforma())), erro_c))
+                return falha("o pacote '" + origem + "' " + versao + " tem código nativo (a extensão '" + pm.nativo +
+                             "'), sem um pacote para " + plat + (url.empty() ? "" : " em " + url) +
+                             ", e a compilação da fonte não deu certo: " + erro_c);
+            if (!instalaPastaNativa(conteudo, pasta, "fonte", erro_p)) return falha(erro_p);
             novo.modo = "fonte";
         }
+        apagaArvore(trabalho, ec);
         lock << linhaNativo(novo);
     }
     return true;
@@ -592,7 +821,8 @@ int resolveEGrava(const std::string& raiz) {
     }
     std::ostringstream lock;
     lock << "// czm.lock: gerado pelo cinza get (não edite): a versão, o commit e o hash de cada pacote; e, de\n"
-            "// cada pacote com código nativo, a biblioteca de cada plataforma (do release, com o hash; ou da fonte)\n";
+            "// cada pacote com código nativo, a extensão de cada plataforma (o pacote .tar.gz do release, com o\n"
+            "// hash dele; ou a fonte)\n";
     for (const auto& [origem, e] : escolha) {
         std::string hash = hashDaPasta(pastaNoCache(origem, e.versao));
         std::string& commit = commits[origem + "@" + e.versao];

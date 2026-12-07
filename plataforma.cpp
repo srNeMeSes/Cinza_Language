@@ -17,7 +17,10 @@
 #endif
 #include <windows.h>
 #include <shellapi.h>
+#include <winioctl.h>   // FSCTL_SET_REPARSE_POINT (o WIN32_LEAN_AND_MEAN o deixa de fora)
 #include <cwchar>
+#include <cstring>
+#include <vector>
 #include <cstdio>
 #include <fcntl.h>
 #include <io.h>
@@ -193,7 +196,8 @@ void vinculaFilhos() {
 
 int substituiProcesso(const std::vector<std::string>&) { return -1; }
 
-bool executa(const std::vector<std::string>& args, int& codigo, std::string* saida, Partida* motivo) {
+bool executa(const std::vector<std::string>& args, int& codigo, std::string* saida, Partida* motivo,
+             const std::string& pasta) {
     Partida m = Partida::NaoAchou;
     if (motivo) *motivo = m;
     if (args.empty()) return false;
@@ -220,8 +224,10 @@ bool executa(const std::vector<std::string>& args, int& codigo, std::string* sai
     PROCESS_INFORMATION pi{};
     // o programa pelo caminho resolvido (lpApplicationName): o Windows não procura de novo; com o
     // job, ele começa suspenso e entra no job antes de rodar (os filhos dele também entram)
+    const std::wstring pasta_w = pasta.empty() ? std::wstring() : larga(pasta);
     const BOOL iniciou = CreateProcessW(programa.c_str(), linha.data(), nullptr, nullptr, TRUE,
-                                        job_dos_filhos ? CREATE_SUSPENDED : 0, nullptr, nullptr, &si, &pi);
+                                        job_dos_filhos ? CREATE_SUSPENDED : 0, nullptr,
+                                        pasta.empty() ? nullptr : pasta_w.c_str(), &si, &pi);
     if (escrever) CloseHandle(escrever);   // senão o ReadFile nunca vê o fim
     if (!iniciou) {
         if (ler) CloseHandle(ler);
@@ -306,6 +312,99 @@ bool dataModificacao(const std::filesystem::path& p, std::int64_t& segundos) {
     return true;
 }
 
+bool instanteDoArquivo(const std::filesystem::path& p, std::int64_t& instante) {
+    WIN32_FILE_ATTRIBUTE_DATA dados;
+    if (!GetFileAttributesExW(p.c_str(), GetFileExInfoStandard, &dados)) return false;
+    ULARGE_INTEGER ft;
+    ft.LowPart  = dados.ftLastWriteTime.dwLowDateTime;
+    ft.HighPart = dados.ftLastWriteTime.dwHighDateTime;
+    instante = static_cast<std::int64_t>(ft.QuadPart);
+    return true;
+}
+
+bool copiaArquivo(const std::filesystem::path& de, const std::filesystem::path& para, std::error_code& ec) {
+    // o CopyFile leva a data; um destino somente leitura (copiado assim de uma origem somente
+    // leitura) impediria a troca seguinte
+    const DWORD a = GetFileAttributesW(para.c_str());
+    if (a != INVALID_FILE_ATTRIBUTES && (a & FILE_ATTRIBUTE_READONLY))
+        SetFileAttributesW(para.c_str(), a & ~FILE_ATTRIBUTE_READONLY);
+    if (!CopyFileW(de.c_str(), para.c_str(), FALSE)) {
+        ec = std::error_code(static_cast<int>(GetLastError()), std::system_category());
+        return false;
+    }
+    const DWORD b = GetFileAttributesW(para.c_str());
+    if (b != INVALID_FILE_ATTRIBUTES && (b & FILE_ATTRIBUTE_READONLY))
+        SetFileAttributesW(para.c_str(), b & ~FILE_ATTRIBUTE_READONLY);
+    return true;
+}
+
+bool ehLink(const std::filesystem::path& p) {
+    const DWORD a = GetFileAttributesW(p.c_str());
+    return a != INVALID_FILE_ATTRIBUTES && (a & FILE_ATTRIBUTE_REPARSE_POINT);
+}
+
+bool criaLinkDePasta(const std::filesystem::path& link, const std::filesystem::path& alvo, std::error_code& ec) {
+    // uma junção: um ponto de reparse do tipo "mount point" numa pasta vazia, com o alvo no formato
+    // do NT (\??\C:\...) e o nome para mostrar. O cabeçalho do buffer não está nos cabeçalhos do
+    // MinGW fora do DDK: montado aqui
+    std::wstring cheio(MAX_PATH, L'\0');
+    DWORD n = GetFullPathNameW(alvo.c_str(), static_cast<DWORD>(cheio.size()), cheio.data(), nullptr);
+    if (n >= cheio.size()) {
+        cheio.resize(n + 1);
+        n = GetFullPathNameW(alvo.c_str(), static_cast<DWORD>(cheio.size()), cheio.data(), nullptr);
+    }
+    if (n == 0) {
+        ec = std::error_code(static_cast<int>(GetLastError()), std::system_category());
+        return false;
+    }
+    cheio.resize(n);
+    if (cheio.rfind(L"\\\\?\\", 0) == 0) cheio.erase(0, 4);
+    while (cheio.size() > 3 && cheio.back() == L'\\') cheio.pop_back();
+    if (cheio.size() < 3 || cheio[1] != L':') {   // uma pasta de rede não aceita junção
+        ec = std::make_error_code(std::errc::not_supported);
+        return false;
+    }
+    const std::wstring nt = L"\\??\\" + cheio;
+    const std::size_t bytes_nt = nt.size() * sizeof(wchar_t), bytes_nome = cheio.size() * sizeof(wchar_t);
+    const std::size_t dados = 8 + bytes_nt + sizeof(wchar_t) + bytes_nome + sizeof(wchar_t);
+    if (dados > 16 * 1024 - 8) {
+        ec = std::make_error_code(std::errc::filename_too_long);
+        return false;
+    }
+    std::vector<unsigned char> buf(8 + dados, 0);
+    auto poe16 = [&](std::size_t em, std::size_t v) {
+        buf[em] = static_cast<unsigned char>(v & 0xff);
+        buf[em + 1] = static_cast<unsigned char>((v >> 8) & 0xff);
+    };
+    const DWORD tag = IO_REPARSE_TAG_MOUNT_POINT;
+    std::memcpy(buf.data(), &tag, 4);
+    poe16(4, dados);                              // ReparseDataLength
+    poe16(8, 0);                                  // SubstituteNameOffset
+    poe16(10, bytes_nt);                          // SubstituteNameLength
+    poe16(12, bytes_nt + sizeof(wchar_t));        // PrintNameOffset
+    poe16(14, bytes_nome);                        // PrintNameLength
+    std::memcpy(buf.data() + 16, nt.data(), bytes_nt);
+    std::memcpy(buf.data() + 16 + bytes_nt + sizeof(wchar_t), cheio.data(), bytes_nome);
+    if (!CreateDirectoryW(link.c_str(), nullptr)) {
+        ec = std::error_code(static_cast<int>(GetLastError()), std::system_category());
+        return false;
+    }
+    HANDLE h = CreateFileW(link.c_str(), GENERIC_WRITE, 0, nullptr, OPEN_EXISTING,
+                           FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+    DWORD devolvidos = 0;
+    const bool ok = h != INVALID_HANDLE_VALUE &&
+                    DeviceIoControl(h, FSCTL_SET_REPARSE_POINT, buf.data(), static_cast<DWORD>(buf.size()), nullptr, 0,
+                                    &devolvidos, nullptr);
+    const DWORD erro = ok ? 0 : GetLastError();
+    if (h != INVALID_HANDLE_VALUE) CloseHandle(h);
+    if (!ok) {
+        RemoveDirectoryW(link.c_str());
+        ec = std::error_code(static_cast<int>(erro), std::system_category());
+        return false;
+    }
+    return true;
+}
+
 } // namespace cinza
 
 #else
@@ -372,7 +471,8 @@ int substituiProcesso(const std::vector<std::string>& args) {
     return -1;
 }
 
-bool executa(const std::vector<std::string>& args, int& codigo, std::string* saida, Partida* motivo) {
+bool executa(const std::vector<std::string>& args, int& codigo, std::string* saida, Partida* motivo,
+             const std::string& pasta) {
     if (motivo) *motivo = Partida::NaoAchou;
     if (args.empty()) return false;
     const std::string programa = resolveExecutavel(args[0]);
@@ -404,6 +504,11 @@ bool executa(const std::vector<std::string>& args, int& codigo, std::string* sai
             dup2(saida_fd[1], STDOUT_FILENO);
             close(saida_fd[0]);
             close(saida_fd[1]);
+        }
+        if (!pasta.empty() && chdir(pasta.c_str()) != 0) {
+            const int e = errno;
+            (void)!write(aviso[1], &e, sizeof e);
+            _exit(127);
         }
         execv(programa.c_str(), v.data());
         const int e = errno;
@@ -500,6 +605,33 @@ bool dataModificacao(const std::filesystem::path& p, std::int64_t& segundos) {
     if (stat(p.c_str(), &st) != 0) return false;
     segundos = static_cast<std::int64_t>(st.st_mtime);
     return true;
+}
+
+bool instanteDoArquivo(const std::filesystem::path& p, std::int64_t& instante) {
+    struct stat st;
+    if (stat(p.c_str(), &st) != 0) return false;
+    instante = static_cast<std::int64_t>(st.st_mtim.tv_sec) * 1000000000LL + st.st_mtim.tv_nsec;
+    return true;
+}
+
+bool copiaArquivo(const std::filesystem::path& de, const std::filesystem::path& para, std::error_code& ec) {
+    std::filesystem::copy_file(de, para, std::filesystem::copy_options::overwrite_existing, ec);
+    if (ec) return false;
+    struct stat st;
+    if (stat(de.c_str(), &st) != 0) return true;   // copiado; só a data ficou de fora
+    const struct timespec tempos[2] = {st.st_atim, st.st_mtim};
+    utimensat(AT_FDCWD, para.c_str(), tempos, 0);
+    return true;
+}
+
+bool ehLink(const std::filesystem::path& p) {
+    struct stat st;
+    return lstat(p.c_str(), &st) == 0 && S_ISLNK(st.st_mode);
+}
+
+bool criaLinkDePasta(const std::filesystem::path& link, const std::filesystem::path& alvo, std::error_code& ec) {
+    std::filesystem::create_directory_symlink(std::filesystem::absolute(alvo, ec), link, ec);
+    return !ec;
 }
 
 } // namespace cinza

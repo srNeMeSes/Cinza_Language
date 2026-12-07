@@ -50,7 +50,8 @@ São quatro arquivos:
 
 - **`czm.mod`** declara a extensão do projeto com a linha `nativo geo`: as `extern` deste projeto são
   implementadas pela biblioteca `geo`, que fica em `nativo/geo.dll` (Windows) ou `nativo/geo.so`
-  (Linux).
+  (Linux). A pasta `nativo/` inteira é a extensão: o que a biblioteca precisar (outras bibliotecas,
+  arquivos de dados) fica junto dela.
 - **`geo.cinza`** é o **contrato**: as assinaturas, em Cinza, do que o C++ implementa. É por ele que o
   compilador, o VS Code e quem lê o código conhecem a extensão — sem carregar código nativo.
 - **`cpp/geo.cpp`** é a implementação, em C++17, pelo **SDK** da Cinza.
@@ -246,17 +247,42 @@ Com um pacote git, o `cinza add` escreve a marca com `--nativo` (sem ele, recusa
 
 ```console
 $ cinza add github.com/fulano/geo v1.2.0 --nativo
-extensão geo (github.com/fulano/geo v1.2.0): o binário de https://github.com/fulano/geo/releases/...
+extensão geo (github.com/fulano/geo v1.2.0): o pacote de https://github.com/fulano/geo/releases/...
 código nativo (C++): geo (o projeto → github.com/fulano/geo v1.2.0)
 1 pacote(s) no czm.lock
 requer github.com/fulano/geo v1.2.0 nativo
 ```
 
-O `get` procura primeiro um **binário publicado** no release do pacote — o autor anexa
-`geo-v1.2.0-windows-x64.dll` e `geo-v1.2.0-linux-x64.so` ao release da tag — e grava o hash dele no
-`czm.lock`, como faz com a fonte dos pacotes (capítulo 19). Sem o binário, ele **compila a fonte**
-do pacote (o `cpp/` dele) com o compilador de C++ do sistema, como o `cinza ext build`. Quem usa um
-pacote com binários publicados não precisa de compilador.
+O `get` procura primeiro um **pacote publicado** no release — um `.tar.gz` por plataforma, com a
+pasta `nativo/` do autor inteira — e grava o hash dele no `czm.lock`, como faz com a fonte dos
+pacotes (capítulo 19). Sem o pacote, ele **compila a fonte** (o `cpp/` dele) com o compilador de
+C++ do sistema, como o `cinza ext build`. Quem usa um pacote com binários publicados não precisa de
+compilador.
+
+O autor cria o pacote de cada plataforma com o `--empacotar`, na tag que vai publicar:
+
+```console
+$ cinza ext build --empacotar v1.2.0
+compilando geo: ...
+pronto: nativo/geo.dll
+pacote: dist/geo-v1.2.0-windows-x64.tar.gz (sha256-...)
+conferido e carregado. Publique-o no release da tag v1.2.0: ...
+```
+
+Antes de criar o arquivo, o `--empacotar` confere os nomes como o `get` vai conferi-los, depois
+extrai o pacote numa pasta temporária e **carrega a biblioteca de lá**, num processo à parte: uma
+dependência que ficou fora da pasta aparece no computador do autor, e não no de quem usa. Do outro
+lado, o `get` confere a lista do pacote antes de extraí-lo e recusa o pacote inteiro se achar um
+caminho que sairia da pasta (`..`, um caminho absoluto), um link ou um arquivo especial.
+
+**Uma extensão que usa outras bibliotecas.** As bibliotecas de que ela depende (as DLLs de uma
+biblioteca de terceiros, por exemplo) vão para `nativo/`, junto da dela, e a pasta inteira viaja
+com o programa. No Windows, elas ficam na raiz da pasta: o Windows procura ali as dependências da
+extensão e as dependências delas. No Linux, o `cinza ext build` grava na biblioteca o caminho
+`$ORIGIN` (a pasta dela), que vale para a cadeia inteira; uma biblioteca de terceiros que procure as
+dependências em outro lugar aparece no teste de carga do `--empacotar`. Um cuidado do Windows: duas
+extensões no mesmo programa que trazem DLLs com o mesmo nome em versões diferentes não convivem —
+o Windows carrega uma só, a primeira.
 
 Daí em diante, a extensão é um módulo como os outros:
 
@@ -270,8 +296,9 @@ fn main() {
 }
 ```
 
-**Entregar o programa.** O `cinzac` copia a biblioteca para a pasta do executável, e o programa a
-procura só ali: o `.exe` e a `.dll` vão juntos. No Linux, um programa com extensão é ligado à glibc
+**Entregar o programa.** O `cinzac` copia a pasta da extensão para `geo.nativo/`, ao lado do
+executável, e o programa a procura só ali: o `.exe` e a pasta `geo.nativo/` vão juntos. Compilar de
+novo copia só o que mudou, então uma extensão grande não custa a cada compilação. No Linux, um programa com extensão é ligado à glibc
 do sistema (a 2.28 ou mais nova), em vez de estático: roda nas distribuições dos últimos anos, mas
 não num Alpine.
 
@@ -373,8 +400,11 @@ Repare em:
   (`cinza/extensao.hpp`) deduz as assinaturas dos tipos C++, e a runtime as confere na partida.
 - Uma exceção vira um erro da Cinza: um `error` do contrato pelo nome (`cz::Erro("Tipo", ...)`), ou
   um `ExtensionError`.
+- A pasta `nativo/` é a extensão inteira, com as bibliotecas de que ela depende; `cinza ext build
+  --empacotar <versão>` cria o pacote `.tar.gz` do release, conferido e carregado.
 - Quem usa o pacote escreve `requer ... nativo` (`cinza add ... --nativo`); o `cinza get` baixa o
-  binário do release do pacote ou compila a fonte; o executável leva a biblioteca na pasta dele.
+  pacote do release (conferindo cada entrada) ou compila a fonte; o executável leva a pasta
+  `<nome>.nativo/` ao lado dele.
 
 ## Exercícios
 

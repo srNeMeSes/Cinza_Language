@@ -43,8 +43,10 @@ int executaProcesso(const std::vector<std::string>& args);
 // só se não conseguiu iniciar o programa (o motivo em `motivo`). Com `saida`, a saída padrão
 // dele vem para ela, em bytes (a entrada e a saída de erro continuam as do terminal). Usado por
 // Process (Q3).
+// Com `pasta`, o programa roda nela (a pasta atual dele): o tar do Windows só abre caminhos na
+// página de código ANSI, então o cinza passa a ele nomes relativos (revisão bruta, item 9).
 bool executa(const std::vector<std::string>& args, int& codigo, std::string* saida = nullptr,
-             Partida* motivo = nullptr);
+             Partida* motivo = nullptr, const std::string& pasta = "");
 
 // Um script do cmd (.bat ou .cmd), pelo nome como o Windows o lê (pontos e espaços do fim e um
 // fluxo ::$DATA não contam): o Process o recusa em todo sistema (spec 6.2)
@@ -84,5 +86,18 @@ std::string caminhoDoExecutavel();
 // Instante da última modificação do arquivo, em segundos desde 1970 UTC;
 // false se não conseguir ler
 bool dataModificacao(const std::filesystem::path& p, std::int64_t& segundos);
+
+// Revisão bruta, item 9 (a extensão é uma pasta, extensoes/DESENHO.md 6.5):
+// - o instante da última modificação na precisão do sistema (100 ns no Windows, ns no POSIX),
+//   só para comparar — o cinza e o cinzac, compilados com bibliotecas do C++ diferentes, leem o
+//   mesmo número (o file_time_type de cada uma tem outra época);
+// - a cópia de um arquivo que leva a data dele (um destino somente leitura é trocado também);
+// - um caminho que é um link (simbólico ou, no Windows, qualquer ponto de reparse);
+// - um link de pasta: no Windows, uma junção (não exige administrador nem o modo de
+//   desenvolvedor); no POSIX, um link simbólico. O alvo é guardado pelo caminho absoluto.
+bool instanteDoArquivo(const std::filesystem::path& p, std::int64_t& instante);
+bool copiaArquivo(const std::filesystem::path& de, const std::filesystem::path& para, std::error_code& ec);
+bool ehLink(const std::filesystem::path& p);
+bool criaLinkDePasta(const std::filesystem::path& link, const std::filesystem::path& alvo, std::error_code& ec);
 
 } // namespace cinza

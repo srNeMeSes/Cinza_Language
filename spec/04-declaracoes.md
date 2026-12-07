@@ -489,8 +489,8 @@ requer ../geo nativo                      // com código nativo (C++): o consent
 - `projeto nome`: letras, dígitos e `_`. Opcional no projeto principal; um pacote sem nome
   precisa de um `as` em quem o usa.
 - `cinza x.y`: uma versão da linguagem acima desta é `ImportError`.
-- `nativo nome`: o projeto tem uma extensão em C++ (seção 4.12), a biblioteca
-  `nativo/nome.dll` (Windows) ou `nativo/nome.so` (Linux), ao lado do `czm.mod`.
+- `nativo nome`: o projeto tem uma extensão em C++ (seção 4.12), a pasta `nativo/` ao lado do
+  `czm.mod`, com a biblioteca `nome.dll` (Windows) ou `nome.so` (Linux) e o que ela trouxer.
 - `requer origem [versão] [as nome] [nativo]`: a origem é um caminho (começa com `./`, `../`, `/` ou uma
   letra de disco) ou um repositório git; o repositório precisa da versão, uma tag `vX.Y.Z`
   (`github.com/ana/json` vira `https://github.com/ana/json`; uma URL com esquema, ou `git@...`,
@@ -534,19 +534,25 @@ dois pacotes do mesmo `czm.mod` não podem ter o mesmo nome (`as` resolve) — t
   baixado. Se uma tag já travada no lock passa a apontar para outro conteúdo, o `get` recusa.
 - **Os pacotes com código nativo** (seção 4.12). O `get` confere a marca `nativo` de cada linha
   `requer` que traz um pacote com extensão (sem ela, recusa, sugerindo o `--nativo`), mostra todo o
-  código nativo do projeto, direto e transitivo, e prepara a biblioteca de cada pacote git com
-  extensão, numa pasta ao lado da dele no cache: primeiro o binário publicado no release do pacote
-  (no GitHub, `<repositório>/releases/download/<versão>/<nome>-<versão>-<plataforma>.dll` ou `.so`,
-  com a plataforma `windows-x64` ou `linux-x64`; a variável `CINZA_NATIVO_BASE` troca o começo do
-  endereço, `<base>/<versão>/<arquivo>`), baixado pelo `curl`; sem ele, a fonte do pacote (`cpp/`),
-  compilada com o compilador de C++ do sistema. O lock ganha uma linha por pacote e plataforma:
-  `nativo <origem> <versão> <plataforma> binario sha256-<hash>` (o hash do binário baixado) ou
-  `nativo <origem> <versão> <plataforma> fonte`. Um binário já travado que muda é recusado.
+  código nativo do projeto, direto e transitivo, e prepara a pasta da extensão de cada pacote git
+  com extensão, ao lado da dele no cache: primeiro o pacote publicado no release (no GitHub,
+  `<repositório>/releases/download/<versão>/<nome>-<versão>-<plataforma>.tar.gz`, com a plataforma
+  `windows-x64` ou `linux-x64`; a variável `CINZA_NATIVO_BASE` troca o começo do endereço,
+  `<base>/<versão>/<arquivo>`), baixado pelo `curl`; sem ele, a fonte do pacote (`cpp/`),
+  compilada com o compilador de C++ do sistema. O pacote é a pasta `nativo/` do autor inteira (a
+  biblioteca e as dependências dela; `cinza ext build --empacotar <versão>` o cria): antes de
+  extraí-lo (pelo `tar` do sistema), o `get` confere a lista das entradas — só arquivos e pastas
+  comuns, nomes relativos sem `..`, em ASCII visível e aceitos pelo Windows, sem repetição nem pela
+  caixa — e recusa o pacote inteiro se uma falhar; a biblioteca precisa estar na raiz. O lock ganha
+  uma linha por pacote e plataforma: `nativo <origem> <versão> <plataforma> binario sha256-<hash>`
+  (o hash do pacote baixado) ou `nativo <origem> <versão> <plataforma> fonte`. Um pacote já
+  travado que muda é recusado.
 - **Na compilação**, cada pacote git vem do `czm.lock` do projeto principal e do cache. É
   `ImportError`, com a sugestão de rodar `cinza get`: o pacote fora do lock, o lock com uma versão
   menor que a pedida ou de outra major, a versão fora do cache, e o conteúdo no cache diferente do
-  hash do lock; num pacote com código nativo, também a biblioteca sem a linha `nativo` desta
-  plataforma no lock, fora do cache, ou (a baixada) diferente do hash do lock.
+  hash do lock; num pacote com código nativo, também a extensão sem a linha `nativo` desta
+  plataforma no lock, fora do cache, ou com a pasta dela no cache diferente da que o `get` instalou
+  (um arquivo trocado, acrescentado ou tirado, conferido pelo tamanho e pela data de cada um).
 
 ### Módulos nativos
 
@@ -586,7 +592,8 @@ regras que valem para o programa são estas:
 
 - **O projeto.** `extern fn` só existe num projeto cujo `czm.mod` declara a extensão (`nativo
   geo`): a biblioteca compilada fica em `nativo/geo.dll` (Windows) ou `nativo/geo.so` (Linux), na
-  raiz do projeto. Fora disso, é `SemanticError`.
+  raiz do projeto, e a pasta `nativo/` inteira é a extensão (as bibliotecas de que ela depende
+  ficam junto dela). Fora disso, é `SemanticError`.
 - **A assinatura.** Sem corpo (termina em `;`), sem parâmetros de tipo, sem `-> const`. Os
   parâmetros e o retorno são `i32`, `i64`, `f32`, `f64`, `bool`, `string`, `T?` de um deles, `list`
   e `dict` deles (a chave do dict: `i32`, `i64`, `string` ou `bool`) e os objetos de uma `extern
@@ -602,8 +609,11 @@ regras que valem para o programa são estas:
   Um pacote com extensão só entra com a palavra `nativo` no fim da linha do `requer`
   (`requer ../geo nativo`): o código nativo roda com todos os privilégios do programa, e a marca
   deixa essa escolha à vista. Sem a marca, é `ImportError`, com a linha certa na mensagem.
-- **O executável.** O `cinzac` copia a biblioteca para a pasta do executável; o programa a carrega
-  de lá — só de lá — na partida, e confere cada assinatura que ela registra contra o contrato: uma
+- **O executável.** O `cinzac` copia a pasta da extensão para `geo.nativo/`, ao lado do
+  executável (só os arquivos que mudaram desde a cópia anterior; os que sobraram dela saem); o
+  programa carrega `geo.nativo/geo.dll` (ou `.so`) — só de lá — na partida, e as dependências dela
+  vêm da mesma pasta. Uma saída (`-o`) dentro da pasta da extensão é erro. Na partida, ele
+  confere cada assinatura que a biblioteca registra contra o contrato: uma
   função que falta, sobra ou difere é `ExtensionError` antes da `main`, com as duas formas na
   mensagem, e o programa termina com código 1.
 - **Os erros.** Uma falha dentro da extensão chega ao programa na linha da chamada: como o `error`

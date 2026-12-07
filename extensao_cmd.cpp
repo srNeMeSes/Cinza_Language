@@ -9,6 +9,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <random>
 #include <sstream>
 
 namespace fs = std::filesystem;
@@ -141,7 +142,9 @@ int init(const std::vector<std::string>& args) {
               "    print(\"erro:\", e.message);\n"
               "  }\n"
               "}\n") &&
-        grava(pasta / ".gitignore", "# a biblioteca compilada (cinza ext build)\nnativo/\n");
+        grava(pasta / ".gitignore",
+              "# a extensão compilada (cinza ext build) e os pacotes para o release (ext build --empacotar)\n"
+              "nativo/\ndist/\n");
     if (!ok) {
         std::cerr << "cinza ext init: não foi possível gravar os arquivos em '" << textoCaminho(pasta) << "'\n";
         return 1;
@@ -160,9 +163,132 @@ int init(const std::vector<std::string>& args) {
     return 0;
 }
 
+// O compilador de C++: CINZA_CXX, ou c++, g++, clang++ no PATH
+std::string compiladorCxx() {
+    std::string cxx;
+    if (ambienteUtf8("CINZA_CXX", cxx) && !cxx.empty()) return cxx;
+    for (const char* c : {"c++", "g++", "clang++"})
+        if (!(cxx = noPath(c)).empty()) return cxx;
+    return "";
+}
+
+// Uma versão no nome do pacote (a tag do release: v1.2.0): letras, dígitos, . _ + -
+bool versaoValida(const std::string& v) {
+    return !v.empty() && std::all_of(v.begin(), v.end(), [](char c) {
+        return std::isalnum(static_cast<unsigned char>(c)) || c == '.' || c == '_' || c == '+' || c == '-';
+    });
+}
+
+// O carregador de teste do --empacotar: carrega a biblioteca (o nome, relativo à pasta atual)
+// como a runtime a carrega e procura cz_extensao_1 — uma dependência que não está na pasta (ou,
+// no Linux, que o RPATH não acha) falha aqui, e não no computador de quem usa o pacote
+const char* CARREGADOR = R"CZ(#ifdef _WIN32
+#include <windows.h>
+#include <stdio.h>
+int main(int argc, char** argv) {
+    if (argc != 2) return 2;
+    wchar_t rel[1024], cheio[32768];
+    if (!MultiByteToWideChar(CP_UTF8, 0, argv[1], -1, rel, 1024) || !GetFullPathNameW(rel, 32768, cheio, 0)) return 3;
+    HMODULE h = LoadLibraryExW(cheio, 0, LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_DEFAULT_DIRS);
+    if (!h) {
+        unsigned long e = GetLastError();
+        printf("erro %lu do Windows%s\n", e, e == 126 ? " (uma DLL de que ela depende não foi achada: ela precisa estar na raiz da pasta nativo/)" : "");
+        return 1;
+    }
+    if (!GetProcAddress(h, "cz_extensao_1")) { printf("a biblioteca não exporta cz_extensao_1\n"); return 1; }
+    return 0;
+}
+#else
+#include <dlfcn.h>
+#include <stdio.h>
+#include <string>
+int main(int argc, char** argv) {
+    if (argc != 2) return 2;
+    const std::string p = std::string("./") + argv[1];
+    void* h = dlopen(p.c_str(), RTLD_NOW | RTLD_LOCAL);
+    if (!h) { printf("%s\n", dlerror()); return 1; }
+    if (!dlsym(h, "cz_extensao_1")) { printf("a biblioteca não exporta cz_extensao_1\n"); return 1; }
+    return 0;
+}
+#endif
+)CZ";
+
+// cinza ext build --empacotar <versão>: a pasta nativo/ inteira num .tar.gz em dist/, conferido
+// como o cinza get o confere (extraído numa pasta temporária) e carregado num processo à parte
+int empacota(const fs::path& raiz, const std::string& nome, const std::string& versao) {
+    const fs::path nativo = raiz / "nativo";
+    std::error_code ec;
+    // os nomes primeiro: o mesmo critério do cinza get (um nome que ele recusaria não entra)
+    std::vector<std::string> topo;
+    for (const auto& a : pacotes::arquivosDaPasta(textoCaminho(nativo))) {
+        std::string motivo;
+        if (!pacotes::nomeDeEntradaValido(a.relativo, motivo)) {
+            std::cerr << "cinza ext build: 'nativo/" << a.relativo << "' tem " << motivo
+                      << ": o cinza get recusaria o pacote\n";
+            return 1;
+        }
+        const std::string t = a.relativo.substr(0, a.relativo.find('/'));
+        if (std::find(topo.begin(), topo.end(), t) == topo.end()) topo.push_back(t);
+    }
+    const std::string arquivo = nome + "-" + versao + "-" + plataformaAtual() + ".tar.gz";
+    fs::create_directories(raiz / "dist", ec);
+    fs::remove(raiz / "dist" / arquivo, ec);
+    // pela pasta nativo/ e com nomes relativos (o tar do Windows só abre caminhos em ANSI); -h: um
+    // link vira o arquivo para que aponta (o get recusa links)
+    std::vector<std::string> cmd{"tar", "-czhf", "../dist/" + arquivo};
+    cmd.insert(cmd.end(), topo.begin(), topo.end());
+    int codigo = 0;
+    if (!executa(cmd, codigo, nullptr, nullptr, textoCaminho(nativo)) || codigo != 0) {
+        std::cerr << "cinza ext build: o tar não conseguiu criar 'dist/" << arquivo
+                  << "' (o tar do sistema vem no Windows 10 ou mais novo e em todo Linux)\n";
+        return 1;
+    }
+    // a conferência do cinza get e a carga, numa pasta temporária
+    std::random_device rd;
+    const fs::path temp = fs::temp_directory_path(ec) / ("cinza-empacota-" + std::to_string(rd()) + std::to_string(rd()));
+    fs::create_directories(temp, ec);
+    auto falha = [&](const std::string& msg) {
+        std::cerr << "cinza ext build: " << msg << "\n";
+        fs::remove(raiz / "dist" / arquivo, ec);
+        apagaArvore(temp, ec);
+        return 1;
+    };
+    fs::copy_file(raiz / "dist" / arquivo, temp / "pacote.tar.gz", ec);
+    if (ec) return falha("não foi possível copiar o pacote para '" + textoCaminho(temp) + "'");
+    std::string erro;
+    if (!pacotes::extraiPacote(textoCaminho(temp), "pacote.tar.gz", "pasta", nome, erro))
+        return falha("o pacote gerado não passa na conferência do cinza get: " + erro);
+    const std::string cxx = compiladorCxx();
+    if (cxx.empty()) return falha("não achei um compilador de C++ para o teste de carga (CINZA_CXX)");
+    if (!grava(temp / "carrega.cpp", CARREGADOR)) return falha("não foi possível gravar o carregador de teste");
+#ifdef _WIN32
+    const std::string exe = textoCaminho(temp / "carrega.exe");
+    std::vector<std::string> cc{cxx, "-O0", "-static", "-o", exe, textoCaminho(temp / "carrega.cpp")};
+#else
+    const std::string exe = textoCaminho(temp / "carrega");
+    std::vector<std::string> cc{cxx, "-O0", "-o", exe, textoCaminho(temp / "carrega.cpp"), "-ldl"};
+#endif
+    std::string lixo;
+    if (!executa(cc, codigo, &lixo) || codigo != 0) return falha("não foi possível compilar o carregador de teste");
+    std::string saida;
+    if (!executa({exe, nome + extensaoDaPlataforma()}, codigo, &saida, nullptr, textoCaminho(temp / "pasta")) ||
+        codigo != 0) {
+        while (!saida.empty() && (saida.back() == '\n' || saida.back() == '\r')) saida.pop_back();
+        return falha("a extensão, extraída do pacote, não carrega: " + (saida.empty() ? "o carregador falhou" : saida));
+    }
+    apagaArvore(temp, ec);
+    std::cout << "pacote: " << textoCaminho(raiz / "dist" / arquivo) << " ("
+              << pacotes::hashDoArquivo(textoCaminho(raiz / "dist" / arquivo)) << ")\n"
+              << "conferido e carregado. Publique-o no release da tag " << versao
+              << ": o cinza get o procura em <repositório>/releases/download/" << versao << "/" << arquivo << "\n";
+    return 0;
+}
+
 int build(const std::vector<std::string>& args) {
-    if (!args.empty()) {
-        std::cerr << "Uso: cinza ext build   (na pasta de um projeto com 'nativo nome' no czm.mod)\n";
+    const bool empacotar = args.size() == 2 && args[0] == "--empacotar";
+    if (!(args.empty() || (empacotar && versaoValida(args[1])))) {
+        std::cerr << "Uso: cinza ext build [--empacotar <versão>]   (na pasta de um projeto com 'nativo nome' no "
+                     "czm.mod; a versão é a tag do release: v1.2.0)\n";
         return 2;
     }
     // a raiz: o czm.mod mais próximo, subindo a partir da pasta atual
@@ -201,7 +327,7 @@ int build(const std::vector<std::string>& args) {
         return 1;
     }
     std::cout << "pronto: " << textoCaminho(saida) << "\n";
-    return 0;
+    return empacotar ? empacota(raiz, m.nativo, args[1]) : 0;
 }
 
 }  // namespace
@@ -230,10 +356,7 @@ bool compilaExtensao(const std::string& raiz_projeto, const std::string& nome, c
         erro = "o SDK (cinza/extensao.hpp) não foi encontrado junto do cinza";
         return false;
     }
-    std::string cxx;
-    if (!ambienteUtf8("CINZA_CXX", cxx) || cxx.empty())
-        for (const char* c : {"c++", "g++", "clang++"})
-            if (!(cxx = noPath(c)).empty()) break;
+    const std::string cxx = compiladorCxx();
     if (cxx.empty()) {
         erro = "não achei um compilador de C++ (c++, g++ ou clang++ no PATH; ou a variável CINZA_CXX)";
         return false;
@@ -244,8 +367,11 @@ bool compilaExtensao(const std::string& raiz_projeto, const std::string& nome, c
 #ifdef _WIN32
     cmd.push_back("-static");   // a biblioteca do C++ dentro da DLL (extensoes/DESENHO.md 6.1)
 #else
-    // a biblioteca do C++ dentro da .so, e escondida (6.2): só cz_extensao_1 é exportada
-    for (const char* x : {"-fPIC", "-fvisibility=hidden", "-static-libstdc++", "-static-libgcc", "-Wl,--exclude-libs,ALL"})
+    // a biblioteca do C++ dentro da .so, e escondida (6.2): só cz_extensao_1 é exportada. Revisão
+    // bruta, item 9 (6.5): as dependências ficam na pasta da extensão — o RPATH $ORIGIN, no formato
+    // antigo (DT_RPATH, não o DT_RUNPATH), que vale também para as dependências das dependências
+    for (const char* x : {"-fPIC", "-fvisibility=hidden", "-static-libstdc++", "-static-libgcc", "-Wl,--exclude-libs,ALL",
+                          "-Wl,-rpath,$ORIGIN", "-Wl,--disable-new-dtags"})
         cmd.push_back(x);
 #endif
     std::string extras;
@@ -282,7 +408,9 @@ int comandoExt(const std::vector<std::string>& args) {
     if (!args.empty() && args[0] == "init") return init({args.begin() + 1, args.end()});
     if (!args.empty() && args[0] == "build") return build({args.begin() + 1, args.end()});
     std::cerr << "Uso: cinza ext init <nome> [pasta]   (um projeto de extensão em C++)\n"
-                 "     cinza ext build                 (compila o cpp/ do projeto em nativo/)\n";
+                 "     cinza ext build                 (compila o cpp/ do projeto em nativo/)\n"
+                 "     cinza ext build --empacotar <versão>\n"
+                 "                                     (e empacota nativo/ em dist/, para o release)\n";
     return 2;
 }
 

@@ -13,6 +13,11 @@ namespace cinza {
 //   cinza ext build                 compila o cpp/ do projeto (a pasta do czm.mod) em
 //                                   nativo/<nome>.dll ou .so, com o compilador de C++ do sistema
 //                                   (CINZA_CXX, ou c++, g++, clang++) e o SDK desta instalação
+//   cinza ext build --empacotar <versão>
+//                                   e depois empacota a pasta nativo/ (a extensão inteira: a
+//                                   biblioteca e o que ela traz) em dist/<nome>-<versão>-
+//                                   <plataforma>.tar.gz, conferido como o cinza get o confere e
+//                                   carregado num processo à parte (revisão bruta, item 9)
 int comandoExt(const std::vector<std::string>& args);
 
 // Compila o cpp/ de um projeto de extensão (a pasta do czm.mod) na biblioteca `saida`, com o

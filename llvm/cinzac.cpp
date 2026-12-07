@@ -11,6 +11,7 @@
 #include "../ast.h"
 #include "../diagnostics.h"
 #include "../module_loader.h"
+#include "../pacotes.h"
 #include "../plataforma.h"
 #include "../semantic.h"
 #include "../source_files.h"
@@ -25,6 +26,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <set>
 #include <sstream>
 
 using namespace cinza;
@@ -83,6 +85,82 @@ bool saidaSobreEntrada(const std::string& saida, std::string& qual) {
     return false;
 }
 
+// Revisão bruta, item 9: `p` é `pasta` ou fica dentro dela (comparadas como pastas: outra caixa no
+// Windows, um link)
+bool dentroDe(const std::filesystem::path& p, const std::filesystem::path& pasta) {
+    std::error_code ec;
+    for (std::filesystem::path x = p; !x.empty(); x = x.parent_path()) {
+        if (std::filesystem::equivalent(x, pasta, ec)) return true;
+        if (x == x.parent_path()) break;
+    }
+    return false;
+}
+
+// Revisão bruta, item 9 (extensoes/DESENHO.md 6.5): a pasta de uma extensão vai para `destino`
+// (<nome>.nativo/, ao lado do executável). Na cópia, só os arquivos que mudaram (pelo tamanho e
+// pelo instante; a cópia leva o instante da origem), e o que sobrou de uma cópia anterior sai: uma
+// pasta de GB (o libtorch) não é copiada a cada compilação. Com `por_link` (o cache do cinza), um
+// link para a pasta (uma junção no Windows), sem cópia; sem link possível, a cópia
+bool entregaExtensao(const std::filesystem::path& origem, const std::filesystem::path& destino, bool por_link,
+                     std::string& erro) {
+    namespace fs = std::filesystem;
+    std::error_code ec;
+    if (fs::equivalent(origem, destino, ec)) return true;   // já é ela
+    if (por_link) {
+        apagaArvore(destino, ec);
+        ec.clear();
+        if (criaLinkDePasta(destino, origem, ec)) return true;
+        ec.clear();
+    }
+    if (ehLink(destino) || (fs::exists(destino, ec) && !fs::is_directory(destino, ec))) apagaArvore(destino, ec);
+    ec.clear();
+    fs::create_directories(destino, ec);
+    if (!fs::is_directory(destino, ec)) {
+        erro = "não foi possível criar a pasta '" + textoCaminho(destino) + "'";
+        return false;
+    }
+    std::set<std::string> copiados;
+    for (const pacotes::ArquivoDaPasta& a : pacotes::arquivosDaPasta(textoCaminho(origem))) {
+        copiados.insert(a.relativo);
+        const fs::path d = destino / caminhoUtf8(a.relativo);
+        std::error_code e;
+        std::int64_t instante = 0;
+        if (!ehLink(d) && fs::is_regular_file(d, e) && fs::file_size(d, e) == a.tamanho &&
+            instanteDoArquivo(d, instante) && instante == a.instante)
+            continue;   // igual: fica
+        if (ehLink(d) || fs::is_directory(d, e)) apagaArvore(d, e);
+        e.clear();
+        fs::create_directories(d.parent_path(), e);
+        e.clear();
+        if (!copiaArquivo(caminhoUtf8(a.caminho), d, e)) {
+            erro = "não foi possível copiar '" + a.caminho + "' para '" + textoCaminho(d) +
+                   "' (o programa está rodando?)";
+            return false;
+        }
+    }
+    // as sobras: os arquivos (e os links) que não vieram da origem; depois, as pastas vazias
+    std::vector<fs::path> sobras, pastas;
+    for (auto it = fs::recursive_directory_iterator(destino, ec); !ec && it != fs::recursive_directory_iterator();
+         it.increment(ec)) {
+        std::error_code e;
+        const fs::path& p = it->path();
+        if (ehLink(p)) {
+            it.disable_recursion_pending();
+            if (!copiados.count(textoCaminho(p.lexically_relative(destino)))) sobras.push_back(p);
+        } else if (fs::is_directory(p, e)) {
+            pastas.push_back(p);
+        } else if (!copiados.count(textoCaminho(p.lexically_relative(destino)))) {
+            sobras.push_back(p);
+        }
+    }
+    for (const fs::path& p : sobras) apagaArvore(p, ec);
+    for (auto it = pastas.rbegin(); it != pastas.rend(); ++it) {
+        std::error_code e;
+        if (fs::is_empty(*it, e)) fs::remove(*it, e);
+    }
+    return true;
+}
+
 int recusaSaida(const std::string& saida, const std::string& qual) {
     std::cerr << "Erro: a saída '" << saida << "' é o arquivo de entrada '" << qual
               << "' (gravar nela o apagaria): escolha outro nome com -o.\n";
@@ -104,7 +182,7 @@ static int principal(int argc, char* argv[]) {
 
     std::string arquivo, saida, manifesto;
     bool otimiza = false, emit_cir = false, emit_llvm = false, manter_objeto = false, asan = false,
-         depuracao = false;
+         depuracao = false, extensoes_por_link = false;
     for (std::size_t i = 1; i < args.size(); ++i) {
         const std::string& a = args[i];
         if (a == "-h" || a == "--help") { ajuda(); return 0; }
@@ -122,6 +200,8 @@ static int principal(int argc, char* argv[]) {
         if (a == "-o" && i + 1 < args.size()) { saida = args[++i]; continue; }
         // Q13: o cache do cinza — grava, depois de ligar, o hash de cada arquivo que a compilação leu
         if (a == "--manifesto" && i + 1 < args.size()) { manifesto = args[++i]; continue; }
+        // revisão bruta, item 9: o cache do cinza — a pasta de cada extensão por um link, sem cópia
+        if (a == "--extensoes-por-link") { extensoes_por_link = true; continue; }
         if (a == "-O2") { otimiza = true; continue; }
         if (a == "-O0") { otimiza = false; continue; }
         if (a == "--emit-cir") { emit_cir = true; continue; }
@@ -341,28 +421,30 @@ static int principal(int argc, char* argv[]) {
         std::cerr << relato << "\n";
         return 1;
     }
-    // Q15: as extensões em C++ do programa (extensoes/DESENHO.md 6.3): cada biblioteca (nativo/<nome>
-    // na raiz do projeto dela) vai para a pasta do executável, onde o programa a procura; o
-    // manifesto do cache a inclui (trocar a biblioteca compila de novo)
+    // Q15 e revisão bruta, item 9 (extensoes/DESENHO.md 6.3 e 6.5): a pasta de cada extensão
+    // (nativo/ na raiz do projeto dela, ou a pasta nativa do cache) vai para <nome>.nativo/, ao lado
+    // do executável, onde o programa a procura; o manifesto do cache inclui a impressão dela
     for (const BibliotecaNativa& b : bibliotecasNativas()) {
-        std::string bytes;
         std::error_code ec;
-        const std::filesystem::path destino =
-            std::filesystem::absolute(caminhoUtf8(saida), ec).parent_path() / caminhoUtf8(b.arquivo).filename();
-        if (!leArquivo(b.arquivo, bytes)) {
+        const std::filesystem::path pasta_saida = std::filesystem::absolute(caminhoUtf8(saida), ec).parent_path();
+        if (!std::filesystem::is_regular_file(caminhoUtf8(b.arquivo), ec)) {
             std::filesystem::remove(caminhoUtf8(saida), ec);
             std::cerr << "Erro: a extensão em C++ '" << b.nome << "' não foi encontrada em '" << b.arquivo
                       << "': o czm.mod do projeto diz 'nativo " << b.nome
                       << "', e a biblioteca compilada fica nesse lugar.\n";
             return 1;
         }
-        registraLido(b.arquivo, bytes);
-        if (std::filesystem::equivalent(caminhoUtf8(b.arquivo), destino, ec)) continue;
-        std::ofstream copia(destino, std::ios::binary);
-        copia.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
-        if (!copia) {
-            std::cerr << "Erro: não foi possível copiar a extensão '" << b.nome << "' para '" << textoCaminho(destino)
-                      << "'.\n";
+        if (dentroDe(pasta_saida, caminhoUtf8(b.pasta))) {
+            std::filesystem::remove(caminhoUtf8(saida), ec);
+            std::cerr << "Erro: a saída '" << saida << "' fica dentro da pasta da extensão '" << b.nome << "' ("
+                      << b.pasta << "), que vai inteira para a pasta do executável: escolha outro lugar com -o.\n";
+            return 1;
+        }
+        registraPastaLida(b.pasta);
+        std::string erro;
+        if (!entregaExtensao(caminhoUtf8(b.pasta), pasta_saida / caminhoUtf8(b.nome + ".nativo"), extensoes_por_link,
+                             erro)) {
+            std::cerr << "Erro: a extensão '" << b.nome << "': " << erro << ".\n";
             return 1;
         }
     }

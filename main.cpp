@@ -208,6 +208,8 @@ void printHelp() {
     std::cout << "  get              Escolhe as versões, baixa os pacotes git para o cache e grava o czm.lock\n";
     std::cout << "  ext init <nome>  Cria um projeto de extensão em C++ (o contrato, o C++ pelo SDK, um teste)\n";
     std::cout << "  ext build        Compila o C++ do projeto da extensão em nativo/ (o compilador do sistema)\n";
+    std::cout << "  ext build --empacotar <versão>\n"
+                 "                   E empacota a pasta nativo/ em dist/, para o release do pacote\n";
     std::cout << "  --lsp            O servidor de linguagem (LSP), pela entrada e saída padrão\n";
     std::cout << "  --help, -h       Exibe esta ajuda\n\n";
     std::cout << "Exemplo:\n";

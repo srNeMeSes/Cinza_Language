@@ -790,7 +790,10 @@ const CzHost& host() {
 
 void problema(const std::string& msg) { problemas().push_back(msg); }
 
-// A biblioteca fica ao lado do programa (seção 6.3): nunca pelo PATH nem pela pasta atual
+// A extensão fica ao lado do programa, na pasta <nome>.nativo/ (seções 6.3 e 6.5): nunca pelo PATH
+// nem pela pasta atual. As dependências dela ficam na mesma pasta: no Windows, o
+// LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR as procura ali (durante toda a carga); no Linux, o RPATH $ORIGIN
+// que o cinza ext build grava na biblioteca
 void carrega(Biblioteca& b) {
     b.tentou = true;
 #ifdef _WIN32
@@ -798,7 +801,7 @@ void carrega(Biblioteca& b) {
 #else
     const char* extensao = ".so";
 #endif
-    const fs::path arq = caminhoUtf8(caminhoDoExecutavel()).parent_path() / (b.nome + extensao);
+    const fs::path arq = caminhoUtf8(caminhoDoExecutavel()).parent_path() / (b.nome + ".nativo") / (b.nome + extensao);
     b.arquivo = textoCaminho(arq);
     std::error_code ec;
     if (!fs::is_regular_file(arq, ec)) {
@@ -814,7 +817,7 @@ void carrega(Biblioteca& b) {
     if (!h) {
         problema("não foi possível carregar a extensão '" + b.nome + "' (" + b.arquivo + "): erro " +
                  std::to_string(GetLastError()) + " do Windows (a DLL é de 64 bits? as DLLs de que ela precisa estão "
-                 "ao lado dela?)");
+                 "na pasta dela?)");
         return;
     }
     entrada = reinterpret_cast<Entrada>(reinterpret_cast<void*>(GetProcAddress(h, "cz_extensao_1")));

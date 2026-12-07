@@ -2978,9 +2978,28 @@ Alto
   índice. Medido: s[i:i+2] em laço, 80 mil caracteres, 12.547 → 4 ms. Teste dos dois:
   `tests/strings_e_printf/rb_desempenho_indices.cinza` (1 milhão de caracteres; a versão antiga
   estouraria o limite de tempo do teste).
-- [ ] 9. A distribuição de uma extensão é de um arquivo só (o desenho, §7.1, fala em `.zip`): uma
+- [x] 9. A distribuição de uma extensão é de um arquivo só (o desenho, §7.1, fala em `.zip`): uma
   biblioteca com dependências (libtorch) não chega ao programa. Desenho próprio: manifesto das
   dependências nativas, pacote por plataforma, integridade, carga de todos os componentes. (etapa 4)
+  **Feito (2026-12-07; desenho em extensoes/DESENHO.md 6.5, revisado com outra IA):** a extensão é a
+  pasta `nativo/` inteira (o formato de um arquivo só saiu). O `cinzac -o` a entrega em
+  `<nome>.nativo/`, ao lado do executável, copiando só o que mudou e tirando as sobras; a runtime
+  carrega `<nome>.nativo/<nome>.dll`; o cache do `cinza` usa um link (junção no Windows) e o
+  manifesto, a impressão da pasta (tamanho e instante de cada arquivo). No Linux, o `ext build`
+  grava `-rpath,$ORIGIN` com `--disable-new-dtags` (o `RUNPATH` não valeria na cadeia). O release é
+  `<nome>-<versão>-<plataforma>.tar.gz`, criado por `cinza ext build --empacotar <versão>`, que
+  confere o pacote e carrega a biblioteca num processo à parte. O `cinza get` o extrai pelo `tar` do
+  sistema (decisão do usuário: opção A, não a extração interna) com duas barreiras: a lista das
+  entradas antes (só arquivos e pastas comuns; nomes relativos, sem `..`, ASCII visível, aceitos
+  pelo Windows, sem repetição pela caixa) e o disco depois; o lock guarda o hash do `.tar.gz`, e um
+  selo ao lado da pasta (a origem e a impressão) é conferido em cada compilação. Plataforma:
+  `executa` com a pasta de trabalho (o tar do Windows só abre caminhos em ANSI), `copiaArquivo` com
+  a data, `instanteDoArquivo`, `criaLinkDePasta` e `ehLink`. Limitação documentada: duas extensões
+  com DLLs de mesmo nome em versões diferentes não convivem no Windows. Testes (`run_tests.py`):
+  `extensoes/pasta` (6: a cadeia de duas dependências pelo cache e pelo `cinzac -o`, a cópia
+  incremental e as sobras, a saída dentro da pasta, o `--empacotar` e a dependência que falta) e
+  `extensoes/pacote nativo` (o release pelo `--empacotar`, a pasta adulterada e 8 pacotes
+  maliciosos recusados sem gravar fora). Spec 4.x (`czm.mod`, pacotes, extensões) e capítulo 27.
 
 Médio
 - [x] 10. Texto que não é UTF-8 válido entrava em `string`. **Etapa 2 (decisão 1):** o léxico (erro

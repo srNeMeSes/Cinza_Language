@@ -54,6 +54,7 @@ aparecer em stdout+stderr; linhas `expect`, se houver, devem casar com o
 início do stdout.
 """
 
+import io
 import json
 import os
 import re
@@ -61,6 +62,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+import tarfile
 import tempfile
 import time
 from pathlib import Path
@@ -1130,6 +1132,136 @@ def compilador_cxx():
     return None
 
 
+def pasta_da_extensao(binario, base, cxx, cc):
+    """Revisão bruta, item 9 (extensoes/DESENHO.md 6.5): a extensão é a pasta nativo/ inteira. Uma
+    extensão (pelo cinza ext build) que depende de uma biblioteca, que depende de outra (a cadeia:
+    no Linux, o RPATH $ORIGIN no formato antigo vale para as dependências das dependências), todas
+    em nativo/: roda pelo cache do cinza (por link) e pelo cinzac -o (a pasta copiada só no que
+    mudou, sem sobras); a saída dentro da pasta é recusada; o --empacotar confere e carrega o
+    pacote, e acusa uma dependência que falta."""
+    r = []
+    nt = os.name == "nt"
+    raiz = base / "comdep"
+    amb = dict(os.environ, CINZA_CXX=cxx, CINZA_CACHE=str(base / "cc_comdep"))
+    subprocess.run([str(binario), "ext", "init", "comdep"], cwd=base, capture_output=True, env=amb)
+    nativo = raiz / "nativo"
+    nativo.mkdir(parents=True, exist_ok=True)
+    (raiz / "dep2.c").write_text(
+        "#ifdef _WIN32\n#define EXPORTA __declspec(dllexport)\n#else\n"
+        "#define EXPORTA __attribute__((visibility(\"default\")))\n#endif\n"
+        "EXPORTA int dep2_valor(void) { return VALOR; }\n", encoding="utf-8")
+    (raiz / "dep.c").write_text(
+        "#ifdef _WIN32\n#define EXPORTA __declspec(dllexport)\n#else\n"
+        "#define EXPORTA __attribute__((visibility(\"default\")))\n#endif\n"
+        "int dep2_valor(void);\nEXPORTA int dep_valor(void) { return dep2_valor() + 2; }\n", encoding="utf-8")
+    dep2 = nativo / ("dep2.dll" if nt else "libdep2.so")
+    dep = nativo / ("dep.dll" if nt else "libdep.so")
+
+    def compila_dep2(valor):
+        cmd = [cc, "-shared", "-O2", f"-DVALOR={valor}", "-o", str(dep2), str(raiz / "dep2.c")]
+        if not nt:
+            cmd.insert(1, "-fPIC")
+        return subprocess.run(cmd, capture_output=True).returncode == 0
+
+    # a do meio sem RPATH: a dep2 só é achada pelo RPATH da extensão (o DT_RPATH vale na cadeia)
+    cmd = [cc, "-shared", "-O2", "-o", str(dep), str(raiz / "dep.c")]
+    cmd += [str(dep2)] if nt else ["-fPIC", f"-L{nativo}", "-ldep2"]
+    ok_deps = compila_dep2(40) and subprocess.run(cmd, capture_output=True).returncode == 0
+    (raiz / "cpp" / "comdep.cpp").write_text(
+        '#include <cinza/extensao.hpp>\nextern "C" int dep_valor(void);\n'
+        'CINZA_EXTENSAO(comdep, m) { m.funcao("valor", [] { return static_cast<int32_t>(dep_valor()); }); }\n',
+        encoding="utf-8")
+    (raiz / "comdep.cinza").write_text("module comdep;\npub extern fn valor() -> i32;\n", encoding="utf-8")
+    (raiz / "teste.cinza").write_text("import comdep;\nfn main() { print(comdep.valor()); }\n", encoding="utf-8")
+    amb["CINZA_CXXFLAGS"] = str(dep) if nt else f"-L{nativo} -ldep -Wl,-rpath-link,{nativo}"
+    pb = subprocess.run([str(binario), "ext", "build"], cwd=raiz, capture_output=True, env=amb)
+    if not ok_deps or pb.returncode != 0:
+        return [("extensoes/pasta: compilar a extensão com dependências", False,
+                 pb.stderr.decode("utf-8", "replace")[-800:])]
+
+    def cinza(*args, cwd=raiz):
+        p = subprocess.run([str(binario), *args], cwd=cwd, capture_output=True, env=amb, timeout=TIMEOUT_S * 4)
+        return p.returncode, p.stdout.decode("utf-8", "replace").replace("\r\n", "\n"), \
+            p.stderr.decode("utf-8", "replace")
+
+    rc, o, e = cinza("teste.cinza")
+    manifestos = [m.read_text(encoding="utf-8") for m in (base / "cc_comdep").glob("*/manifesto")]
+    entrada = next((base / "cc_comdep").glob("*/comdep.nativo"), None)
+    if entrada is None:
+        link = False
+    elif nt:
+        link = bool(os.lstat(entrada).st_file_attributes & 0x400)   # FILE_ATTRIBUTE_REPARSE_POINT
+    else:
+        link = entrada.is_symlink()
+    r.append(("extensoes/pasta: a cadeia de dependências em nativo/ carrega pelo cinza (o cache por link)",
+              rc == 0 and o == "42\n" and any("pasta-" in m for m in manifestos) and link,
+              f"{rc} {o!r} {e[-400:]!r} link={link} {manifestos!r}"[:1200]))
+
+    # o cinzac ao lado do cinza (o pacote, no CI do Linux) ou o do repositório
+    nome_cinzac = "cinzac.exe" if nt else "cinzac"
+    cinzac = next((c for c in (Path(binario).resolve().parent / nome_cinzac, RAIZ / "llvm" / "bin" / nome_cinzac)
+                   if c.is_file()), RAIZ / "llvm" / "bin" / nome_cinzac)
+    saida = base / "entrega" / ("prog.exe" if nt else "prog")
+    saida.parent.mkdir()
+
+    def compila_e_roda():
+        c = subprocess.run([str(cinzac), "teste.cinza", "-o", str(saida)], cwd=raiz, capture_output=True)
+        if c.returncode != 0:
+            return c.returncode, "", c.stderr.decode("utf-8", "replace")
+        x = subprocess.run([str(saida)], cwd=base, capture_output=True, timeout=TIMEOUT_S)
+        return x.returncode, x.stdout.decode("utf-8", "replace").replace("\r\n", "\n"), \
+            x.stderr.decode("utf-8", "replace")
+
+    rc, o, e = compila_e_roda()
+    copia = saida.parent / "comdep.nativo"
+    nomes = sorted(x.name for x in copia.iterdir()) if copia.is_dir() else []
+    r.append(("extensoes/pasta: o cinzac -o leva a pasta inteira (<nome>.nativo/) e o programa roda dela",
+              rc == 0 and o == "42\n" and nomes == sorted(["comdep" + (".dll" if nt else ".so"), dep.name, dep2.name]),
+              f"{rc} {o!r} {e[-400:]!r} {nomes}"))
+
+    copia.mkdir(exist_ok=True)
+    (copia / "sobra.txt").write_text("x", encoding="utf-8")
+    (nativo / "dados").mkdir()
+    (nativo / "dados" / "leia.txt").write_text("dados", encoding="utf-8")
+    ok_dep2 = compila_dep2(50)
+    rc, o, e = compila_e_roda()
+    rc2, o2, e2 = cinza("teste.cinza")
+    r.append(("extensoes/pasta: o que mudou na pasta vai para a cópia (e para o cache), e as sobras saem",
+              ok_dep2 and rc == 0 and o == "52\n" and not (copia / "sobra.txt").exists() and
+              (copia / "dados" / "leia.txt").is_file() and rc2 == 0 and o2 == "52\n",
+              f"{rc} {o!r} {e[-300:]!r} | {rc2} {o2!r} {e2[-300:]!r}"))
+
+    (nativo / "dentro").mkdir()
+    c = subprocess.run([str(cinzac), "teste.cinza", "-o", str(nativo / "dentro" / ("p.exe" if nt else "p"))],
+                       cwd=raiz, capture_output=True)
+    err = c.stderr.decode("utf-8", "replace")
+    r.append(("extensoes/pasta: a saída dentro da pasta da extensão é recusada",
+              c.returncode == 1 and "fica dentro da pasta da extensão" in err and not (nativo / "dentro" / "comdep.nativo").exists(),
+              f"{c.returncode} {err[-300:]!r}"))
+    shutil.rmtree(nativo / "dentro", ignore_errors=True)
+
+    plat = "windows-x64" if nt else "linux-x64"
+    pacote = raiz / "dist" / f"comdep-v1.0.0-{plat}.tar.gz"
+    rc, o, e = cinza("ext", "build", "--empacotar", "v1.0.0")
+    conteudo = []
+    if pacote.is_file():
+        with tarfile.open(pacote) as t:
+            conteudo = sorted(m.name for m in t.getmembers() if m.isfile())
+    r.append(("extensoes/pasta: o ext build --empacotar confere e carrega o pacote (a pasta inteira)",
+              rc == 0 and "conferido e carregado" in o and conteudo == sorted(
+                  ["comdep" + (".dll" if nt else ".so"), dep.name, dep2.name, "dados/leia.txt"]),
+              f"{rc} {o[-300:]!r} {e[-500:]!r} {conteudo}"))
+
+    guardada = dep2.read_bytes()
+    dep2.unlink()
+    rc, o, e = cinza("ext", "build", "--empacotar", "v1.0.0")
+    dep2.write_bytes(guardada)
+    r.append(("extensoes/pasta: o --empacotar acusa a dependência que falta na pasta (e não deixa o pacote)",
+              rc == 1 and "não carrega" in e and not pacote.exists(), f"{rc} {e[-500:]!r}"))
+    return r
+
+
+
 def pacotes_nativos(binario, base, cxx):
     """Q15, fase 5: um pacote git com código nativo (o projeto do cinza ext init, num repositório
     temporário): o cinza add sem --nativo recusa; com ele, o cinza get compila a fonte (a linha
@@ -1177,10 +1309,15 @@ def pacotes_nativos(binario, base, cxx):
               rc2 == 0 and o2 == "olá, app! 9\n", f"{rc} {e[-400:]!r} {lock!r} | {rc2} {o2!r} {e2[-300:]!r}"))
 
     if shutil.which("curl"):
-        biblioteca = next((pasta / "cache").glob("*.nativo/geo" + ext))
+        # revisão bruta, item 9: o release leva a pasta da extensão num .tar.gz (ext build --empacotar)
+        rc_e, _, e_e = roda("ext", "build", "--empacotar", "v1.0.0", cwd=pasta / "repos" / "geo")
         rel = pasta / "rel" / "v1.0.0"
         rel.mkdir(parents=True)
-        shutil.copy(biblioteca, rel / f"geo-v1.0.0-{plat}{ext}")
+        bom = pasta / "repos" / "geo" / "dist" / f"geo-v1.0.0-{plat}.tar.gz"
+        if rc_e != 0 or not bom.is_file():
+            r.append(("extensoes/pacote nativo: o ext build --empacotar", False, e_e[-500:]))
+            return r
+        shutil.copy(bom, rel / f"geo-v1.0.0-{plat}.tar.gz")
         shutil.rmtree(pasta / "cache")
         (app / "czm.lock").unlink()
         base_url = "file:///" + (pasta / "rel").as_posix().lstrip("/")
@@ -1193,8 +1330,76 @@ def pacotes_nativos(binario, base, cxx):
         with open(next((pasta / "cache").glob("*.nativo/geo" + ext)), "ab") as f:
             f.write(b"x")
         rc, _, e = roda("main.cinza")
-        r.append(("extensoes/pacote nativo: o binário adulterado no cache é recusado",
-                  rc == 1 and "não confere com o hash do czm.lock" in e, f"{rc} {e[-300:]!r}"))
+        r.append(("extensoes/pacote nativo: a pasta adulterada no cache é recusada",
+                  rc == 1 and "não confere com o czm.lock" in e and "rode 'cinza get'" in e, f"{rc} {e[-300:]!r}"))
+
+        # revisão bruta, item 9: os pacotes que o cinza get recusa antes de extrair (ou depois, no
+        # disco) — cada um com a biblioteca certa, e mais uma entrada ruim
+        with tarfile.open(bom) as t:
+            boa = t.extractfile("geo" + ext).read()
+        alvo = rel / f"geo-v1.0.0-{plat}.tar.gz"
+        fora = pasta / "fora.txt"
+        absoluto = Path(tempfile.gettempdir()) / f"cinza_teste_absoluto_{os.getpid()}.txt"
+
+        def pacote_ruim(extra):
+            with tarfile.open(alvo, "w:gz", format=tarfile.GNU_FORMAT) as t:
+                ti = tarfile.TarInfo("geo" + ext)
+                ti.size = len(boa)
+                t.addfile(ti, io.BytesIO(boa))
+                extra(t)
+
+        def arquivo(nome, dados=b"x"):
+            def f(t):
+                ti = tarfile.TarInfo(nome)
+                ti.size = len(dados)
+                t.addfile(ti, io.BytesIO(dados))
+            return f
+
+        def link(nome, para, tipo):
+            def f(t):
+                ti = tarfile.TarInfo(nome)
+                ti.type = tipo
+                ti.linkname = para
+                t.addfile(ti)
+            return f
+
+        casos = [
+            ("um '..'", arquivo("../../fora.txt"), "'..'"),
+            ("um link simbólico", link("atalho", "../../fora.txt", tarfile.SYMTYPE), "link simbólico"),
+            ("um link físico", link("duro", "geo" + ext, tarfile.LNKTYPE), "link físico"),
+            ("um nome de dispositivo do Windows", arquivo("CON.txt"), "dispositivo"),
+            ("dois nomes que só diferem na caixa", lambda t: (arquivo("Leia.txt")(t), arquivo("leia.TXT")(t)),
+             "duas vezes"),
+            ("um arquivo especial", link("fila", "", tarfile.FIFOTYPE), "arquivo especial"),
+        ]
+        for nome, extra, motivo in casos:
+            pacote_ruim(extra)
+            (app / "czm.lock").unlink(missing_ok=True)
+            rc, _, e = roda("get", extra={"CINZA_NATIVO_BASE": base_url})
+            r.append((f"extensoes/pacote nativo: o get recusa um pacote com {nome}",
+                      rc == 1 and "foi recusado" in e and motivo in e and not fora.exists(), f"{rc} {e[-400:]!r}"))
+        # sem a biblioteca na raiz
+        with tarfile.open(alvo, "w:gz") as t:
+            arquivo("leia.txt")(t)
+        (app / "czm.lock").unlink(missing_ok=True)
+        rc, _, e = roda("get", extra={"CINZA_NATIVO_BASE": base_url})
+        r.append(("extensoes/pacote nativo: o get recusa um pacote sem a biblioteca na raiz",
+                  rc == 1 and "não tem a biblioteca" in e, f"{rc} {e[-400:]!r}"))
+        # um caminho absoluto: recusado pelo nome (o tar do Windows o lista com a barra) ou com a
+        # barra tirada pelo tar (o GNU); nos dois, nada é gravado fora da pasta
+        pacote_ruim(arquivo("/" + absoluto.as_posix().split(":", 1)[-1].lstrip("/")))   # sem a letra do disco
+        (app / "czm.lock").unlink(missing_ok=True)
+        rc, _, e = roda("get", extra={"CINZA_NATIVO_BASE": base_url})
+        r.append(("extensoes/pacote nativo: um caminho absoluto no pacote não grava fora da pasta",
+                  not absoluto.exists() and (rc == 0 or "caminho absoluto" in e), f"{rc} {e[-400:]!r}"))
+        absoluto.unlink(missing_ok=True)
+        # o pacote bom de volta: o get o instala de novo, e o programa roda
+        shutil.copy(bom, alvo)
+        (app / "czm.lock").unlink(missing_ok=True)
+        rc, _, e = roda("get", extra={"CINZA_NATIVO_BASE": base_url})
+        rc2, o2, e2 = roda("main.cinza")
+        r.append(("extensoes/pacote nativo: depois das recusas, o pacote bom instala e o programa roda",
+                  rc == 0 and rc2 == 0 and o2 == "olá, app! 9\n", f"{rc} {e[-300:]!r} | {rc2} {o2!r} {e2[-300:]!r}"))
 
     # cada linha que traz o pacote nativo precisa da marca: um pacote local que o pede sem ela é
     # recusado, mesmo com o projeto o pedindo com a marca (antes, a segunda linha não era conferida)
@@ -1317,6 +1522,7 @@ def testes_de_extensoes(binario):
                                      f"{pb.stderr.decode('utf-8', 'replace').strip()[-800:]}; teste {pt.returncode}: "
                                      f"{saida!r} {pt.stderr.decode('utf-8', 'replace').strip()[:400]}")
             r.append(("extensoes/cinza ext init e ext build (o projeto gerado compila e roda)", ok, detalhe))
+            r += pasta_da_extensao(binario, base, cxx, cc)
             if shutil.which("git"):
                 r += pacotes_nativos(binario, base, cxx)
         BASES_PROPRIAS.append(destino)
