@@ -3091,7 +3091,7 @@ Baixo
 - [x] 27. `s += "x"` em laço é quadrático. **Etapa 3:** documentado no capítulo 6 (num texto grande,
   a lista e o `Strings.join`; o capítulo 24 já mede a diferença).
 - [x] 28. Documentação atrasada: spec 1.6 (o `?` do ternário), 7.4 (os subcomandos), comentários do
-  `VM::fail`. **Etapa 5:** o `? :` na 1.6; a 7.4 com o `--version` e a tabela dos subcomandos (fmt,
+  `VM::fail`. **Etapa 5:** o ternário (`(c) ? a else b`) na 1.6 — a primeira versão desta correção o escreveu como `? :`, a forma do C, e foi corrigida no release da 0.10.0; a 7.4 com o `--version` e a tabela dos subcomandos (fmt,
   init, add, remove, get, ext, --lsp); os comentários do `llvm/cinzart.cpp`; a ajuda do `cinza`
   com o `--nativo` do `add`.
 - [x] 29. Mensagens: índice negativo diferente na leitura e na escrita; a entrada inteira dentro da

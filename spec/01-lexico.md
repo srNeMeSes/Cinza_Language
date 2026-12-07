@@ -161,8 +161,7 @@ fn main() {
 &&  ||  !                  lógicos (sinônimos: and, or, not)
 =   +=  -=  *=  /=  %=     atribuição
 ->                         tipo de retorno
-?                          tipo opcional (T?, seção 3.10)
-?   :                      operador ternário (c ? a : b, seção 5.3)
+?                          tipo opcional (T?, seção 3.10) e o ternário ((c) ? a else b, seção 5.3)
 .   ,   ;   :              ponto, vírgula, ponto e vírgula, dois-pontos
 (   )   {   }   [   ]      agrupadores
 ```
