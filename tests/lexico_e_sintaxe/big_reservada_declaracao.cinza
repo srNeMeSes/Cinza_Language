@@ -1,0 +1,6 @@
+// big no começo de uma declaração: a mensagem é a da palavra reservada, não "esperado expressão"
+fn main() {
+  big x = 1;
+  print(x);
+}
+// expect-error: 3:3: SyntaxError: 'big' é uma palavra reservada para uma versão futura da Cinza (o inteiro de precisão arbitrária): ela ainda não tem uso (como tipo, por enquanto, use i64)

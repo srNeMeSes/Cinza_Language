@@ -3249,6 +3249,26 @@ extensões em C++ (acima).
   módulos: menos de 10 publicações, e a última é a do último texto; com o servidor antigo, 20).
 - **Item 36, avaliado e adiado** (no item, acima): as medidas não pedem a representação direta.
 
+**Números maiores que o i64 (2026-12-07, avaliado a pedido do autor, antes do Q9).** O autor
+perguntou por `u32`/`u64` e, depois, por `i128` (com um `f128`). Avaliado:
+- **`u32`/`u64` não entram.** Cabem nas regras (a promoção vira "o menor tipo que contém os dois":
+  `i32 + u32` é `i64`, `i64 + u64` é erro de compilação, sem a armadilha do C), mas servem sobretudo
+  para manipular bits, e a Cinza não terá operadores de bits nem aritmética que dá a volta (decisão
+  do autor: não quer manipulação de bits na linguagem). O `u64` só dobra o intervalo do `i64`.
+- **`i128` não entra:** atende uma faixa estreita (multiplicar dois `i64`, fatoriais até 33!) e
+  exige mexer na representação dos valores (16 bytes de dado, num valor de 16 bytes ao todo).
+  **`f128` também não:** sem suporte no processador (contas em software, 10 a 100 vezes mais
+  lentas) e sem as funções matemáticas em precisão quádrupla na runtime.
+- **O desenho escolhido para números grandes é um `big` embutido** — um inteiro de precisão
+  arbitrária, com operadores da linguagem (como o `+` de `string`, não sobrecarga), no topo da
+  família dos inteiros (`i32` → `i64` → `big`: a promoção nunca perde nada), que nunca estoura. Ele
+  cabe no valor de 16 bytes de hoje (vive no heap, como um texto). **Não implementado agora:** a
+  palavra `big` foi **reservada** antes do congelamento (léxico: `KW_RESERVADA`; o parser diz que ela é
+  reservada para uma versão futura, como nome, como tipo e no começo de uma declaração), para que
+  o tipo possa entrar em qualquer 1.x sem quebrar programas. Spec 1.4, apêndice C do livro (C.3), a
+  gramática do VS Code; três testes usavam `big` como nome de variável (viraram `grande`). Testes:
+  `tests/lexico_e_sintaxe/big_reservada_*`.
+
 ## Registro de decisões
 
 | Data | Item | Decisão | Motivo |

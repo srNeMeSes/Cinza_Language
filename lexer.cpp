@@ -39,6 +39,10 @@ const std::unordered_map<std::string, TokenType> Lexer::keywords = {
     {"yield",    TokenType::KW_YIELD},     // o valor de um bloco de else (Q1b)
     {"module",   TokenType::KW_MODULE},    // module a.b; — o nome do módulo (Q1f)
     {"extern",   TokenType::KW_EXTERN},    // extern fn: numa extensão em C++ (Q15)
+    // reservadas para versões futuras (2026-12-07, decisão do autor, antes do congelamento): um
+    // nome que vira palavra depois da 1.0 quebraria programas; reservado agora, o recurso pode
+    // entrar em qualquer 1.x. big: o inteiro de precisão arbitrária, no topo da família dos inteiros
+    {"big",      TokenType::KW_RESERVADA},
     // C1: and/or/not são sinônimos de &&, || e ! (mesmo token)
     {"and", TokenType::OP_AND},
     {"or",  TokenType::OP_OR},

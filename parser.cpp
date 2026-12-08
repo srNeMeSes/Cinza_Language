@@ -22,6 +22,12 @@ struct DepthGuard {
 };
 
 // A7: 'var' em qualquer ponto do tipo (inclusive list<var>)
+// Uma palavra reservada para uma versão futura (lexer.cpp: big), na mensagem
+static std::string reservadaParaOFuturo(const std::string& palavra) {
+    std::string para = palavra == "big" ? " (o inteiro de precisão arbitrária)" : "";
+    return "'" + palavra + "' é uma palavra reservada para uma versão futura da Cinza" + para;
+}
+
 static bool containsVar(const Type* type) {
     if (!type) return false;
     if (type->kind == Type::Kind::VAR) return true;
@@ -126,6 +132,13 @@ const Token& Parser::consume(TokenType type, const std::string& message) {
         throw ParseError(message, onde);
     }
 
+    // uma palavra reservada para uma versão futura (big), onde se espera um nome
+    if (type == TokenType::IDENTIFIER && check(TokenType::KW_RESERVADA)) {
+        const std::string m = message + ": " + reservadaParaOFuturo(peek().lexeme) + ", e não pode ser usada "
+                              "como nome; escolha outro";
+        error(m, peek());
+        throw ParseError(m, peek());
+    }
     // Q7: uma palavra reservada (class, i32, list...) onde se espera um nome: um identificador já
     // teria passado pelo check acima, então uma palavra aqui só pode ser reservada. Só quando o
     // esperado é um nome (onde se espera um tipo, como no except, a mensagem de quem chamou basta)
@@ -344,6 +357,11 @@ TypePtr Parser::parseTypeInner() {
         }
         return custom;
     } else {
+        if (type_token.type == TokenType::KW_RESERVADA) {
+            error(reservadaParaOFuturo(type_token.lexeme) + ": o tipo ainda não existe (por enquanto, use i64)",
+                  type_token);
+            throw ParseError("Tipo inválido", type_token);
+        }
         error("Esperado tipo válido");
         throw ParseError("Tipo inválido", type_token);
     }
@@ -824,6 +842,11 @@ ExprPtr Parser::parsePrimaryExpr() {
         error("'else' sem 'if': ele vem logo depois do '}' de um if (confira se sobrou um '}' ou um ';' "
               "antes dele)", aqui);
         throw ParseError("else sem if", aqui);
+    }
+    if (aqui.type == TokenType::KW_RESERVADA) {
+        error(reservadaParaOFuturo(aqui.lexeme) + ": ela ainda não tem uso (como tipo, por enquanto, use i64)",
+              aqui);
+        throw ParseError("palavra reservada", aqui);
     }
     error("Esperado expressão");
     throw ParseError("Expressão inválida", peek());

@@ -1,0 +1,9 @@
+// big como tipo de parâmetro: o tipo ainda não existe (reservado para uma versão futura)
+fn dobro(big x) -> i64 {
+  return x * 2;
+}
+
+fn main() {
+  print(dobro(2));
+}
+// expect-error: 2:10: SyntaxError: 'big' é uma palavra reservada para uma versão futura da Cinza (o inteiro de precisão arbitrária): o tipo ainda não existe (por enquanto, use i64)

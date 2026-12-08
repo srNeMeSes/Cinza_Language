@@ -1,0 +1,6 @@
+// big é reservada para uma versão futura (o inteiro de precisão arbitrária; decisão do autor em
+// 2026-12-07, antes do congelamento): não serve de nome, e a mensagem diz por quê
+fn main() {
+  i64 big = 1;
+}
+// expect-error: 4:7: SyntaxError: Esperado nome da variável: 'big' é uma palavra reservada para uma versão futura da Cinza (o inteiro de precisão arbitrária), e não pode ser usada como nome; escolha outro

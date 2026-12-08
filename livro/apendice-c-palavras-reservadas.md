@@ -33,7 +33,34 @@ fn main() {
 SyntaxError: Esperado nome da variável: 'class' é uma palavra reservada e não pode ser usada como nome; escolha outro
 ```
 
-## C.3 Os sinônimos
+## C.3 Reservada para o futuro: `big`
+
+Uma palavra é reservada sem ter uso ainda: **`big`**. Ela está guardada para uma versão futura da
+Cinza — um **inteiro de precisão arbitrária**, que cresce o quanto o número precisar, sem nunca
+estourar, como o `int` do Python. Ele ficaria no topo da família dos inteiros, e a regra de sempre
+continuaria valendo: a promoção não perde nada (`i32` → `i64` → `big`).
+
+Por que reservar agora? A partir da 1.0, a Cinza promete que um programa que compila continua
+compilando. Transformar em palavra reservada um nome que hoje é válido — uma variável chamada `big`
+— quebraria essa promessa. Reservada antes, a palavra pode virar um tipo em qualquer versão 1.x sem
+quebrar nada.
+
+Por enquanto, `big` não serve de nome nem de tipo:
+
+```cinza
+fn main() {
+  i64 big = 1;
+}
+```
+
+```erro
+SyntaxError: Esperado nome da variável: 'big' é uma palavra reservada para uma versão futura da Cinza (o inteiro de precisão arbitrária), e não pode ser usada como nome; escolha outro
+```
+
+Para números maiores que os de um `i64` (até 9.223.372.036.854.775.807), não há ainda um tipo na
+linguagem: uma extensão em C++ (capítulos 27 e 28) pode trazer uma biblioteca de números grandes.
+
+## C.4 Os sinônimos
 
 | Palavra | É o mesmo que |
 |---------|---------------|
@@ -57,7 +84,7 @@ fn main() {
 string true true true true
 ```
 
-## C.4 As embutidas não são reservadas
+## C.5 As embutidas não são reservadas
 
 `print`, `printf`, `format`, `input`, `range`, `type`, `exit` e `pause` são **funções**, disponíveis
 sem `import` (capítulo 5). Não são palavras reservadas: uma função do programa com o mesmo nome tem
@@ -79,7 +106,7 @@ meu type
 
 Funciona, mas confunde quem lê: prefira outro nome.
 
-## C.5 Depois do apelido de um módulo
+## C.6 Depois do apelido de um módulo
 
 Logo depois de `apelido.`, uma palavra reservada vale como nome. É o que permite as funções do
 `Random` com o nome do tipo que devolvem:
@@ -97,7 +124,7 @@ fn main() {
 true
 ```
 
-## C.6 Os nomes são ASCII
+## C.7 Os nomes são ASCII
 
 Um nome (de variável, função, tipo...) usa só letras sem acento, dígitos e `_`, e não começa com
 dígito. Acentos ficam nos textos e nos comentários:
@@ -112,7 +139,7 @@ fn main() {
 LexicalError: Identificadores não podem conter 'ç' (em 'ação'). Use apenas letras sem acento (a-z, A-Z), dígitos e '_'.
 ```
 
-## C.7 Palavras de outras linguagens
+## C.8 Palavras de outras linguagens
 
 Estas palavras **não existem** na Cinza. O compilador as reconhece e diz o que usar no lugar:
 

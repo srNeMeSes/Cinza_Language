@@ -1,6 +1,6 @@
 // A5: overflow de soma inteira gera OverflowError (antes dava a volta para o negativo).
 fn main() {
-  i64 big = 9223372036854775807;
-  print(big + 1);
+  i64 grande = 9223372036854775807;
+  print(grande + 1);
 }
 // expect-error: OverflowError

@@ -59,6 +59,11 @@ Nomes de tipo, também reservados:
 i32  i64  f32  f64  string  str  bool  void  var  list  dict  pair
 ```
 
+Reservada para uma versão futura, sem uso ainda: `big` (o inteiro de precisão arbitrária, que
+fecharia a família dos inteiros: `i32` → `i64` → `big`). Ela não pode ser nome de nada; usá-la como
+tipo é erro, com a mensagem dizendo que o tipo ainda não existe. Reservada antes da 1.0, ela pode
+virar um tipo em qualquer versão 1.x sem quebrar nenhum programa.
+
 `and`, `or` e `not` são sinônimos exatos de `&&`, `||` e `!`; `str` é sinônimo exato de
 `string`.
 

@@ -551,6 +551,11 @@
           "match": "\\b(pub|const|extern)\\b"
         },
         {
+          "comment": "reservada para uma versão futura (o inteiro de precisão arbitrária): sem uso ainda",
+          "name": "keyword.other.reserved.cinza",
+          "match": "\\bbig\\b"
+        },
+        {
           "name": "storage.type.cinza",
           "match": "\\b(fn|class|struct|enum|interface|error)\\b"
         },
