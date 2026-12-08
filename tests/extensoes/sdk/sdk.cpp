@@ -24,6 +24,16 @@ std::vector<int64_t> sequencia(int32_t n) {
     return r;
 }
 
+// Revisão das extensões (2026-12-08): os inteiros sem sinal e os pequenos, com a faixa conferida
+uint32_t tres_bilhoes() { return 3000000000u; }
+std::size_t tamanho_enorme() { return static_cast<std::size_t>(-1); }
+uint32_t dobro_sem_sinal(uint32_t x) { return x * 2u; }
+int16_t curto(int16_t x) { return x; }
+// os bytes, de ida e volta
+std::vector<uint8_t> inverte_bytes(const std::vector<uint8_t>& b) { return std::vector<uint8_t>(b.rbegin(), b.rend()); }
+// a mensagem de um erro do sistema em Windows-1252 (não é UTF-8): o texto fica, o byte é escapado
+int32_t falha_latin1() { throw std::runtime_error("conex\xe3o recusada"); }
+
 std::vector<std::string> separa(const std::string& s, const std::string& sep) {
     std::vector<std::string> r;
     std::size_t i = 0;
@@ -85,6 +95,17 @@ private:
     std::vector<int32_t> v_;
 };
 
+// o objeto que pode faltar, e uma lista de objetos novos (revisão das extensões)
+std::optional<std::unique_ptr<Pilha>> talvez_pilha(bool tem) {
+    if (!tem) return std::nullopt;
+    return std::make_unique<Pilha>("talvez");
+}
+std::vector<std::unique_ptr<Pilha>> varias_pilhas(int32_t n) {
+    std::vector<std::unique_ptr<Pilha>> r;
+    for (int32_t i = 0; i < n; ++i) r.push_back(std::make_unique<Pilha>("p" + std::to_string(i)));
+    return r;
+}
+
 std::unique_ptr<Pilha> pilha_de(const std::vector<int32_t>& l) {
     auto p = std::make_unique<Pilha>("de lista");
     for (int32_t x : l) p->empilha(x);
@@ -117,5 +138,13 @@ CINZA_EXTENSAO(sdk, m) {
         .metodo("nome", &Pilha::nome)
         .metodo("itens", &Pilha::itens);
     m.funcao("pilha_de", &pilha_de);
+    m.funcao("tres_bilhoes", &tres_bilhoes);
+    m.funcao("tamanho_enorme", &tamanho_enorme);
+    m.funcao("dobro_sem_sinal", &dobro_sem_sinal);
+    m.funcao("curto", &curto);
+    m.funcao("inverte_bytes", &inverte_bytes);
+    m.funcao("falha_latin1", &falha_latin1);
+    m.funcao("talvez_pilha", &talvez_pilha);
+    m.funcao("varias_pilhas", &varias_pilhas);
     m.funcao("soma_pilha", &soma_pilha);
 }

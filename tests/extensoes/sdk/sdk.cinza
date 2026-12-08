@@ -28,4 +28,12 @@ pub extern class Pilha {
 }
 
 pub extern fn pilha_de(const list<i32> l) -> Pilha;
+pub extern fn tres_bilhoes() -> i64;
+pub extern fn tamanho_enorme() -> i64;
+pub extern fn dobro_sem_sinal(i64 x) -> i64;
+pub extern fn curto(i32 x) -> i32;
+pub extern fn inverte_bytes(const list<i32> b) -> list<i32>;
+pub extern fn falha_latin1() -> i32;
+pub extern fn talvez_pilha(bool tem) -> Pilha?;
+pub extern fn varias_pilhas(i32 n) -> list<Pilha>;
 pub extern fn soma_pilha(Pilha p) -> i32;

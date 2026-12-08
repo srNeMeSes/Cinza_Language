@@ -18,8 +18,14 @@
 //     }
 //
 // Os tipos (o C++ → o contrato .cinza):
-//     int32_t (e todo inteiro de 4 bytes) → i32      int64_t (8 bytes) → i64
-//     float → f32      double → f64      bool → bool
+//     int32_t → i32      int64_t → i64      float → f32      double → f64      bool → bool
+//     os outros inteiros, com a faixa conferida nos dois sentidos (um valor que não cabe é
+//     ExtensionError, nunca um número errado em silêncio):
+//         int8_t, int16_t, uint8_t, uint16_t → i32       uint32_t → i64 (cabe sempre)
+//         uint64_t, size_t → i64 (até 9223372036854775807)
+//     std::vector<uint8_t> → list<i32>, de 0 a 255: os bytes (como os do Files.read_bytes)
+//     (char não é aceito — texto ou número? —, nem long no Windows, onde ele tem 32 bits e no
+//     Linux 64: use std::string, uint8_t ou int32_t/int64_t)
 //     std::string, std::string_view (parâmetro, emprestado) → string
 //     std::optional<T> → T?
 //     std::vector<T> (cópia) → parâmetro "const list<T>", retorno "list<T>"
@@ -29,7 +35,11 @@
 //     cz::ListaConst<T> (só leitura) → "const list<T>"
 //     cz::Dict<K, V> → "dict<K, V>"      cz::DictConst<K, V> → "const dict<K, V>"
 //     uma classe registrada com m.classe<T>("Nome"): parâmetro T&, const T& ou T* → "Nome";
-//         retorno std::unique_ptr<T> ou T (o objeto novo passa à runtime) → "Nome"
+//         retorno std::unique_ptr<T> ou T (o objeto novo passa à runtime) → "Nome";
+//         retorno std::optional<std::unique_ptr<T>> → "Nome?" (std::nullopt é null)
+//         retorno std::vector<std::unique_ptr<T>> → "list<Nome>" (os objetos novos)
+//         (um retorno T& ou T* de uma classe registrada não compila: a Cinza não acha o objeto
+//         dela por um ponteiro do C++, e devolver uma cópia em silêncio mudaria o significado)
 //
 // Os erros: `throw cz::Erro("ForaDoMapa", "mensagem")` lança o error declarado no contrato;
 // `throw cz::Erro("mensagem")`, qualquer std::exception ou outra exceção viram ExtensionError.
@@ -47,6 +57,7 @@
 #include <deque>
 #include <exception>
 #include <functional>
+#include <limits>
 #include <map>
 #include <memory>
 #include <optional>
@@ -106,17 +117,55 @@ template <class T> struct EhOpcional<std::optional<T>> : std::true_type {};
 
 template <class T, class = void> struct Tipo;   // sem especialização: uma classe registrada
 
+// Os inteiros (revisão das extensões, 2026-12-08). Antes, todo inteiro de 4 bytes virava i32 e todo
+// de 8, i64, sem conferência: um uint32_t de 3 bilhões chegava à Cinza como -1294967296, um size_t
+// máximo como -1, e um -1 da Cinza num parâmetro uint32_t virava 4294967295 — contas que mentiam.
+// Agora: i32 para os que cabem num i32 (int32_t e os pequenos), i64 para os outros, e a faixa
+// conferida onde o tipo do C++ não cobre o da Cinza (ou o contrário)
+template <class T> constexpr bool cabeEmI32() {
+    return std::is_signed_v<T> ? sizeof(T) <= 4 : sizeof(T) < 4;
+}
+template <class T> std::string nomeDoInteiro() {
+    return std::string(std::is_signed_v<T> ? "int" : "uint") + std::to_string(sizeof(T) * 8) + "_t";
+}
 template <class T>
 struct Tipo<T, std::enable_if_t<std::is_integral_v<T> && !std::is_same_v<T, bool>>> {
-    static_assert(sizeof(T) == 4 || sizeof(T) == 8, "a Cinza tem inteiros de 32 e de 64 bits (i32, i64)");
+    static_assert(!std::is_same_v<T, char>,
+                  "char não atravessa a fronteira da Cinza (é texto ou número?): use std::string para texto, "
+                  "uint8_t para um byte, int32_t para um número");
+    static_assert(!((std::is_same_v<T, long> || std::is_same_v<T, unsigned long>) && sizeof(long) == 4),
+                  "long tem 32 bits no Windows e 64 no Linux (a assinatura mudaria de um sistema para o outro): "
+                  "use int32_t ou int64_t");
+    static_assert(sizeof(T) <= 8, "a Cinza tem inteiros de até 64 bits (i64)");
     static constexpr bool valor = true, constante = false;
-    static std::string texto() { return sizeof(T) == 4 ? "i32" : "i64"; }
-    static T de(CzChamada*, const CzValor& v) { return sizeof(T) == 4 ? static_cast<T>(v.u.i32) : static_cast<T>(v.u.i64); }
+    static constexpr bool i32 = cabeEmI32<T>();
+    static std::string texto() { return i32 ? "i32" : "i64"; }
+    static T de(CzChamada*, const CzValor& v) {
+        const std::int64_t x = i32 ? static_cast<std::int64_t>(v.u.i32) : v.u.i64;
+        if constexpr (std::is_signed_v<T>) {
+            if (x < static_cast<std::int64_t>(std::numeric_limits<T>::min()) ||
+                x > static_cast<std::int64_t>(std::numeric_limits<T>::max()))
+                foraDaFaixa(std::to_string(x));
+        } else {
+            if (x < 0 || (sizeof(T) < 8 && static_cast<std::uint64_t>(x) > static_cast<std::uint64_t>(std::numeric_limits<T>::max())))
+                foraDaFaixa(std::to_string(x));
+        }
+        return static_cast<T>(x);
+    }
     static CzValor para(CzChamada*, T x) {
         CzValor r{};
-        if (sizeof(T) == 4) { r.tipo = CZ_I32; r.u.i32 = static_cast<std::int32_t>(x); }
+        if constexpr (!std::is_signed_v<T> && sizeof(T) == 8) {
+            if (x > static_cast<T>(std::numeric_limits<std::int64_t>::max()))
+                throw Erro("o C++ devolveu " + std::to_string(x) + " (" + nomeDoInteiro<T>() +
+                           "), que não cabe em i64 (até 9223372036854775807)");
+        }
+        if (i32) { r.tipo = CZ_I32; r.u.i32 = static_cast<std::int32_t>(x); }
         else { r.tipo = CZ_I64; r.u.i64 = static_cast<std::int64_t>(x); }
         return r;
+    }
+    [[noreturn]] static void foraDaFaixa(const std::string& x) {
+        throw Erro("o valor " + x + " não cabe no parâmetro do C++ (" + nomeDoInteiro<T>() + ", de " +
+                   std::to_string(std::numeric_limits<T>::min()) + " a " + std::to_string(std::numeric_limits<T>::max()) + ")");
     }
 };
 
@@ -173,6 +222,25 @@ template <> struct Tipo<const char*> {
     static CzValor para(CzChamada* c, const char* s) { return detalhe::texto(c, s ? s : ""); }
 };
 
+// Um objeto novo, como elemento de uma lista devolvida: std::unique_ptr<T> → "Nome" (o retorno
+// direto de um std::unique_ptr<T> vai pelo Retorno, abaixo)
+template <class T> struct Tipo<std::unique_ptr<T>> {
+    static constexpr bool valor = true, constante = false;
+    static std::string texto() { return Tipo<T>::texto(); }
+    static CzValor para(CzChamada* c, std::unique_ptr<T> p) { return Tipo<T>::para(c, std::move(p)); }
+};
+
+// Um objeto novo que pode faltar: std::optional<std::unique_ptr<T>> → "Nome?" (o retorno; um
+// servidor que devolve a próxima requisição, ou null se o tempo acabou)
+template <class T> struct Tipo<std::optional<std::unique_ptr<T>>> {
+    static constexpr bool valor = true, constante = false;
+    static std::string texto() { return Tipo<T>::texto() + "?"; }
+    static CzValor para(CzChamada* c, std::optional<std::unique_ptr<T>> x) {
+        if (!x || !*x) { CzValor r{}; r.tipo = CZ_NULO; return r; }
+        return Tipo<T>::para(c, std::move(*x));
+    }
+};
+
 template <class T> struct Tipo<std::optional<T>> {
     static_assert(!EhOpcional<T>::value, "não há T?? na Cinza");
     static constexpr bool valor = true, constante = false;
@@ -204,13 +272,15 @@ template <class T> struct Tipo<std::vector<T>> {
         }
         return r;
     }
-    static CzValor para(CzChamada* c, const std::vector<T>& l) {
+    // por valor: os elementos são movidos (uma lista de objetos novos, std::unique_ptr, não se copia)
+    static CzValor para(CzChamada* c, std::vector<T> l) {
         CzRef* r = host()->lista_nova(c, texto().c_str());
         if (!r) throw FalhaDoHost{};
         std::vector<CzValor> bloco;
         bloco.reserve(l.size() < static_cast<std::size_t>(BLOCO) ? l.size() : static_cast<std::size_t>(BLOCO));
-        for (const T& x : l) {
-            bloco.push_back(Tipo<T>::para(c, x));
+        for (auto&& x : l) {
+            if constexpr (std::is_same_v<T, bool>) bloco.push_back(Tipo<T>::para(c, static_cast<bool>(x)));
+            else bloco.push_back(Tipo<T>::para(c, std::move(x)));
             if (static_cast<std::int64_t>(bloco.size()) == BLOCO) {
                 confere(host()->lista_acrescenta_varios(c, r, bloco.data(), BLOCO));
                 bloco.clear();
@@ -422,6 +492,12 @@ template <class T> struct Parametro<T*> {   // T*: um objeto de classe registrad
 
 template <class R> struct Retorno {
     using D = std::remove_cv_t<std::remove_reference_t<R>>;
+    // revisão das extensões: um T& de uma classe registrada virava uma CÓPIA em silêncio (um
+    // `Caixa& eu()` devolvia outra caixa, e mudar uma não mudava a outra)
+    static_assert(!std::is_reference_v<R> || Tipo<D>::valor,
+                  "um método não pode devolver uma referência (T&) a um objeto de uma classe registrada: a "
+                  "Cinza não acha o objeto dela por um ponteiro do C++. Devolva um std::unique_ptr<T> (um "
+                  "objeto novo) ou nada");
     static std::string texto() { return Tipo<D>::texto(); }
     template <class X> static CzValor para(CzChamada* c, X&& x) {
         if constexpr (Tipo<D>::valor) return Tipo<D>::para(c, std::forward<X>(x));

@@ -1566,6 +1566,26 @@ CZ_EXPORTA const CzExtensao* cz_extensao_1(const CzHost* host) { H = host; retur
             if p.returncode != 0:
                 return [("extensoes/compilar sdk" + ext, False,
                          f"{' '.join(cmd)}: {p.stderr.decode('utf-8', 'replace').strip()[:1500]}")]
+            # revisão das extensões (2026-12-08): o que o SDK recusa na compilação, com a mensagem —
+            # um T& de uma classe registrada (era uma cópia em silêncio), char e (no Windows) long
+            recusas = [
+                ("um retorno T& de uma classe registrada", "não pode devolver uma referência",
+                 "class Caixa { public: Caixa& eu() { return *this; } };\n"
+                 "CINZA_EXTENSAO(r, m) { m.classe<Caixa>(\"Caixa\").metodo(\"eu\", &Caixa::eu); }\n"),
+                ("um char", "char não atravessa",
+                 "char letra() { return 'a'; }\nCINZA_EXTENSAO(r, m) { m.funcao(\"letra\", &letra); }\n"),
+            ]
+            if os.name == "nt":
+                recusas.append(("um long no Windows", "long tem 32 bits no Windows",
+                                "long n() { return 1; }\nCINZA_EXTENSAO(r, m) { m.funcao(\"n\", &n); }\n"))
+            for nome_r, trecho, corpo in recusas:
+                arq = base / "recusa.cpp"
+                arq.write_text("#include <cinza/extensao.hpp>\n" + corpo, encoding="utf-8")
+                pr = subprocess.run([cxx, "-std=c++17", "-fsyntax-only", "-I", str(RAIZ / "extensoes" / "include"),
+                                     str(arq)], capture_output=True)
+                msg = pr.stderr.decode("utf-8", "replace")
+                r.append((f"extensoes/o SDK recusa na compilação {nome_r}", pr.returncode != 0 and trecho in msg,
+                          f"{pr.returncode} {msg[-400:]!r}"))
             # o programa do capítulo 28 do livro: o framework mat (o núcleo em C++ pelo SDK, a camada
             # em Cinza), compilado com as mesmas opções; os testes em mat/ e app_mat/
             cmd_mat = [x if x != str(destino / "sdk" / "sdk.cpp") else str(destino / "mat" / "mat.cpp") for x in cmd]

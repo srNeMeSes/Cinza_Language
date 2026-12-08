@@ -153,16 +153,29 @@ O nome em `CINZA_EXTENSAO` é o do `nativo` do `czm.mod`. Os tipos C++ e os da C
 | C++ | Cinza |
 |-----|-------|
 | `int32_t` / `int64_t` | `i32` / `i64` |
+| `int8_t`, `int16_t`, `uint8_t`, `uint16_t` | `i32`, com a faixa do C++ conferida |
+| `uint32_t` / `uint64_t`, `size_t` | `i64` (o `uint64_t` até 9223372036854775807; além disso, erro) |
 | `float` / `double` | `f32` / `f64` |
 | `bool` | `bool` |
 | `std::string`, `std::string_view` | `string` |
 | `std::optional<T>` | `T?` |
 | `std::vector<T>` (uma cópia) | `const list<T>` no parâmetro, `list<T>` no retorno |
+| `std::vector<uint8_t>` | `list<i32>` de 0 a 255: os bytes, como os do `Files.read_bytes` |
 | `std::map<K, V>` (uma cópia) | `const dict<K, V>` no parâmetro, `dict<K, V>` no retorno |
 | `cz::Lista<T>`, `cz::ListaConst<T>` | `list<T>`, `const list<T>`, sem copiar |
 | `cz::Dict<K, V>`, `cz::DictConst<K, V>` | `dict<K, V>`, `const dict<K, V>`, sem copiar |
 | `T&`, `const T&`, `T*` de uma classe registrada | o objeto da `extern class` |
 | `std::unique_ptr<T>` no retorno | um objeto novo da `extern class` |
+| `std::optional<std::unique_ptr<T>>` no retorno | um objeto novo ou `null` (`Nome?`) |
+| `std::vector<std::unique_ptr<T>>` no retorno | uma lista de objetos novos (`list<Nome>`) |
+
+Os inteiros nunca mentem na fronteira: um valor que não cabe no tipo do outro lado — um `-1` num
+parâmetro `uint32_t`, um `size_t` maior que o maior `i64` — é um `ExtensionError` com o valor e a
+faixa, e não um número errado em silêncio. Dois tipos do C++ não atravessam: `char` (texto ou
+número? use `std::string`, `uint8_t` ou `int32_t`) e, no Windows, `long` (32 bits lá, 64 no Linux:
+a assinatura mudaria de um sistema para o outro). E um método não devolve uma referência (`T&`) a
+um objeto de uma classe registrada — a Cinza não acha o objeto dela por um ponteiro do C++, e uma
+cópia em silêncio mudaria o significado: o SDK recusa isso na compilação.
 
 O contrato precisa dizer exatamente o que o C++ diz: um `std::vector<double>` no parâmetro é um
 `const list<f64>` no contrato. Na partida do programa, a runtime confere cada assinatura; uma

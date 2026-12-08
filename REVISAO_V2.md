@@ -3269,7 +3269,51 @@ perguntou por `u32`/`u64` e, depois, por `i128` (com um `f128`). Avaliado:
   gramática do VS Code; três testes usavam `big` como nome de variável (viraram `grande`). Testes:
   `tests/lexico_e_sintaxe/big_reservada_*`.
 
-## Registro de decisões
+## S. As extensões, antes das bibliotecas (2026-12-08)
+
+Pedido do autor: "vamos trabalhar mais nas extensões — a possibilidade de o usuário criar libs e
+frameworks para a Cinza", começando por duas bibliotecas escritas juntos: o **CinzaNet** (HTTP:
+clientes, consumo de APIs e servidores em Cinza) e uma de **JSON**. Antes, uma revisão das
+extensões, com sondas compiladas de verdade (uma extensão pelo SDK com cada caso suspeito).
+
+**Defeitos achados e corrigidos** (testes: `tests/extensoes/app_sdk/rx_tipos_novos.cinza`, com as
+funções novas da extensão de teste `sdk`; as recusas na compilação, no `run_tests.py`):
+- [x] S1. **Os inteiros sem sinal mentiam.** O SDK mapeava todo inteiro de 4 bytes para `i32` e todo
+  de 8 para `i64`, sem conferência: um `uint32_t` de 3 bilhões chegava como -1294967296, um `size_t`
+  máximo como -1, e um -1 num parâmetro `uint32_t` virava 4294967295. Agora `int8_t`/`int16_t`/
+  `uint8_t`/`uint16_t` → `i32`, `uint32_t`/`uint64_t`/`size_t` → `i64`, e um valor fora da faixa do
+  outro lado é `ExtensionError` com o valor e a faixa.
+- [x] S2. **`char` e `long` atravessavam com o tamanho errado ou ambíguo.** `char` é texto ou número;
+  `long` tem 32 bits no Windows e 64 no Linux (a assinatura do contrato mudaria de um sistema para
+  o outro). Os dois não compilam mais, com a alternativa na mensagem (no Linux, `long` é o próprio
+  `int64_t`, e continua valendo).
+- [x] S3. **Um retorno `T&` de uma classe registrada era uma cópia em silêncio** (`Caixa& eu()`
+  devolvia outra caixa: mudar uma não mudava a outra). Agora não compila, com o porquê.
+- [x] S4. **A mensagem de um erro que não era UTF-8 se perdia inteira** (o texto de um erro do sistema
+  em Windows-1252 virava "(a mensagem da extensão não é UTF-8 válido)"). Agora o texto fica, e só
+  os bytes inválidos são escapados (`conex\xE3o recusada`).
+
+**O que faltava** (para o CinzaNet, principalmente):
+- [x] S5. **Os bytes:** `std::vector<uint8_t>` ↔ `list<i32>` de 0 a 255, o formato do
+  `Files.read_bytes` (um corpo HTTP binário).
+- [x] S6. **Um objeto que pode faltar:** `std::optional<std::unique_ptr<T>>` → `Nome?` no retorno (um
+  servidor que devolve a próxima requisição, ou `null` quando o tempo acaba). A runtime já aceitava;
+  faltava o SDK.
+- [x] S7. **Uma lista de objetos novos:** `std::vector<std::unique_ptr<T>>` → `list<Nome>` (antes, um
+  erro de compilação ilegível dentro do SDK).
+
+**Conferido e certo:** um nome registrado duas vezes (uma tentativa de sobrecarga) é recusado na
+partida; a thread, o `const`, os textos UTF-8, a posse dos valores e a partida pelo mapa do nome
+(itens 24, 35, 37 e 38 da seção R).
+
+**Limitações que ficam** (documentadas, não defeitos): um parâmetro objeto que pode faltar (`Nome?`
+no parâmetro) e um dict de objetos novos não têm tipo no SDK (pela ABI em C, sim); os bytes numa
+`list<i32>` ocupam 16 bytes cada (um corpo de 10 MB vira uma lista de 160 MB — para arquivos
+grandes, a extensão grava direto no disco); a extensão não chama a Cinza (sem callbacks), então um
+servidor HTTP é conduzido pelo laço do programa (`servidor.proxima(espera) -> Requisicao?`), com as
+threads da extensão atendendo por dentro.
+
+
 
 | Data | Item | Decisão | Motivo |
 |------|------|---------|--------|

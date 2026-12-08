@@ -280,6 +280,31 @@ void confereThread(const char* funcao) {
     std::_Exit(1);
 }
 
+// Revisão das extensões (2026-12-08): a mensagem de um erro da extensão que não é UTF-8 — o texto de
+// um erro do sistema em Windows-1252, por exemplo ("conex\xe3o recusada") — mantém o que é texto e
+// escapa só os bytes inválidos (\xE3). Antes, a mensagem inteira virava um aviso genérico, e o que o
+// C++ disse se perdia. (Uma mensagem de erro não é um texto que entra no programa: a decisão 1 da
+// revisão bruta, recusar o UTF-8 inválido, vale para os dados; aqui o que importa é o diagnóstico.)
+std::string mensagemLegivel(const std::string& m) {
+    if (utf8Valido(reinterpret_cast<const unsigned char*>(m.data()), m.size())) return m;
+    std::string r;
+    for (std::size_t i = 0; i < m.size();) {
+        const unsigned char b = static_cast<unsigned char>(m[i]);
+        const std::size_t n = b < 0x80 ? 1 : (b & 0xE0) == 0xC0 ? 2 : (b & 0xF0) == 0xE0 ? 3 : (b & 0xF8) == 0xF0 ? 4 : 0;
+        if (n && i + n <= m.size() && utf8Valido(reinterpret_cast<const unsigned char*>(m.data() + i), n)) {
+            r.append(m, i, n);
+            i += n;
+            continue;
+        }
+        static const char* hex = "0123456789ABCDEF";
+        r += "\\x";
+        r += hex[b >> 4];
+        r += hex[b & 0xF];
+        ++i;
+    }
+    return r;
+}
+
 void hostErro(CzChamada* c, const char* tipo, const char* mensagem, std::size_t n) {
     confereThread("erro");
     if (!c || c->falhou) return;   // vale o primeiro
@@ -287,9 +312,7 @@ void hostErro(CzChamada* c, const char* tipo, const char* mensagem, std::size_t 
         c->falhou    = true;
         c->tipo_nulo = tipo == nullptr;
         c->tipo      = tipo ? tipo : "";
-        c->mensagem  = mensagem ? std::string(mensagem, n) : std::string();
-        if (!utf8Valido(reinterpret_cast<const unsigned char*>(c->mensagem.data()), c->mensagem.size()))
-            c->mensagem = "(a mensagem da extensão não é UTF-8 válido)";
+        c->mensagem  = mensagemLegivel(mensagem ? std::string(mensagem, n) : std::string());
     } catch (...) {
     }
 }

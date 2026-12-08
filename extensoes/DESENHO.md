@@ -153,6 +153,21 @@ As conversões do SDK (fase 4): `int32_t`/`int64_t`/`float`/`double`/`bool` ↔ 
 `std::vector<T>` (retorno, copiado) ↔ `list<T>`; `cz::Dict<K, V>` ↔ `dict<K, V>`; `std::optional<T>`
 ↔ `T?`; `T&` de uma classe registrada ↔ o objeto `extern class`.
 
+**Revisão das extensões (2026-12-08)**, no SDK:
+- **Os inteiros com a faixa conferida.** Antes, todo inteiro de 4 bytes virava `i32` e todo de 8,
+  `i64`, sem conferência: um `uint32_t` de 3 bilhões chegava como -1294967296, um `size_t` máximo
+  como -1, um -1 num parâmetro `uint32_t` virava 4294967295. Agora `int8_t`/`int16_t`/`uint8_t`/
+  `uint16_t` → `i32` e `uint32_t`/`uint64_t`/`size_t` → `i64`, e um valor fora da faixa do outro
+  lado é `ExtensionError` com o valor e a faixa. `char` e, no Windows, `long` não compilam (texto ou
+  número? 32 ou 64 bits?).
+- **Os bytes:** `std::vector<uint8_t>` ↔ `list<i32>` de 0 a 255 (o formato do `Files.read_bytes`).
+- **Os objetos:** `std::optional<std::unique_ptr<T>>` → `Nome?` e `std::vector<std::unique_ptr<T>>`
+  → `list<Nome>` no retorno; um retorno `T&` de uma classe registrada não compila (era uma cópia em
+  silêncio: `Caixa& eu()` devolvia outra caixa).
+- E na runtime: a mensagem de um erro da extensão que não é UTF-8 mantém o texto, com os bytes
+  inválidos escapados (`conex\xE3o recusada`); antes, virava um aviso genérico, e o que o C++ disse
+  se perdia.
+
 ### 3.2 Sem o SDK
 
 A ABI em C (seção 4) é pública e documentada: uma extensão em C puro, ou noutra linguagem com

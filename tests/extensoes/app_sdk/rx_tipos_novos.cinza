@@ -1,0 +1,31 @@
+// Revisão das extensões (2026-12-08): o que o SDK fazia errado em silêncio, e o que faltava. Um
+// uint32_t de 3 bilhões chegava como -1294967296, um size_t máximo como -1, um -1 num uint32_t
+// virava 4294967295; a mensagem de um erro em Windows-1252 virava um aviso genérico; não havia como
+// devolver os bytes (std::vector<uint8_t>), um objeto que pode faltar nem uma lista de objetos novos
+import sdk;
+
+fn main() {
+  print(sdk.tres_bilhoes(), sdk.dobro_sem_sinal(5), sdk.curto(-7));
+  try { print(sdk.tamanho_enorme()); } except (ExtensionError e) { print(e.message); }
+  try { print(sdk.dobro_sem_sinal(-1)); } except (ExtensionError e) { print(e.message); }
+  try { print(sdk.curto(40000)); } except (ExtensionError e) { print(e.message); }
+  print(sdk.inverte_bytes([0, 1, 255]));
+  try { print(sdk.inverte_bytes([256])); } except (ExtensionError e) { print(e.message); }
+  try { sdk.falha_latin1(); } except (ExtensionError e) { print(e.message); }
+  print(sdk.talvez_pilha(false) == null);
+  if (sdk.Pilha p = sdk.talvez_pilha(true)) {
+    print(p.nome());
+  }
+  list<sdk.Pilha> ps = sdk.varias_pilhas(3);
+  print(ps.size(), ps[0].nome(), ps[2].nome());
+}
+// expect: 3000000000 10 -7
+// expect: sdk.tamanho_enorme: o C++ devolveu 18446744073709551615 (uint64_t), que não cabe em i64 (até 9223372036854775807)
+// expect: sdk.dobro_sem_sinal: o valor -1 não cabe no parâmetro do C++ (uint32_t, de 0 a 4294967295)
+// expect: sdk.curto: o valor 40000 não cabe no parâmetro do C++ (int16_t, de -32768 a 32767)
+// expect: [255, 1, 0]
+// expect: sdk.inverte_bytes: o valor 256 não cabe no parâmetro do C++ (uint8_t, de 0 a 255)
+// expect: sdk.falha_latin1: conex\xE3o recusada
+// expect: true
+// expect: talvez
+// expect: 3 p0 p2
