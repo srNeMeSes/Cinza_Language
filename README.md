@@ -48,7 +48,7 @@ prazo: sem prazo
 
 - **[Instalar e usar](INSTALAR.md)** — os pacotes, o `PATH`, os dois comandos e as opções, a
   extensão do VS Code, compilar do código-fonte.
-- **[O livro](livro/README.md)** — a linguagem do começo ao fim, em 27 capítulos e 7 apêndices, com
+- **[O livro](livro/README.md)** — a linguagem do começo ao fim, em 28 capítulos e 7 apêndices, com
   exercícios e soluções; também em PDF, na página de cada release. Todo programa do livro roda na
   suíte de testes.
 - **[A especificação](spec/README.md)** — a regra exata de cada assunto, com exemplos que também são
@@ -74,6 +74,15 @@ $ make livro       # o livro em HTML e PDF, em build/livro/
 
 Compilar precisa de um compilador C++20 com `#embed` (GCC 15 ou Clang 19 em diante); o `cinzac`, do
 LLVM 20. Os detalhes de cada sistema estão no [guia de instalação](INSTALAR.md#do-código-fonte).
+
+## Participar
+
+- **Um defeito, uma mensagem de erro que não ajudou, uma proposta:** pelas [issues](../../issues/new/choose),
+  com os modelos de cada caso. O [guia de contribuição](CONTRIBUTING.md) diz o que torna um relato
+  útil e como mandar uma mudança.
+- **Perguntas e conversas:** pelas [discussões](../../discussions).
+- **Uma falha de segurança:** em particular, nunca numa issue pública — veja o [SECURITY.md](SECURITY.md).
+- Quem participa segue o [Código de Conduta](CODE_OF_CONDUCT.md).
 
 ## Licença
 

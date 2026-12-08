@@ -53,7 +53,7 @@ The documentation is in Portuguese, as are the compiler's messages.
 
 - **[Installing and using](INSTALAR.md)** — the packages, `PATH`, both commands and their
   options, the VS Code extension, building from source.
-- **[The book](livro/README.md)** — the whole language in 27 chapters and 7 appendices, with
+- **[The book](livro/README.md)** — the whole language in 28 chapters and 7 appendices, with
   exercises and solutions; also as a PDF on each release page. Every program in the book runs in the
   test suite.
 - **[The specification](spec/README.md)** — the exact rule for each topic, with examples that are
@@ -79,6 +79,16 @@ $ make livro       # the book as HTML and PDF, in build/livro/
 
 Building needs a C++20 compiler with `#embed` (GCC 15 or Clang 19 and later); `cinzac` needs
 LLVM 20. The details for each system are in the [installation guide](INSTALAR.md#do-código-fonte).
+
+## Taking part
+
+- **A bug, an error message that did not help, a proposal:** through the
+  [issues](../../issues/new/choose), with a template for each case. The
+  [contribution guide](CONTRIBUTING.md) (in Portuguese) says what makes a report useful and how to
+  send a change.
+- **Questions and conversations:** in the [discussions](../../discussions).
+- **A security issue:** privately, never in a public issue — see [SECURITY.md](SECURITY.md).
+- Everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md) (in Portuguese).
 
 ## License
 

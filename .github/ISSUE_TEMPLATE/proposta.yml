@@ -1,0 +1,40 @@
+name: Proposta
+description: Um recurso novo na linguagem, na biblioteca ou nas ferramentas
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Antes de escrever: algumas ausências são decisões da linguagem e não vão mudar — herança,
+        funções como valor e closures, `null` fora do opcional, sobrecarga de funções e de
+        operadores, valores padrão de parâmetro, variáveis globais que mudam, conversões implícitas
+        entre inteiro e ponto flutuante, reflexão. O CONTRIBUTING.md e o livro explicam o porquê.
+  - type: textarea
+    id: problema
+    attributes:
+      label: O problema
+      description: O que é difícil, ou impossível, de escrever em Cinza hoje? Um exemplo real ajuda.
+    validations:
+      required: true
+  - type: textarea
+    id: proposta
+    attributes:
+      label: A proposta
+      description: Como ficaria — um exemplo do que passa e do que vira erro de compilação.
+      render: cinza
+    validations:
+      required: true
+  - type: textarea
+    id: disciplina
+    attributes:
+      label: Isso cabe numa linguagem disciplinada e explícita?
+      description: |
+        Um recurso não entra só porque outra linguagem o tem. O que um leitor do código entende sem
+        conhecer o recurso? O que o compilador passa a conferir? O que pode dar errado em silêncio?
+    validations:
+      required: true
+  - type: textarea
+    id: alternativas
+    attributes:
+      label: As alternativas
+      description: Como se resolve hoje, em Cinza, e por que não basta.

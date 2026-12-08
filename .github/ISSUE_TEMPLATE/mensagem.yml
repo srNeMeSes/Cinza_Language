@@ -1,0 +1,36 @@
+name: Mensagem de erro
+description: Uma mensagem do compilador que não ajudou a achar o problema
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        As mensagens da Cinza deveriam dizer o que está errado e o que fazer. Uma que não diz é um
+        defeito também — inclusive para o que se escreve como em outras linguagens.
+  - type: textarea
+    id: programa
+    attributes:
+      label: O programa
+      render: cinza
+    validations:
+      required: true
+  - type: textarea
+    id: mensagem
+    attributes:
+      label: A mensagem que apareceu
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: problema
+    attributes:
+      label: O que estava errado de verdade
+      description: E o que a mensagem deveria ter dito, se você souber.
+    validations:
+      required: true
+  - type: input
+    id: versao
+    attributes:
+      label: A versão
+      description: A saída de `cinza --version`.
+      placeholder: cinza 0.10.0

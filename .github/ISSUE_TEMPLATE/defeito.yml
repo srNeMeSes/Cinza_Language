@@ -1,0 +1,51 @@
+name: Defeito
+description: O compilador, a runtime, a biblioteca ou uma ferramenta fez algo errado
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Obrigado pelo relato. Uma falha de **segurança** não vai aqui: veja o SECURITY.md.
+        Uma mensagem de erro que não ajudou tem um modelo próprio.
+  - type: textarea
+    id: programa
+    attributes:
+      label: O menor programa que mostra o defeito
+      description: De preferência, um arquivo só, sem pacotes.
+      render: cinza
+    validations:
+      required: true
+  - type: textarea
+    id: esperado
+    attributes:
+      label: A saída esperada
+    validations:
+      required: true
+  - type: textarea
+    id: obtido
+    attributes:
+      label: A saída obtida
+      description: Com a mensagem de erro inteira, se houver.
+      render: text
+    validations:
+      required: true
+  - type: dropdown
+    id: onde
+    attributes:
+      label: Onde acontece
+      options:
+        - pelo cinza (cinza prog.cinza)
+        - pelo cinzac -O2 (o executável gerado)
+        - nos dois
+        - nos dois, com resultados diferentes (sempre um defeito)
+        - numa ferramenta (cinza fmt, cinza get, o servidor de linguagem, a extensão do VS Code)
+    validations:
+      required: true
+  - type: input
+    id: versao
+    attributes:
+      label: A versão e o sistema
+      description: A saída de `cinza --version`, e Windows ou Linux.
+      placeholder: cinza 0.10.0, Windows 11
+    validations:
+      required: true
