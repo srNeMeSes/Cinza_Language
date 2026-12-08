@@ -1,3 +1,5 @@
 # Os dados de texto dos exemplos do livro ficam com LF em qualquer checkout: os exemplos mostram o
 # tamanho deles em bytes (o capítulo 20), e o git do Windows os trocaria para CRLF
 livro/exemplos/**/*.txt text eol=lf
+# Os textos das licenças do pacote, byte a byte como vieram das fontes (distribuicao/licencas/FONTES.md)
+distribuicao/licencas/** -text
