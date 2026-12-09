@@ -7,7 +7,7 @@ precedência.
 
 | Função                                        | Descrição |
 |-----------------------------------------------|-----------|
-| `print(valores...)`                           | escreve os valores na saída, separados por um espaço, e pula linha. Aceita qualquer número de argumentos de qualquer tipo (nenhum: só pula linha). Usa a forma textual da seção 5.4. |
+| `print(valores...)`                           | escreve os valores na saída, separados por um espaço, e pula linha. Aceita qualquer número de argumentos de qualquer tipo (nenhum: só pula linha). Usa a forma textual da seção 5.4. Com a saída num arquivo ou num pipe, o texto passa por um buffer, esvaziado antes de toda espera — `input`, `pause`, `Time.sleep`, `Process` e cada chamada a uma extensão — e no fim do programa: o que foi impresso aparece antes de o programa parar para esperar. |
 | `printf("texto")`                             | escreve o texto com as expressões `{...}` substituídas (abaixo) e pula linha, como `print` |
 | `format("texto") -> string`                   | o mesmo texto do `printf`, devolvido em vez de escrito |
 | `input(string prompt) -> string?`             | escreve `prompt` sem pular linha e lê uma linha da entrada, sem o fim de linha; no fim da entrada, `null` (`while (string l = input("")) { ... }` lê até o fim). |

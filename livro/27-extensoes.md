@@ -39,14 +39,15 @@ O `cinza ext init` cria um projeto pronto para compilar:
 ```console
 $ cinza ext init geo
 extensão criada em geo:
-  czm.mod      o projeto (nativo geo)
-  geo.cinza    o contrato (as extern fn e extern class)
-  cpp/geo.cpp  a implementação, pelo SDK (cinza/extensao.hpp)
-  teste.cinza  um teste
+  czm.mod         o projeto (nativo geo)
+  geo.cinza       o contrato (as extern fn e extern class)
+  cpp/geo.cpp     a implementação, pelo SDK (cinza/extensao.hpp)
+  cpp/opcoes.txt  as opções do compilador por plataforma (a receita do pacote)
+  teste.cinza     um teste
 Próximos passos: cd geo, cinza ext build e cinza teste.cinza
 ```
 
-São quatro arquivos:
+São cinco arquivos:
 
 - **`czm.mod`** declara a extensão do projeto com a linha `nativo geo`: as `extern` deste projeto são
   implementadas pela biblioteca `geo`, que fica em `nativo/geo.dll` (Windows) ou `nativo/geo.so`
@@ -55,6 +56,8 @@ São quatro arquivos:
 - **`geo.cinza`** é o **contrato**: as assinaturas, em Cinza, do que o C++ implementa. É por ele que o
   compilador, o VS Code e quem lê o código conhecem a extensão — sem carregar código nativo.
 - **`cpp/geo.cpp`** é a implementação, em C++17, pelo **SDK** da Cinza.
+- **`cpp/opcoes.txt`** é a **receita** da extensão: as opções do compilador e do ligador de que ela
+  precisa, por plataforma. O `ext init` o cria só com comentários.
 - **`teste.cinza`** usa a extensão, para você conferir.
 
 Compilar e rodar:
@@ -71,8 +74,20 @@ erro: raiz de um número negativo
 ```
 
 O `cinza ext build` usa o compilador de C++ que estiver instalado (`c++`, `g++` ou `clang++`, ou o da
-variável `CINZA_CXX`) e o SDK que vem com a Cinza. Opções a mais — uma biblioteca para ligar, por
-exemplo — vão na variável `CINZA_CXXFLAGS` (`CINZA_CXXFLAGS=-lsqlite3`).
+variável `CINZA_CXX`) e o SDK que vem com a Cinza. As opções de que a extensão precisa — uma
+biblioteca para ligar, por exemplo — vão no `cpp/opcoes.txt`, uma linha por plataforma:
+
+```text
+// as opções do compilador e do ligador desta extensão
+todas:   -DMODO_RAPIDO
+windows: -lws2_32
+linux:   -pthread
+```
+
+As linhas de `todas:` e as da plataforma em que se compila valem; as outras são ignoradas. A
+receita vai junto com o pacote: o `cinza get`, ao compilar a fonte para quem usa, usa as mesmas
+opções. Para uma opção só da sua máquina — o caminho de uma biblioteca instalada nela —, há a
+variável `CINZA_CXXFLAGS`, que não vai no pacote.
 
 ## 27.3 O contrato
 

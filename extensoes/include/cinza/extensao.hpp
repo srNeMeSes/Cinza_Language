@@ -143,11 +143,11 @@ struct Tipo<T, std::enable_if_t<std::is_integral_v<T> && !std::is_same_v<T, bool
     static T de(CzChamada*, const CzValor& v) {
         const std::int64_t x = i32 ? static_cast<std::int64_t>(v.u.i32) : v.u.i64;
         if constexpr (std::is_signed_v<T>) {
-            if (x < static_cast<std::int64_t>(std::numeric_limits<T>::min()) ||
-                x > static_cast<std::int64_t>(std::numeric_limits<T>::max()))
+            if (x < static_cast<std::int64_t>((std::numeric_limits<T>::min)()) ||
+                x > static_cast<std::int64_t>((std::numeric_limits<T>::max)()))
                 foraDaFaixa(std::to_string(x));
         } else {
-            if (x < 0 || (sizeof(T) < 8 && static_cast<std::uint64_t>(x) > static_cast<std::uint64_t>(std::numeric_limits<T>::max())))
+            if (x < 0 || (sizeof(T) < 8 && static_cast<std::uint64_t>(x) > static_cast<std::uint64_t>((std::numeric_limits<T>::max)())))
                 foraDaFaixa(std::to_string(x));
         }
         return static_cast<T>(x);
@@ -155,7 +155,7 @@ struct Tipo<T, std::enable_if_t<std::is_integral_v<T> && !std::is_same_v<T, bool
     static CzValor para(CzChamada*, T x) {
         CzValor r{};
         if constexpr (!std::is_signed_v<T> && sizeof(T) == 8) {
-            if (x > static_cast<T>(std::numeric_limits<std::int64_t>::max()))
+            if (x > static_cast<T>((std::numeric_limits<std::int64_t>::max)()))
                 throw Erro("o C++ devolveu " + std::to_string(x) + " (" + nomeDoInteiro<T>() +
                            "), que não cabe em i64 (até 9223372036854775807)");
         }
@@ -165,7 +165,7 @@ struct Tipo<T, std::enable_if_t<std::is_integral_v<T> && !std::is_same_v<T, bool
     }
     [[noreturn]] static void foraDaFaixa(const std::string& x) {
         throw Erro("o valor " + x + " não cabe no parâmetro do C++ (" + nomeDoInteiro<T>() + ", de " +
-                   std::to_string(std::numeric_limits<T>::min()) + " a " + std::to_string(std::numeric_limits<T>::max()) + ")");
+                   std::to_string((std::numeric_limits<T>::min)()) + " a " + std::to_string((std::numeric_limits<T>::max)()) + ")");
     }
 };
 
@@ -423,8 +423,8 @@ public:
 
 namespace detalhe {
 
-template <class C, class T, bool CONST, std::uint32_t TAG> struct TipoVisao {
-    static constexpr bool valor = true, constante = CONST;
+template <class C, class T, bool SO_LEITURA, std::uint32_t TAG> struct TipoVisao {   // (não CONST: o windows.h o define como macro)
+    static constexpr bool valor = true, constante = SO_LEITURA;
     static C de(CzChamada* c, const CzValor& v) { return C(c, v.u.ref); }
     static CzValor para(CzChamada*, const C& x) {
         CzValor v{};

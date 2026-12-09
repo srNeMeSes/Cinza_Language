@@ -128,6 +128,12 @@ int init(const std::vector<std::string>& args) {
               "        .metodo(\"soma\", &Contador::soma)\n"
               "        .metodo(\"valor\", &Contador::valor);\n"
               "}\n") &&
+        grava(pasta / "cpp" / "opcoes.txt",
+              "// As opções do compilador e do ligador desta extensão, por plataforma (o cinza ext build e o\n"
+              "// cinza get as usam ao compilar a fonte). Uma linha por grupo: todas:, windows: ou linux:\n"
+              "// todas:   -DMINHA_OPCAO=1\n"
+              "// windows: -lws2_32\n"
+              "// linux:   -pthread\n") &&
         grava(pasta / "teste.cinza",
               "// Um teste da extensão, no próprio projeto: cinza ext build, e depois cinza teste.cinza\n"
               "import " + nome + ";\n\n"
@@ -153,6 +159,7 @@ int init(const std::vector<std::string>& args) {
         {"czm.mod", "o projeto (nativo " + nome + ")"},
         {nome + ".cinza", "o contrato (as extern fn e extern class)"},
         {"cpp/" + nome + ".cpp", "a implementação, pelo SDK (cinza/extensao.hpp)"},
+        {"cpp/opcoes.txt", "as opções do compilador por plataforma (a receita do pacote)"},
         {"teste.cinza", "um teste"}};
     std::size_t largura = 0;
     for (const auto& [a, _] : itens) largura = std::max(largura, a.size());
@@ -337,6 +344,49 @@ std::string plataformaAtual() { return plataformaDaBiblioteca(); }
 
 std::string extensaoDaPlataforma() { return extensaoDaBiblioteca(); }
 
+// A receita do pacote (extensoes/DESENHO.md 7.1): cpp/opcoes.txt, as opções do compilador e do
+// ligador de que a extensão precisa, por plataforma — uma biblioteca de rede no Windows pede a
+// ws2_32, e um pacote compilado pelo cinza get não tem a variável CINZA_CXXFLAGS de quem o escreveu.
+// Uma linha por grupo: "todas:", "windows:" ou "linux:", e as opções separadas por espaço; "//"
+// começa um comentário. Um -o é recusado (a saída é a do ext build). false com o erro
+bool leOpcoes(const fs::path& raiz, std::vector<std::string>& out, std::string& erro) {
+    const fs::path arquivo = raiz / "cpp" / "opcoes.txt";
+    std::error_code ec;
+    if (!fs::exists(arquivo, ec)) return true;
+    std::ifstream f(arquivo, std::ios::binary);
+    if (!f) {
+        erro = "não foi possível ler '" + textoCaminho(arquivo) + "'";
+        return false;
+    }
+#ifdef _WIN32
+    const std::string aqui = "windows:";
+#else
+    const std::string aqui = "linux:";
+#endif
+    int n = 0;
+    for (std::string linha; std::getline(f, linha);) {
+        ++n;
+        if (const std::size_t c = linha.find("//"); c != std::string::npos) linha.resize(c);
+        std::istringstream partes(linha);
+        std::string grupo;
+        if (!(partes >> grupo)) continue;   // vazia
+        if (grupo != "todas:" && grupo != "windows:" && grupo != "linux:") {
+            erro = textoCaminho(arquivo) + ":" + std::to_string(n) + ": a linha começa por 'todas:', 'windows:' ou "
+                   "'linux:' (as opções de que plataforma?), e não por '" + grupo + "'";
+            return false;
+        }
+        for (std::string x; partes >> x;) {
+            if (x == "-o" || x.rfind("-o", 0) == 0) {
+                erro = textoCaminho(arquivo) + ":" + std::to_string(n) + ": '" + x +
+                       "' não vale aqui (a saída é a do cinza ext build, nativo/<nome>)";
+                return false;
+            }
+            if (grupo == "todas:" || grupo == aqui) out.push_back(x);
+        }
+    }
+    return true;
+}
+
 bool compilaExtensao(const std::string& raiz_projeto, const std::string& nome, const std::string& saida,
                      std::string& erro) {
     std::error_code ec;
@@ -374,8 +424,11 @@ bool compilaExtensao(const std::string& raiz_projeto, const std::string& nome, c
                           "-Wl,-rpath,$ORIGIN", "-Wl,--disable-new-dtags"})
         cmd.push_back(x);
 #endif
+    std::vector<std::string> receita;   // cpp/opcoes.txt: as opções que o pacote pede
+    if (!leOpcoes(raiz, receita, erro)) return false;
+    cmd.insert(cmd.end(), receita.begin(), receita.end());
     std::string extras;
-    if (ambienteUtf8("CINZA_CXXFLAGS", extras)) {   // opções a mais (bibliotecas: -lsqlite3...)
+    if (ambienteUtf8("CINZA_CXXFLAGS", extras)) {   // opções a mais, de quem compila (bibliotecas: -lsqlite3...)
         std::istringstream partes(extras);
         for (std::string x; partes >> x;) cmd.push_back(x);
     }

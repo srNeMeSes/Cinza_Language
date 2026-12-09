@@ -324,12 +324,23 @@ cada um com a sua.
 
 Ligar uma biblioteca que já existe é o caso mais comum. Os passos:
 
-1. **Compilar contra ela.** O `cinza ext build` compila o `cpp/` do projeto; as opções do compilador
-   e do ligador para a biblioteca de fora vão na variável `CINZA_CXXFLAGS`:
+1. **Compilar contra ela.** O `cinza ext build` compila o `cpp/` do projeto. As opções do compilador
+   e do ligador de que a biblioteca de fora precisa vão na receita, o `cpp/opcoes.txt` (capítulo
+   27), que viaja com o pacote; o que só vale na sua máquina — onde a biblioteca está instalada —
+   vai na variável `CINZA_CXXFLAGS`:
+
+   ```text
+   // cpp/opcoes.txt
+   todas:   -lsqlite3
+   windows: -lws2_32
+   ```
 
    ```console
-   $ CINZA_CXXFLAGS="-I/opt/sqlite/include -L/opt/sqlite/lib -lsqlite3" cinza ext build
+   $ CINZA_CXXFLAGS="-I/opt/sqlite/include -L/opt/sqlite/lib" cinza ext build
    ```
+
+   Uma biblioteca só de cabeçalhos (como o `cpp-httplib`) pode ir dentro do próprio `cpp/`: assim
+   o pacote compila em qualquer máquina, sem nada instalado.
 
 2. **Pôr as dependências na pasta da extensão.** A pasta `nativo/` inteira é a extensão: a
    biblioteca que o `ext build` compila e o que mais ela precisar — as DLLs ou `.so` da biblioteca

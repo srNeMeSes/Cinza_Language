@@ -975,6 +975,25 @@ def testes_do_cache(binario):
     return r
 
 
+def primeira_linha_durante(cmd, cwd, env, prazo_s):
+    """Roda cmd com a saída num pipe e lê a primeira linha por até prazo_s segundos; devolve (a
+    linha, se o programa ainda rodava quando ela chegou). Para conferir que o que o programa
+    imprimiu aparece antes de uma espera, e não só no fim."""
+    import threading
+    p = subprocess.Popen(cmd, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    linha = []
+    leitor = threading.Thread(target=lambda: linha.append(p.stdout.readline()), daemon=True)
+    leitor.start()
+    leitor.join(prazo_s)
+    rodando = p.poll() is None
+    try:
+        p.kill()
+    except OSError:
+        pass
+    p.wait()
+    return (linha[0].decode("utf-8", "replace").strip() if linha else None), rodando
+
+
 def testes_de_integridade(binario):
     """Revisão bruta (2026-12-04), etapa 1 (segurança e integridade), em processos de verdade:
     o cinzac recusa uma saída que é um arquivo de entrada (item 19); um executável plantado na
@@ -994,6 +1013,17 @@ def testes_de_integridade(binario):
     with tempfile.TemporaryDirectory(prefix="cinza_integridade_") as base:
         base = Path(base)
         amb["CINZA_CACHE"] = str(base / "cache")
+
+        # decisão do autor (2026-12-08): o que o programa imprimiu aparece antes de uma espera, também
+        # com a saída num pipe (antes, ficava no buffer até o programa terminar: um servidor que
+        # imprime e espera não mostrava nada)
+        (base / "espera.cinza").write_text('import Time;\nfn main() {\n  print("antes");\n  Time.sleep(8000);\n'
+                                           '  print("depois");\n}\n', encoding="utf-8")
+        p = subprocess.run([str(cinzac), "espera.cinza", "-o", "espera" + exe], cwd=base, capture_output=True,
+                           timeout=TIMEOUT_S * 2)
+        linha, rodando = primeira_linha_durante([str(base / ("espera" + exe))], base, amb, 4)
+        r.append(("integridade/o print aparece antes do Time.sleep, com a saída num pipe",
+                  p.returncode == 0 and linha == "antes" and rodando, f"{p.returncode} {linha!r} rodando={rodando}"))
 
         # item 19: o principal, um módulo importado e o czm.mod (e, no Windows, o módulo com outra caixa)
         proj = base / "saida"
@@ -1168,6 +1198,51 @@ def compilador_cxx():
         if shutil.which(c):
             return c
     return None
+
+
+def receita_da_extensao(binario, base, cxx):
+    """A receita do pacote (extensoes/DESENHO.md 7.1): cpp/opcoes.txt dá ao compilador as opções de
+    que a extensão precisa, por plataforma — uma biblioteca de rede no Windows pede a ws2_32, e um
+    pacote compilado pelo cinza get não tem o CINZA_CXXFLAGS de quem o escreveu. O ext init cria o
+    arquivo (só com comentários); as linhas de todas: e da plataforma valem; uma linha sem grupo e
+    um -o são recusados com a linha."""
+    r = []
+    amb = dict(os.environ, CINZA_CXX=cxx, CINZA_CACHE=str(base / "cc_receita"))
+    amb.pop("CINZA_CXXFLAGS", None)
+    subprocess.run([str(binario), "ext", "init", "receita"], cwd=base, capture_output=True, env=amb)
+    raiz = base / "receita"
+    criado = (raiz / "cpp" / "opcoes.txt").is_file()
+    (raiz / "cpp" / "receita.cpp").write_text(
+        '#include <cinza/extensao.hpp>\n#if !defined(VALOR) || !defined(EXTRA)\n#error "a receita não chegou"\n'
+        '#endif\nint32_t valor() { return VALOR + EXTRA; }\nCINZA_EXTENSAO(receita, m) { m.funcao("valor", &valor); }\n',
+        encoding="utf-8")
+    (raiz / "receita.cinza").write_text("module receita;\npub extern fn valor() -> i32;\n", encoding="utf-8")
+    (raiz / "teste.cinza").write_text("import receita;\nfn main() { print(receita.valor()); }\n", encoding="utf-8")
+    plataforma = "windows" if os.name == "nt" else "linux"
+    outra = "linux" if os.name == "nt" else "windows"
+    (raiz / "cpp" / "opcoes.txt").write_text(
+        "// a receita: VALOR para todas, EXTRA só nesta plataforma (o da outra daria um erro)\n"
+        f"todas: -DVALOR=40\n{plataforma}: -DEXTRA=2   // comentário no fim da linha\n{outra}: -DEXTRA=999 -DNAO\n",
+        encoding="utf-8")
+
+    def roda(*args):
+        p = subprocess.run([str(binario), *args], cwd=raiz, capture_output=True, env=amb, timeout=TIMEOUT_S * 4)
+        return p.returncode, p.stdout.decode("utf-8", "replace").replace("\r\n", "\n"), \
+            p.stderr.decode("utf-8", "replace")
+
+    rc_b, _, e_b = roda("ext", "build")
+    rc, o, e = roda("teste.cinza")
+    r.append(("extensoes/receita: o cpp/opcoes.txt dá as opções de todas e da plataforma ao compilador",
+              criado and rc_b == 0 and rc == 0 and o == "42\n", f"criado={criado} {rc_b} {e_b[-300:]!r} | {rc} {o!r} {e[-200:]!r}"))
+    (raiz / "cpp" / "opcoes.txt").write_text("todas: -DVALOR=40\nmac: -DEXTRA=2\n", encoding="utf-8")
+    rc, _, e = roda("ext", "build")
+    r.append(("extensoes/receita: uma linha sem grupo é recusada, com a linha",
+              rc == 1 and "opcoes.txt:2" in e and "'mac:'" in e, f"{rc} {e[-300:]!r}"))
+    (raiz / "cpp" / "opcoes.txt").write_text("todas: -DVALOR=40 -DEXTRA=2 -o outro.dll\n", encoding="utf-8")
+    rc, _, e = roda("ext", "build")
+    r.append(("extensoes/receita: um -o é recusado (a saída é a do ext build)",
+              rc == 1 and "opcoes.txt:1" in e and "'-o'" in e, f"{rc} {e[-300:]!r}"))
+    return r
 
 
 def pasta_da_extensao(binario, base, cxx, cc):
@@ -1566,6 +1641,21 @@ CZ_EXPORTA const CzExtensao* cz_extensao_1(const CzHost* host) { H = host; retur
             if p.returncode != 0:
                 return [("extensoes/compilar sdk" + ext, False,
                          f"{' '.join(cmd)}: {p.stderr.decode('utf-8', 'replace').strip()[:1500]}")]
+            # decisão do autor (2026-12-08): o print aparece antes de uma chamada a uma extensão (que pode
+            # esperar: a próxima requisição de um servidor), também com a saída num pipe
+            (destino / "app_sdk" / "espera_ext.cinza").write_text(
+                'import sdk;\nfn main() {\n  print("antes");\n  sdk.espera(8000);\n  print("depois");\n}\n',
+                encoding="utf-8")
+            cmd_espera = [str(binario), "espera_ext.cinza"]
+            if CINZAC:   # o cinzac só compila: o executável é que roda
+                exe_espera = destino / "app_sdk" / ("espera_ext.exe" if os.name == "nt" else "espera_ext")
+                subprocess.run([str(binario), "espera_ext.cinza", "-o", str(exe_espera)], cwd=destino / "app_sdk",
+                               capture_output=True, timeout=TIMEOUT_S * 2)
+                cmd_espera = [str(exe_espera)]
+            linha, rodando = primeira_linha_durante(cmd_espera, destino / "app_sdk",
+                                                    dict(os.environ, CINZA_CACHE=str(base / "cc_espera")), 25)
+            r.append(("extensoes/o print aparece antes de uma chamada à extensão, com a saída num pipe",
+                      linha == "antes" and rodando, f"{linha!r} rodando={rodando}"))
             # revisão das extensões (2026-12-08): o que o SDK recusa na compilação, com a mensagem —
             # um T& de uma classe registrada (era uma cópia em silêncio), char e (no Windows) long
             recusas = [
@@ -1646,6 +1736,7 @@ CZ_EXPORTA const CzExtensao* cz_extensao_1(const CzHost* host) { H = host; retur
                                      f"{saida!r} {pt.stderr.decode('utf-8', 'replace').strip()[:400]}")
             r.append(("extensoes/cinza ext init e ext build (o projeto gerado compila e roda)", ok, detalhe))
             r += pasta_da_extensao(binario, base, cxx, cc)
+            r += receita_da_extensao(binario, base, cxx)
             if shutil.which("git"):
                 r += pacotes_nativos(binario, base, cxx)
         BASES_PROPRIAS.append(destino)

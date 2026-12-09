@@ -5,7 +5,9 @@
 #include <cctype>
 #include <cmath>
 #include <numeric>
+#include <chrono>
 #include <stdexcept>
+#include <thread>
 
 double hipotenusa(double a, double b) { return std::sqrt(a * a + b * b); }
 
@@ -33,6 +35,8 @@ int16_t curto(int16_t x) { return x; }
 std::vector<uint8_t> inverte_bytes(const std::vector<uint8_t>& b) { return std::vector<uint8_t>(b.rbegin(), b.rend()); }
 // a mensagem de um erro do sistema em Windows-1252 (não é UTF-8): o texto fica, o byte é escapado
 int32_t falha_latin1() { throw std::runtime_error("conex\xe3o recusada"); }
+// uma chamada que espera (como o next() de um servidor): o print de antes tem de aparecer já
+void espera(int32_t ms) { std::this_thread::sleep_for(std::chrono::milliseconds(ms)); }
 
 std::vector<std::string> separa(const std::string& s, const std::string& sep) {
     std::vector<std::string> r;
@@ -144,6 +148,7 @@ CINZA_EXTENSAO(sdk, m) {
     m.funcao("curto", &curto);
     m.funcao("inverte_bytes", &inverte_bytes);
     m.funcao("falha_latin1", &falha_latin1);
+    m.funcao("espera", &espera);
     m.funcao("talvez_pilha", &talvez_pilha);
     m.funcao("varias_pilhas", &varias_pilhas);
     m.funcao("soma_pilha", &soma_pilha);

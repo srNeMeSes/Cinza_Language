@@ -3301,6 +3301,22 @@ funções novas da extensão de teste `sdk`; as recusas na compilação, no `run
   faltava o SDK.
 - [x] S7. **Uma lista de objetos novos:** `std::vector<std::unique_ptr<T>>` → `list<Nome>` (antes, um
   erro de compilação ilegível dentro do SDK).
+- [x] S8. **A receita do pacote** (prevista no desenho, 7.1, e não implementada): um pacote compilado pelo
+  `cinza get` não tinha como pedir uma opção ao ligador (o CinzaNet precisa da `ws2_32` no Windows; a
+  variável `CINZA_CXXFLAGS` é só da máquina de quem compila). Agora o `cpp/opcoes.txt`: uma linha por
+  grupo (`todas:`, `windows:`, `linux:`), `-o` recusado; o `ext init` o cria só com comentários.
+  Testes: `extensoes/receita: ...` (3). Livro, capítulos 27 e 28; desenho 7.1.
+- [x] S9. **O SDK quebrava com o `windows.h` incluído antes dele** (achado ao compilar o CinzaNet, que
+  inclui o `cpp-httplib`): a macro `max` do Windows quebrava o `numeric_limits<T>::max()` da S1, e a
+  macro `CONST`, um parâmetro de template com esse nome. Agora `(std::numeric_limits<T>::max)()` e o
+  parâmetro `SO_LEITURA`. Conferido também contra as outras macros comuns do Windows.
+- [x] S10. **O `print` não aparecia antes de uma espera** com a saída num arquivo ou num pipe: um
+  servidor que imprimia a porta e esperava a próxima requisição não mostrava nada até terminar.
+  Esvaziar a cada `print` (como Rust e Go) foi medido: 1 milhão de linhas para um arquivo, de 0,32 s
+  para 3,6 s no Windows. **Decisão do autor:** esvaziar antes de toda espera — o `Time.sleep` e cada
+  chamada a uma extensão passam a fazer isso (o `input`, o `pause` e o `Process` já faziam). Spec 6.1.
+  Testes: `integridade/o print aparece antes do Time.sleep...` e `extensoes/o print aparece antes de
+  uma chamada à extensão...` (a primeira linha lida do pipe enquanto o programa ainda espera).
 
 **Conferido e certo:** um nome registrado duas vezes (uma tentativa de sobrecarga) é recusado na
 partida; a thread, o `const`, os textos UTF-8, a posse dos valores e a partida pelo mapa do nome

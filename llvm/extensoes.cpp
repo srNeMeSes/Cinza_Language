@@ -1129,6 +1129,10 @@ Value extensaoChama(const void* fn, std::span<const Value> args) {
 
     ::CzValor r{};
     std::int32_t estado = 0;
+    // o que o programa imprimiu aparece antes da chamada: uma extensão pode esperar (a próxima
+    // requisição de um servidor, uma resposta da rede) — decisão do autor, 2026-12-08, como o
+    // Time.sleep, o input e o Process. Com o buffer vazio, o flush não custa nada
+    std::cout.flush();
     try {
         estado = x.impl(&c, abi, &r);
     } catch (...) {   // uma exceção do C++ que atravessou a ABI (sem o SDK): o melhor que dá

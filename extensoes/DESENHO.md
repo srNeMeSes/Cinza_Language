@@ -530,7 +530,12 @@ nativo geo            // a biblioteca geo.dll / geo.so implementa os extern dest
 2. **Compilar a fonte** com o compilador do sistema (`cinza ext build`, fase 5): por uma receita
    simples no próprio pacote (as fontes e as opções) ou pelo CMake, se o pacote tiver um. É o
    caminho do autor durante o desenvolvimento, e o de quem usa uma plataforma sem binário
-   publicado.
+   publicado. **Feito (2026-12-08), a receita:** as fontes são os `.cpp` de `cpp/`; as opções, o
+   `cpp/opcoes.txt` — uma linha por grupo (`todas:`, `windows:`, `linux:`), as opções separadas por
+   espaço, `//` para comentários; um `-o` é recusado (a saída é a do `ext build`), e uma linha sem
+   grupo também, com a linha. O `ext init` cria o arquivo só com comentários. A variável
+   `CINZA_CXXFLAGS` continua, para o que é só da máquina de quem compila (o CMake fica para quando
+   um pacote precisar).
 
 ### 7.2 Quem usa: a marca `nativo`
 

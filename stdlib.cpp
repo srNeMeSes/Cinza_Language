@@ -1750,6 +1750,10 @@ Value timeClock(Args) {
 Value timeSleep(Args a) {
     const std::int64_t ms = a[0].asInt();
     if (ms < 0) falha("ValueError: o tempo de 'sleep' não pode ser negativo");
+    // o que o programa imprimiu aparece antes da espera (decisão do autor, 2026-12-08: o print vai
+    // para um buffer, e um programa que imprime e espera — com a saída num arquivo, num pipe, nos
+    // registros de um serviço — não mostrava nada até terminar). Como o input, o pause e o Process
+    std::cout.flush();
     // espera pelo menos ms pelo relógio de clock(): o sleep_for do MinGW às vezes
     // acorda antes do prazo, então repete até lá
     const auto prazo = std::chrono::steady_clock::now() + std::chrono::milliseconds(ms);
