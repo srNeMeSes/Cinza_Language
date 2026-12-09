@@ -120,7 +120,7 @@ E os subcomandos:
 | `cinza remove <nome>` | tira uma dependência |
 | `cinza get` | escolhe as versões, baixa os pacotes para o cache e grava o `czm.lock` |
 | `cinza ext init <nome> [pasta]` | cria um projeto de extensão em C++: o `czm.mod` com `nativo`, o contrato, o C++ (pelo SDK, `include/cinza/extensao.hpp`) e um teste (livro, capítulo 27) |
-| `cinza ext build` | compila o C++ do projeto em `nativo/`, com o compilador de C++ do sistema (`c++`, `g++` ou `clang++`, ou o da variável `CINZA_CXX`) |
+| `cinza ext build` | compila o C++ do projeto em `nativo/`, com o compilador de C++ do sistema (`c++`, `g++` ou `clang++`, ou o da variável `CINZA_CXX`); sem os símbolos, a menos que se peça `--depuracao` |
 | `cinza --lsp` | o servidor de linguagem, que a extensão do VS Code usa |
 
 ### `cinzac`: o executável

@@ -1230,10 +1230,20 @@ def receita_da_extensao(binario, base, cxx):
         return p.returncode, p.stdout.decode("utf-8", "replace").replace("\r\n", "\n"), \
             p.stderr.decode("utf-8", "replace")
 
-    rc_b, _, e_b = roda("ext", "build")
+    rc_b, o_b, e_b = roda("ext", "build")
     rc, o, e = roda("teste.cinza")
     r.append(("extensoes/receita: o cpp/opcoes.txt dá as opções de todas e da plataforma ao compilador",
               criado and rc_b == 0 and rc == 0 and o == "42\n", f"criado={criado} {rc_b} {e_b[-300:]!r} | {rc} {o!r} {e[-200:]!r}"))
+    # sem os símbolos por padrão (-s), como os executáveis do cinzac; --depuracao os mantém (-g)
+    biblioteca = raiz / "nativo" / ("receita.dll" if os.name == "nt" else "receita.so")
+    tam_sem = biblioteca.stat().st_size if biblioteca.is_file() else 0
+    rc_d, o_d, e_d = roda("ext", "build", "--depuracao")
+    tam_com = biblioteca.stat().st_size if biblioteca.is_file() else 0
+    rc_x, _, e_x = roda("ext", "build", "--sem-isso")
+    r.append(("extensoes/receita: a biblioteca sai sem os símbolos; --depuracao os mantém",
+              rc_b == 0 and " -s " in o_b and " -g " not in o_b and rc_d == 0 and " -g " in o_d and
+              " -s " not in o_d and tam_com > tam_sem > 0 and rc_x == 2 and "--depuracao" in e_x,
+              f"{rc_b} {rc_d} {tam_sem} {tam_com} {rc_x} {o_b[-200:]!r} {o_d[-200:]!r} {e_d[-200:]!r}"))
     (raiz / "cpp" / "opcoes.txt").write_text("todas: -DVALOR=40\nmac: -DEXTRA=2\n", encoding="utf-8")
     rc, _, e = roda("ext", "build")
     r.append(("extensoes/receita: uma linha sem grupo é recusada, com a linha",

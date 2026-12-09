@@ -293,10 +293,19 @@ int empacota(const fs::path& raiz, const std::string& nome, const std::string& v
 }
 
 int build(const std::vector<std::string>& args) {
-    const bool empacotar = args.size() == 2 && args[0] == "--empacotar";
-    if (!(args.empty() || (empacotar && versaoValida(args[1])))) {
-        std::cerr << "Uso: cinza ext build [--empacotar <versão>]   (na pasta de um projeto com 'nativo nome' no "
-                     "czm.mod; a versão é a tag do release: v1.2.0)\n";
+    bool empacotar = false, depuracao = false, uso_ok = true;
+    std::string versao_pedida;
+    for (std::size_t i = 0; i < args.size(); ++i) {
+        if (args[i] == "--depuracao" && !depuracao) depuracao = true;
+        else if (args[i] == "--empacotar" && !empacotar && i + 1 < args.size() && versaoValida(args[i + 1])) {
+            empacotar = true;
+            versao_pedida = args[++i];
+        } else uso_ok = false;
+    }
+    if (!uso_ok) {
+        std::cerr << "Uso: cinza ext build [--depuracao] [--empacotar <versão>]   (na pasta de um projeto com "
+                     "'nativo nome' no czm.mod; a versão é a tag do release: v1.2.0; --depuracao mantém os "
+                     "símbolos e a informação de depuração)\n";
         return 2;
     }
     // a raiz: o czm.mod mais próximo, subindo a partir da pasta atual
@@ -330,12 +339,12 @@ int build(const std::vector<std::string>& args) {
     fs::create_directories(raiz / "nativo", ec);
     const fs::path saida = raiz / "nativo" / (m.nativo + extensaoDaBiblioteca());
     std::string erro_c;
-    if (!compilaExtensao(textoCaminho(raiz), m.nativo, textoCaminho(saida), erro_c)) {
+    if (!compilaExtensao(textoCaminho(raiz), m.nativo, textoCaminho(saida), erro_c, depuracao)) {
         std::cerr << "cinza ext build: " << erro_c << "\n";
         return 1;
     }
     std::cout << "pronto: " << textoCaminho(saida) << "\n";
-    return empacotar ? empacota(raiz, m.nativo, args[1]) : 0;
+    return empacotar ? empacota(raiz, m.nativo, versao_pedida) : 0;
 }
 
 }  // namespace
@@ -405,7 +414,7 @@ bool leOpcoes(const fs::path& raiz, std::vector<std::string>& out, std::string& 
 }
 
 bool compilaExtensao(const std::string& raiz_projeto, const std::string& nome, const std::string& saida,
-                     std::string& erro) {
+                     std::string& erro, bool depuracao) {
     std::error_code ec;
     const fs::path raiz = caminhoUtf8(raiz_projeto);
     std::vector<std::string> fontes;
@@ -430,6 +439,9 @@ bool compilaExtensao(const std::string& raiz_projeto, const std::string& nome, c
     }
     fs::create_directories(caminhoUtf8(saida).parent_path(), ec);
     std::vector<std::string> cmd{cxx, "-std=c++17", "-shared", "-O2", "-I", sdk, "-o", saida};
+    // sem os símbolos, como os executáveis do cinzac (Q12): uma extensão que liga o OpenSSL cai de
+    // 12 MB para 8 MB; --depuracao os mantém, com a informação de depuração, para o gdb
+    cmd.push_back(depuracao ? "-g" : "-s");
     cmd.insert(cmd.end(), fontes.begin(), fontes.end());
 #ifdef _WIN32
     cmd.push_back("-static");   // a biblioteca do C++ dentro da DLL (extensoes/DESENHO.md 6.1)
@@ -484,7 +496,8 @@ int comandoExt(const std::vector<std::string>& args) {
     if (!args.empty() && args[0] == "init") return init({args.begin() + 1, args.end()});
     if (!args.empty() && args[0] == "build") return build({args.begin() + 1, args.end()});
     std::cerr << "Uso: cinza ext init <nome> [pasta]   (um projeto de extensão em C++)\n"
-                 "     cinza ext build                 (compila o cpp/ do projeto em nativo/)\n"
+                 "     cinza ext build [--depuracao]   (compila o cpp/ do projeto em nativo/; --depuracao\n"
+                 "                                     mantém os símbolos e a informação de depuração)\n"
                  "     cinza ext build --empacotar <versão>\n"
                  "                                     (e empacota nativo/ em dist/, para o release)\n";
     return 2;

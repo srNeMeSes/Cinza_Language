@@ -535,7 +535,9 @@ nativo geo            // a biblioteca geo.dll / geo.so implementa os extern dest
    espaço, `//` para comentários; um `-o` é recusado (a saída é a do `ext build`), e uma linha sem
    grupo também, com a linha. O `ext init` cria o arquivo só com comentários. A variável
    `CINZA_CXXFLAGS` continua, para o que é só da máquina de quem compila (o CMake fica para quando
-   um pacote precisar).
+   um pacote precisar). **(2026-12-09)** A biblioteca sai sem os símbolos (`-s`), como os
+   executáveis do `cinzac` (Q12) — a do CinzaNet, com o OpenSSL estático, caiu de 12 MB para 8 MB;
+   `cinza ext build --depuracao` os mantém, com a informação de depuração (`-g`).
 
 ### 7.2 Quem usa: a marca `nativo`
 

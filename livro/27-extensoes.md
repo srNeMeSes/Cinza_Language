@@ -65,7 +65,7 @@ Compilar e rodar:
 ```console
 $ cd geo
 $ cinza ext build
-compilando geo: g++ -std=c++17 -shared -O2 ... -o nativo/geo.dll cpp/geo.cpp -static
+compilando geo: g++ -std=c++17 -shared -O2 ... -o nativo/geo.dll -s cpp/geo.cpp -static
 pronto: nativo/geo.dll
 $ cinza teste.cinza
 olá, mundo! 6 4
@@ -74,7 +74,9 @@ erro: raiz de um número negativo
 ```
 
 O `cinza ext build` usa o compilador de C++ que estiver instalado (`c++`, `g++` ou `clang++`, ou o da
-variável `CINZA_CXX`) e o SDK que vem com a Cinza. As opções de que a extensão precisa — uma
+variável `CINZA_CXX`) e o SDK que vem com a Cinza. A biblioteca sai sem os símbolos (`-s`), menor,
+como os executáveis do `cinzac`; para depurar a extensão no `gdb`, `cinza ext build --depuracao` os
+mantém, com a informação de depuração (`-g`). As opções de que a extensão precisa — uma
 biblioteca para ligar, por exemplo — vão no `cpp/opcoes.txt`, uma linha por plataforma:
 
 ```text
