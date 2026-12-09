@@ -876,6 +876,22 @@ def testes_da_versao(binario):
              f"versao.h: {v}; não conferem: {fora}; --version: {saida.strip()!r}")]
 
 
+def testes_dos_tokens(binario):
+    """Revisão depois da seção S, achado T2: o cinza --tokens mostra o nome de cada token. A tabela
+    de nomes (main.cpp) tinha um default que escondia os que faltavam: big, null, yield, module,
+    extern e ? saíam como UNKNOWN_TYPE."""
+    texto = "module a.b;\nextern fn f(i32? x) -> i32;\nfn main() { i32? y = null; yield; big }\n"
+    with tempfile.TemporaryDirectory(prefix="cinza_tokens_") as pasta:
+        arq = Path(pasta) / "t.cinza"
+        arq.write_text(texto, encoding="utf-8")
+        p = subprocess.run([str(binario), "--tokens", str(arq)], capture_output=True, timeout=TIMEOUT_S)
+    saida = p.stdout.decode("utf-8", "replace")
+    esperados = ["KW_MODULE", "KW_EXTERN", "QUESTION", "KW_NULL", "KW_YIELD", "KW_RESERVADA"]
+    faltam = [t for t in esperados if t not in saida]
+    return [("tokens/o --tokens dá nome a todo token (big, null, yield, module, extern, ?)",
+             not faltam and "UNKNOWN_TYPE" not in saida, f"faltam {faltam}; {saida[-400:]!r}")]
+
+
 def testes_do_projeto(binario):
     """Q1f: sem czm.mod, um import de arquivo é erro (só os nativos valem); 'cinza init' cria o
     czm.mod e o mesmo programa passa a rodar; um segundo 'init' recusa."""
@@ -1275,6 +1291,21 @@ def receita_da_extensao(binario, base, cxx):
         r.append(("extensoes/receita: no Windows, o código de status vem em hexadecimal, com o significado",
                   rc == 1 and "0xC0000135" in e and "DLL" in e, f"{rc} {e[-300:]!r}"))
     amb["CINZA_CXX"] = cxx
+    # achado T1 (revisão depois da seção S): o compilador roda na raiz do pacote, e um caminho
+    # relativo da receita vale de qualquer pasta — o cinza get compila o pacote a partir do projeto
+    # de quem usa. Um -Iinclude, com o ext build rodado de dentro de cpp/
+    (raiz / "include").mkdir(exist_ok=True)
+    (raiz / "include" / "extra.h").write_text("#define EXTRA 2\n", encoding="utf-8")
+    (raiz / "cpp" / "receita.cpp").write_text(
+        '#include <cinza/extensao.hpp>\n#include "extra.h"\nint32_t valor() { return VALOR + EXTRA; }\n'
+        'CINZA_EXTENSAO(receita, m) { m.funcao("valor", &valor); }\n', encoding="utf-8")
+    (raiz / "cpp" / "opcoes.txt").write_text("todas: -DVALOR=40 -Iinclude\n", encoding="utf-8")
+    p = subprocess.run([str(binario), "ext", "build"], cwd=raiz / "cpp", capture_output=True, env=amb,
+                       timeout=TIMEOUT_S * 4)
+    rc, o, e = roda("teste.cinza")
+    r.append(("extensoes/receita: um caminho relativo da receita é da raiz do pacote (ext build de uma subpasta)",
+              p.returncode == 0 and rc == 0 and o == "42\n",
+              f"{p.returncode} {p.stderr.decode('utf-8', 'replace')[-300:]!r} | {rc} {o!r} {e[-200:]!r}"))
     return r
 
 
@@ -2127,6 +2158,8 @@ def roda_suite(binario, filtro):
         extras_lista += testes_do_projeto(binario)
     if not CINZAC and "versao" in (filtro or "versao"):   # revisão bruta, item 18
         extras_lista += testes_da_versao(binario)
+    if not CINZAC and "tokens" in (filtro or "tokens"):   # revisão depois da seção S, T2
+        extras_lista += testes_dos_tokens(binario)
     if not CINZAC and "cache" in (filtro or "cache"):
         extras_lista += testes_do_cache(binario)
     if not CINZAC and "pacote" in (filtro or "pacote"):

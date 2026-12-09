@@ -537,7 +537,10 @@ nativo geo            // a biblioteca geo.dll / geo.so implementa os extern dest
    `CINZA_CXXFLAGS` continua, para o que é só da máquina de quem compila (o CMake fica para quando
    um pacote precisar). **(2026-12-09)** A biblioteca sai sem os símbolos (`-s`), como os
    executáveis do `cinzac` (Q12) — a do CinzaNet, com o OpenSSL estático, caiu de 12 MB para 8 MB;
-   `cinza ext build --depuracao` os mantém, com a informação de depuração (`-g`).
+   `cinza ext build --depuracao` os mantém, com a informação de depuração (`-g`). **(2026-12-09,
+   achado T1)** O compilador roda na raiz do pacote: um caminho relativo da receita vale do mesmo
+   jeito no `ext build` (de qualquer subpasta) e no `cinza get` (que compila o pacote no cache a
+   partir do projeto de quem usa); os caminhos do `CINZA_CXXFLAGS` vão absolutos.
 
 ### 7.2 Quem usa: a marca `nativo`
 

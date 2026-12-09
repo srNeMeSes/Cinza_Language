@@ -61,6 +61,11 @@ std::string tokenTypeToString(TokenType type) {
         case TokenType::KW_NEW:   return "KW_NEW";
         case TokenType::KW_CONST: return "KW_CONST";
         case TokenType::KW_SELF:  return "KW_SELF";
+        case TokenType::KW_NULL:  return "KW_NULL";
+        case TokenType::KW_YIELD: return "KW_YIELD";
+        case TokenType::KW_MODULE: return "KW_MODULE";
+        case TokenType::KW_EXTERN: return "KW_EXTERN";
+        case TokenType::KW_RESERVADA: return "KW_RESERVADA";
         
         case TokenType::TYPE_I32: return "TYPE_I32";
         case TokenType::TYPE_I64: return "TYPE_I64";
@@ -116,12 +121,14 @@ std::string tokenTypeToString(TokenType type) {
         case TokenType::SEMICOLON: return "SEMICOLON";
         case TokenType::DOT: return "DOT";
         case TokenType::COLON: return "COLON";
+        case TokenType::QUESTION: return "QUESTION";
         
         case TokenType::END_OF_FILE: return "END_OF_FILE";
         case TokenType::UNKNOWN: return "UNKNOWN";
-        
-        default: return "UNKNOWN_TYPE";
     }
+    // sem default no switch: um token novo sem nome aqui é um aviso do compilador (-Wswitch), e não
+    // um UNKNOWN_TYPE em silêncio no --tokens (revisão depois da seção S, achado T2)
+    return "UNKNOWN_TYPE";
 }
 
 // Função para imprimir tokens formatados

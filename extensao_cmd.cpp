@@ -465,8 +465,13 @@ bool compilaExtensao(const std::string& raiz_projeto, const std::string& nome, c
     for (const auto& x : cmd) std::cout << " " << x;
     std::cout << "\n";
     std::cout.flush();
+    // o compilador roda na raiz do pacote: um caminho relativo da receita (-Ivendor/include) vale do
+    // mesmo jeito no ext build (de qualquer subpasta) e no cinza get, que compila o pacote no cache a
+    // partir do projeto de quem usa. (Os caminhos do CINZA_CXXFLAGS, da máquina de quem compila, vão
+    // absolutos.) Revisão depois da seção S, achado T1
+    const std::string pasta = textoCaminho(raiz);
     int r = 0;
-    const bool iniciou = executa(cmd, r);
+    const bool iniciou = executa(cmd, r, nullptr, nullptr, pasta);
 #ifndef _WIN32
     if (iniciou && r > 0) {
         // sem a libstdc++ estática instalada (no RHEL e derivados, o pacote libstdc++-static): a da
@@ -476,7 +481,7 @@ bool compilaExtensao(const std::string& raiz_projeto, const std::string& nome, c
             if (x != "-static-libstdc++" && x != "-static-libgcc") sem.push_back(x);
         std::cout << "(a ligação estática da libstdc++ falhou: de novo, com a dinâmica)\n";
         std::cout.flush();
-        if (!executa(sem, r)) r = -1;
+        if (!executa(sem, r, nullptr, nullptr, pasta)) r = -1;
     }
 #endif
     if (!iniciou) {

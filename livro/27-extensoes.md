@@ -88,8 +88,10 @@ linux:   -pthread
 
 As linhas de `todas:` e as da plataforma em que se compila valem; as outras são ignoradas. A
 receita vai junto com o pacote: o `cinza get`, ao compilar a fonte para quem usa, usa as mesmas
-opções. Para uma opção só da sua máquina — o caminho de uma biblioteca instalada nela —, há a
-variável `CINZA_CXXFLAGS`, que não vai no pacote.
+opções. O compilador roda na raiz do projeto, então um caminho relativo da receita
+(`-Ivendor/include`) é relativo a ela, venha a compilação do `ext build` ou do `cinza get`. Para uma
+opção só da sua máquina — o caminho de uma biblioteca instalada nela —, há a variável
+`CINZA_CXXFLAGS`, que não vai no pacote (com caminhos absolutos).
 
 ## 27.3 O contrato
 

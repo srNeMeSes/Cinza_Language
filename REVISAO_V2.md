@@ -3329,6 +3329,46 @@ grandes, a extensão grava direto no disco); a extensão não chama a Cinza (sem
 servidor HTTP é conduzido pelo laço do programa (`servidor.proxima(espera) -> Requisicao?`), com as
 threads da extensão atendendo por dentro.
 
+## T. Revisão do que entrou depois da seção R (2026-12-09)
+
+A pedido do autor, antes do congelamento: uma revisão bruta, como a da seção R, só do que entrou
+depois dela (da `v0.10.0` ao `3add4e3`): o servidor de linguagem em lote (S2), a palavra `big`, a
+seção S (o SDK, a ponte, o `print` antes das esperas), a receita do pacote, o código de saída do
+compilador e o `ext build` sem os símbolos. Lido o código de cada mudança; conferido o que o
+código promete contra o que os testes cobrem.
+
+- [x] T1. **Um caminho relativo da receita dependia da pasta de quem chamava.** O compilador rodava na
+  pasta atual: um `-Ivendor/include` no `cpp/opcoes.txt` funcionava no `ext build` rodado na raiz,
+  e quebrava no `cinza get` (que compila o pacote no cache a partir do projeto de quem usa) e num
+  `ext build` rodado de uma subpasta. Agora o compilador roda na raiz do pacote (`executa` com a
+  pasta); os caminhos do `CINZA_CXXFLAGS`, que são da máquina de quem compila, vão absolutos.
+  Teste: `extensoes/receita: um caminho relativo da receita é da raiz do pacote` (o `ext build` de
+  dentro de `cpp/`, com um `-Iinclude`). Livro 27; desenho 7.1.
+- [x] T2. **O `cinza --tokens` mostrava seis tokens como `UNKNOWN_TYPE`** (`big`, `null`, `yield`,
+  `module`, `extern` e `?`): a tabela de nomes (`main.cpp`) tinha um `default` que escondia os que
+  faltavam do aviso do compilador. Agora todos têm nome, e o `switch` sem `default` faz um token
+  novo sem nome ser um aviso (`-Wswitch`). Teste: `tokens/o --tokens dá nome a todo token`.
+
+**Observações, sem mudança:**
+- A thread que lê as mensagens do servidor de linguagem (S2): um `bad_alloc` ao reservar o corpo de
+  uma mensagem (até 64 MB) derrubaria o processo, em vez de encerrar o servidor como o laço único
+  fazia; e o `static` da fila é destruído na saída com a thread ainda viva (presa na leitura). Os
+  dois só aparecem sem memória ou numa mensagem depois do `exit`, e não há como testá-los de forma
+  determinística; a correção (um `try` na thread e a fila nunca destruída) fica proposta.
+- O `print` antes de uma chamada a uma extensão (S10): um laço que imprime e chama a extensão a
+  cada volta passa a escrever linha a linha, como o C e o Python fazem num terminal. É o custo da
+  decisão do S10, não um defeito; num laço assim, a chamada à extensão já custa mais que a escrita.
+- Um `//` dentro de uma opção da receita (`-DURL=http://x`) começa um comentário, como o desenho
+  diz; e uma opção não pode ter espaços. A receita é para opções portáteis do pacote.
+
+**Conferido e certo:** o lote do servidor de linguagem (as perguntas na ordem; as mudanças de cada
+arquivo analisadas uma vez, no fim do lote; o `didClose` tira o arquivo dos pendentes); as faixas
+dos inteiros do SDK nos dois sentidos, os objetos novos em listas e opcionais, as recusas em
+compilação (`char`, `long` no Windows, `T&` de uma classe registrada); a mensagem de erro com bytes
+inválidos escapados; o `big` como nome, como tipo e como expressão; os argumentos do `ext build`
+(`--depuracao` e `--empacotar` em qualquer ordem); o código de saída do compilador.
+
+
 
 
 | Data | Item | Decisão | Motivo |
