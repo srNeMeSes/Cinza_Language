@@ -1242,6 +1242,29 @@ def receita_da_extensao(binario, base, cxx):
     rc, _, e = roda("ext", "build")
     r.append(("extensoes/receita: um -o é recusado (a saída é a do ext build)",
               rc == 1 and "opcoes.txt:1" in e and "'-o'" in e, f"{rc} {e[-300:]!r}"))
+    # o código de saída do compilador na mensagem: no CI do CinzaNet, o g++ do MSYS2 sem a pasta
+    # dele no PATH caía com 0xC0000135 e o ext build só dizia "falhou". Um "compilador" que sai com
+    # 2 (o Python, que não conhece -std=c++17) e um que não existe
+    (raiz / "cpp" / "opcoes.txt").write_text("todas: -DVALOR=40 -DEXTRA=2\n", encoding="utf-8")
+    amb["CINZA_CXX"] = sys.executable
+    rc, _, e = roda("ext", "build")
+    r.append(("extensoes/receita: a falha do compilador vem com o código de saída dele",
+              rc == 1 and "o compilador saiu com o código 2)" in e, f"{rc} {e[-300:]!r}"))
+    amb["CINZA_CXX"] = str(base / "nao_existe_cxx")
+    rc, _, e = roda("ext", "build")
+    r.append(("extensoes/receita: um compilador que não inicia é dito assim (e qual)",
+              rc == 1 and "não foi possível executar o compilador" in e and "nao_existe_cxx" in e,
+              f"{rc} {e[-300:]!r}"))
+    if os.name == "nt":
+        # o código de status do Windows, em hexadecimal e com o que ele quer dizer
+        falso = base / "cxx_sem_dll.exe"
+        (base / "cxx_sem_dll.cpp").write_text("int main() { return (int)0xC0000135u; }\n", encoding="utf-8")
+        subprocess.run([cxx, "-o", str(falso), str(base / "cxx_sem_dll.cpp")], capture_output=True)
+        amb["CINZA_CXX"] = str(falso)
+        rc, _, e = roda("ext", "build")
+        r.append(("extensoes/receita: no Windows, o código de status vem em hexadecimal, com o significado",
+                  rc == 1 and "0xC0000135" in e and "DLL" in e, f"{rc} {e[-300:]!r}"))
+    amb["CINZA_CXX"] = cxx
     return r
 
 

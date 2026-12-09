@@ -6,6 +6,7 @@
 #include "versao.h"
 #include <algorithm>
 #include <cctype>
+#include <cstdio>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -344,6 +345,22 @@ std::string plataformaAtual() { return plataformaDaBiblioteca(); }
 
 std::string extensaoDaPlataforma() { return extensaoDaBiblioteca(); }
 
+// O código de saída do compilador, para a mensagem. No Windows, um processo que cai (e não só sai
+// com um erro) tem um código de status do sistema: o g++ do MSYS2 fora do terminal dele, sem as DLLs
+// do cc1plus no PATH, terminava "sem dizer nada" — com o código, a causa aparece
+std::string descreveCodigo(int r) {
+    const unsigned u = static_cast<unsigned>(r);
+    if (u < 0xC0000000u) return std::to_string(r);
+    char hex[16];
+    std::snprintf(hex, sizeof hex, "0x%08X", u);
+    std::string s = hex;
+    if (u == 0xC0000135u) s += ": uma DLL de que ele precisa não foi achada — a pasta dele está no PATH?";
+    else if (u == 0xC0000139u) s += ": uma função não foi achada numa DLL — duas versões da mesma DLL no PATH?";
+    else if (u == 0xC0000005u) s += ": um acesso inválido à memória (o compilador caiu)";
+    else if (u == 0xC000013Au) s += ": interrompido (Ctrl+C)";
+    return s;
+}
+
 // A receita do pacote (extensoes/DESENHO.md 7.1): cpp/opcoes.txt, as opções do compilador e do
 // ligador de que a extensão precisa, por plataforma — uma biblioteca de rede no Windows pede a
 // ws2_32, e um pacote compilado pelo cinza get não tem a variável CINZA_CXXFLAGS de quem o escreveu.
@@ -436,9 +453,10 @@ bool compilaExtensao(const std::string& raiz_projeto, const std::string& nome, c
     for (const auto& x : cmd) std::cout << " " << x;
     std::cout << "\n";
     std::cout.flush();
-    int r = executaProcesso(cmd);
+    int r = 0;
+    const bool iniciou = executa(cmd, r);
 #ifndef _WIN32
-    if (r > 0) {
+    if (iniciou && r > 0) {
         // sem a libstdc++ estática instalada (no RHEL e derivados, o pacote libstdc++-static): a da
         // extensão fica dinâmica — funciona, mas a extensão passa a depender da libstdc++ do sistema
         std::vector<std::string> sem;
@@ -446,12 +464,17 @@ bool compilaExtensao(const std::string& raiz_projeto, const std::string& nome, c
             if (x != "-static-libstdc++" && x != "-static-libgcc") sem.push_back(x);
         std::cout << "(a ligação estática da libstdc++ falhou: de novo, com a dinâmica)\n";
         std::cout.flush();
-        r = executaProcesso(sem);
+        if (!executa(sem, r)) r = -1;
     }
 #endif
+    if (!iniciou) {
+        erro = std::string("a compilação de '") + nome + "' falhou: não foi possível executar o compilador (" +
+               cmd[0] + ")";
+        return false;
+    }
     if (r != 0) {
-        erro = std::string("a compilação de '") + nome + "' falhou" +
-               (r < 0 ? " (não foi possível executar o compilador)" : "");
+        erro = std::string("a compilação de '") + nome + "' falhou (o compilador saiu com o código " +
+               descreveCodigo(r) + ")";
         return false;
     }
     return true;
