@@ -1425,17 +1425,19 @@ Value listSortDesc(Args a) {
 }
 
 // sort_by(l, chaves): ordena l pela chave de mesma posição (estável); as chaves
-// são reorganizadas junto
-Value listSortBy(Args a) {
+// são reorganizadas junto. sort_by_desc: o mesmo, da maior chave para a menor (U3: os N maiores
+// de um dict pediam chaves negativas); estável também, os empates na ordem em que estavam
+Value ordenaPorChaves(Args a, bool desc, const char* nome) {
     auto& elems  = a[0].asList()->elements;
     auto& chaves = a[1].asList()->elements;
     if (elems.size() != chaves.size())
-        falha("ValueError: 'sort_by' precisa de uma chave por elemento (lista de tamanho " +
+        falha(std::string("ValueError: '") + nome + "' precisa de uma chave por elemento (lista de tamanho " +
               std::to_string(elems.size()) + ", " + std::to_string(chaves.size()) + " chaves)");
     std::vector<size_t> ordem(elems.size());
     for (size_t i = 0; i < ordem.size(); ++i) ordem[i] = i;
-    std::stable_sort(ordem.begin(), ordem.end(),
-                     [&](size_t x, size_t y) { return menor(chaves[x], chaves[y]); });
+    std::stable_sort(ordem.begin(), ordem.end(), [&](size_t x, size_t y) {
+        return desc ? menor(chaves[y], chaves[x]) : menor(chaves[x], chaves[y]);
+    });
     std::vector<Value> e2, c2;
     e2.reserve(ordem.size());
     c2.reserve(ordem.size());
@@ -1445,6 +1447,8 @@ Value listSortBy(Args a) {
     if (&elems != &chaves) chaves = std::move(c2);
     return Value();
 }
+Value listSortBy(Args a) { return ordenaPorChaves(a, false, "sort_by"); }
+Value listSortByDesc(Args a) { return ordenaPorChaves(a, true, "sort_by_desc"); }
 
 Value listSorted(Args a) {
     std::vector<Value> out = a[0].asList()->elements;
@@ -2465,6 +2469,7 @@ std::vector<NativeModule> criaModulos() {
         {"sum",      {t.list(N)},       N,         listSum},
         {"sort_desc",     {t.list(C)},             V,         listSortDesc,    0, false, 1},
         {"sort_by",       {t.list(T), t.list(C)},  V,         listSortBy,      0, false, 3},
+        {"sort_by_desc",  {t.list(T), t.list(C)},  V,         listSortByDesc,  0, false, 3},   // U3
         {"sorted",        {t.list(C)},             t.list(C), listSorted},
         {"reversed",      {t.list(T)},             t.list(T), listReversed},
         {"min",           {t.list(C)},             C,         listMin},

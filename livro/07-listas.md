@@ -347,7 +347,8 @@ fn main() {
 ```
 
 Toda ordenação da Cinza é **estável**: elementos de chave igual mantêm a ordem em que estavam (Caio
-e Bia, os dois com 30). É esse o caminho no lugar da função de comparação que outras linguagens
+e Bia, os dois com 30). `sort_by_desc` ordena da maior chave para a menor — os três mais velhos, os
+cinco caminhos mais acessados —, também estável. É esse o caminho no lugar da função de comparação que outras linguagens
 passariam (`sort(key=...)` no Python, um `Comparator` no Java), já que funções não são valores
 (seção 5.7) — e o compilador aponta o caminho:
 

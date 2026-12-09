@@ -2015,6 +2015,14 @@ StmtPtr Parser::parseClassDeclaration(bool externa) {
                     if (check(TokenType::KW_FN)) {
                         pub_methods.push_back(parseFunctionDeclaration(true, externa));
 
+                    // um campo dentro do pub { } (achado num programa real, U1): a mensagem diz a
+                    // regra e o caminho, em vez de só "esperado fn"
+                    } else if (checkFieldStart()) {
+                        error("Uma classe não tem campos públicos: declare o campo fora do bloco pub { } (ele fica "
+                              "privado) e dê acesso a ele por um método; para dados sem comportamento, use um "
+                              "struct, em que todos os campos são públicos", peek());
+                        synchronize();
+
                     // ── construtor: NomeClasse(params) { body } ──────────
                     //    IDENTIFIER seguido de '(' dentro do pub{} onde
                     //    o identificador bate com o nome da classe

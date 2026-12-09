@@ -1,0 +1,16 @@
+// U1 (programas reais, 2026-12-09): um campo dentro do bloco pub diz a regra (a classe não tem
+// campos públicos) e os caminhos (um método de acesso, ou um struct), em vez de só "esperado fn".
+// Os tipos primitivos, os compostos e os da própria pessoa.
+class Tarefa {
+  pub {
+    i64 id;
+    list<string> tags;
+    Tarefa outra;
+    Tarefa() {}
+  }
+}
+fn main() {}
+// expect-error: u1_campo_no_pub.cinza:6:5: SyntaxError: Uma classe não tem campos públicos: declare o campo fora do bloco pub { } (ele fica privado) e dê acesso a ele por um método; para dados sem comportamento, use um struct, em que todos os campos são públicos
+// expect-error: u1_campo_no_pub.cinza:7:5: SyntaxError: Uma classe não tem campos públicos
+// expect-error: u1_campo_no_pub.cinza:8:5: SyntaxError: Uma classe não tem campos públicos
+// expect-not: Esperado 'fn'

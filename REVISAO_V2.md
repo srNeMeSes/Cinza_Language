@@ -3371,6 +3371,40 @@ compilação (`char`, `long` no Windows, `T&` de uma classe registrada); a mensa
 inválidos escapados; o `big` como nome, como tipo e como expressão; os argumentos do `ext build`
 (`--depuracao` e `--empacotar` em qualquer ordem); o código de saída do compilador.
 
+## U. Programas reais (2026-12-09)
+
+Como o Q8 pede, dois programas médios escritos como um usuário escreveria, para achar lacunas:
+uma **API de tarefas** com o CinzaNet (um projeto novo; `cinza add` e `cinza get` baixaram o pacote
+0.3.0 do release, com o hash no `czm.lock`; CRUD com JSON, parâmetros nas rotas, 400 e 404, a
+persistência num arquivo JSON e o próximo id depois de reiniciar) e um **analisador de logs de
+acesso** (20 mil linhas: `Regex.named`, dicts de contagem, os N maiores, `printf`, um CSV; os
+números conferidos contra uma conta independente). Os dois funcionaram certo; o código sai natural
+(os dados num `struct`, o `if (T x = opcional)`), e as mensagens dos erros que cometi (o literal sem
+a precisão, os genéricos com `<>`, `d[k] = v` numa chave nova) já diziam a correção.
+
+- [x] U1. **Um campo dentro do bloco `pub` de uma classe** dava "Esperado 'fn' ou construtor", em
+  cascata (um campo de tipo composto dava dois erros, um de tipo próprio, três). Agora uma mensagem
+  por campo, com a regra e os caminhos: a classe não tem campos públicos — o campo fica fora do
+  `pub`, com um método de acesso, ou os dados vão num `struct`. Teste: `classes/u1_campo_no_pub`.
+- [x] U2. ~~Remover de uma lista pela posição~~ — **inválido, engano meu:** o método embutido
+  `l.remove(i)` remove pelo índice, e `d.remove(k)` remove a chave de um dict (spec 5.x; livro,
+  capítulo 7); eu tinha procurado só no módulo `Lists`. O autor aprovou um `Lists.remove_at` com
+  base nessa informação errada; ele não entrou, porque duplicaria o `l.remove(i)`.
+- [x] U3. **Os N maiores de um dict:** o `Lists.sort_by` só ordena em ordem crescente; para a ordem
+  decrescente foi preciso uma lista de chaves negativas. **Decisão do autor (2026-12-09):**
+  `Lists.sort_by_desc(l, chaves)`, o par do `sort`/`sort_desc` — da maior chave para a menor,
+  estável, com as chaves reorganizadas junto (`stdlib.cpp`, `ordenaPorChaves`). Spec 6 (a tabela e o
+  exemplo); livro, capítulo 7 e apêndice D. Teste: `biblioteca/u3_sort_by_desc`.
+- [x] U4. **O CinzaNet mistura os idiomas das mensagens** (**decisão do autor, 2026-12-09: todas
+  em inglês**, como os nomes da API; as da biblioteca padrão da Cinza continuam em português): as do núcleo em C++ em português ("a URL
+  precisa começar com..."), as da camada em Cinza em inglês ("not found", "the body is not JSON"),
+  e um erro de JSON junta os dois ("the body is not JSON: Json.parse: esperada uma chave..."). (A
+  API é em inglês, por decisão do autor; o idioma das mensagens, não decidido.) **Feito no
+  repositório do CinzaNet:** as mensagens do núcleo em C++ em inglês ("the URL must start with...",
+  "the server's certificate was not accepted..."); os 72 testes dele passam. O texto de um erro da
+  biblioteca padrão dentro de uma mensagem dele (o do `Json.parse`) continua em português, como a
+  linguagem.
+
 
 
 

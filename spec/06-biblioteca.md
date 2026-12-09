@@ -496,6 +496,7 @@ fn main() {
 | `sort(list<comparável> l)` | ordena `l` no lugar, em ordem crescente |
 | `sort_desc(list<comparável> l)` | idem, em ordem decrescente |
 | `sort_by(list<T> l, list<comparável> chaves)` | ordena `l` no lugar pela chave da **mesma posição**; as chaves são reorganizadas junto; tamanhos diferentes lançam `ValueError` |
+| `sort_by_desc(list<T> l, list<comparável> chaves)` | idem, da maior chave para a menor (os empates na ordem em que estavam) |
 | `sorted(list<comparável> l) -> list<comparável>` | **nova** lista ordenada; `l` não muda |
 | `reverse(list<T> l)` | inverte `l` no lugar |
 | `reversed(list<T> l) -> list<T>` | **nova** lista invertida; `l` não muda |
@@ -546,7 +547,7 @@ fn main() {
 | `repeat(T x, i64 n) -> list<T>` | `n` cópias de `x`; `n` negativo, ou acima de 100 milhões, lança `ValueError` |
 
 As funções que alteram a lista (`sort`, `sort_desc`, `reverse`, as de "alterar no lugar" e, em
-`sort_by`, também as chaves) são erro numa lista `const`.
+`sort_by` e `sort_by_desc`, também as chaves) são erro numa lista `const`.
 
 ```cinza
 import Lists as L;
@@ -561,11 +562,14 @@ fn main() {
   list<i64> idades = [30, 25, 18];
   L.sort_by(nomes, idades);
   print(nomes, idades);
+  L.sort_by_desc(nomes, idades);
+  print(nomes, idades);
 }
 // expect: [1, 3, 5, 9] true 2 [3, 5] 18
 // expect: [9, 5, 3, 1]
 // expect: 9 4.5 [1, 2] ["-", "-", "-"]
 // expect: ["Bia", "Ana", "Caio"] [18, 25, 30]
+// expect: ["Caio", "Ana", "Bia"] [30, 25, 18]
 ```
 
 ### `Dicts`

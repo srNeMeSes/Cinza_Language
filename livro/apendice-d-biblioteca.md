@@ -298,6 +298,7 @@ Funções de lista. Os métodos (`size`, `add`, `remove`, `has`) estão na seç�
 | `sort(list<comparável> l)` | ordena `l` no lugar, em ordem crescente |
 | `sort_desc(list<comparável> l)` | idem, em ordem decrescente |
 | `sort_by(list<T> l, list<comparável> chaves)` | ordena `l` no lugar pela chave da **mesma posição** |
+| `sort_by_desc(list<T> l, list<comparável> chaves)` | idem, da maior chave para a menor |
 | `sorted(list<comparável> l) -> list<comparável>` | **nova** lista ordenada |
 | `reverse(list<T> l)` | inverte `l` no lugar |
 | `reversed(list<T> l) -> list<T>` | **nova** lista invertida |
