@@ -94,6 +94,7 @@ grava a lista nova.
 
 ## Histórico
 
+- 0.11.0 — a mesma versão da linguagem (o SDK das extensões e o `print`).
 - 0.10.0 — o `cinza.caminho` só nas configurações do usuário (um projeto aberto não escolhe o
   programa que o editor roda); a mesma versão da linguagem.
 - 0.9.0 — o opcional: `null` como constante, `yield` como palavra de fluxo e o `?` de `T?` como

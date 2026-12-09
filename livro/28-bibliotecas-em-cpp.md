@@ -415,7 +415,7 @@ Um framework pequeno e completo de matrizes, nas duas camadas da seção 28.5. O
 
 ```text
 mat/
-  czm.mod        projeto mat, cinza 0.10, nativo mat
+  czm.mod        projeto mat, cinza 0.11, nativo mat
   nucleo.cinza   o contrato do núcleo em C++
   algebra.cinza  a camada em Cinza
   cpp/mat.cpp    o núcleo

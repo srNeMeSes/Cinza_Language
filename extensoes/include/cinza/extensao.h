@@ -117,7 +117,7 @@ typedef struct CzHost {
     uint16_t    abi_principal;
     uint16_t    abi_menor;
     uint64_t    recursos;       /* bits CZ_RECURSO_* (nenhum na 1.0) */
-    const char* versao_cinza;   /* "0.10.0" */
+    const char* versao_cinza;   /* "0.11.0" */
 
     /* Falha da chamada: `tipo` é o nome de um `error` declarado no contrato ("ForaDoMapa") ou
      * NULL (ExtensionError). Um nome que o contrato não declara vira ExtensionError. A mensagem

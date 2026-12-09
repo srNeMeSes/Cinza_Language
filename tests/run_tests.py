@@ -898,7 +898,7 @@ def testes_do_projeto(binario):
         rc, out, err = roda("init")
         mod = (pasta / "czm.mod").read_text(encoding="utf-8") if (pasta / "czm.mod").is_file() else ""
         # Q10: com o nome do projeto (o da pasta) e a versão da linguagem
-        r.append(("projeto/cinza init cria o czm.mod", rc == 0 and f"projeto {pasta.name}" in mod and "cinza 0.10" in mod,
+        r.append(("projeto/cinza init cria o czm.mod", rc == 0 and f"projeto {pasta.name}" in mod and "cinza 0.11" in mod,
                   f"código {rc}, {out!r} {err!r}, czm.mod {mod!r}"))
         rc, out, err = roda("main.cinza")
         r.append(("projeto/com czm.mod, o import vale", rc == 0 and out == "42 1\n", f"código {rc}, saída {out!r} {err.strip()!r}"))
@@ -910,7 +910,7 @@ def testes_do_projeto(binario):
         mod = (pasta / "meu-app" / "czm.mod").read_text(encoding="utf-8")
         r.append(("projeto/init numa pasta de nome inválido avisa e deixa o 'projeto' comentado",
                   rc == 0 and "aviso" in err and "'meu-app'" in err and "\nprojeto" not in mod and
-                  "// projeto nome" in mod and "cinza 0.10" in mod, f"código {rc}, {err!r}, czm.mod {mod!r}"))
+                  "// projeto nome" in mod and "cinza 0.11" in mod, f"código {rc}, {err!r}, czm.mod {mod!r}"))
     return r
 
 

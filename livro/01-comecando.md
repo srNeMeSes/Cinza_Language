@@ -58,9 +58,9 @@ $ make test       # a suíte de testes
 
 ```console
 $ cinza --version
-cinza 0.10.0
+cinza 0.11.0
 $ cinzac --version
-cinzac 0.10.0 (LLVM 20.1.8, alvo x86_64-w64-windows-gnu)
+cinzac 0.11.0 (LLVM 20.1.8, alvo x86_64-w64-windows-gnu)
 ```
 
 O passo a passo de cada sistema (o `PATH` no Windows e no Linux), todas as opções dos dois

@@ -65,9 +65,9 @@ $ source ~/.bashrc
 
 ```console
 $ cinza --version
-cinza 0.10.0
+cinza 0.11.0
 $ cinzac --version
-cinzac 0.10.0 (LLVM 20.1.8, alvo x86_64-w64-windows-gnu)
+cinzac 0.11.0 (LLVM 20.1.8, alvo x86_64-w64-windows-gnu)
 ```
 
 E um primeiro programa, `ola.cinza`:

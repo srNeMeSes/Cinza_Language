@@ -1,8 +1,8 @@
-**A segunda prévia pública da linguagem Cinza.** Desde a 0.9.0, a Cinza ganhou o operador ternário,
-as extensões em C++ e um compilador só — e passou por uma **revisão completa**: uma auditoria da
-linguagem inteira, seguida de uma rodada de estabilização em cinco etapas (segurança, correção,
-desempenho, ecossistema e qualidade), sem recursos novos. A linguagem ainda pode mudar antes da 1.0;
-as mudanças incompatíveis desta versão estão listadas abaixo, cada uma com o motivo.
+**A terceira prévia pública da linguagem Cinza: as extensões prontas para as bibliotecas.** Esta
+versão prepara a Cinza para o seu ecossistema. O SDK das extensões em C++ foi revisado antes de
+escrevermos as primeiras bibliotecas nativas — a primeira delas é o [CinzaNet](https://github.com/srNeMeSes/cinzanet),
+HTTP para a Cinza —, o livro ganhou um capítulo sobre bibliotecas e frameworks em C++, e o
+repositório ganhou o que uma comunidade precisa para participar.
 
 ## O que é a Cinza
 
@@ -43,6 +43,38 @@ fn main() {
 
 ## O que há de novo nesta versão
 
+- **As extensões, revisadas para as bibliotecas:**
+  - os inteiros do C++ com a faixa conferida na fronteira: um `uint32_t` vira `i64`, um `size_t`
+    também, e um valor que não cabe é um erro com o valor e a faixa — antes, um número errado em
+    silêncio;
+  - os bytes: `std::vector<uint8_t>` ↔ `list<i32>` de 0 a 255 (um corpo HTTP binário);
+  - um objeto que pode faltar (`std::optional<std::unique_ptr<T>>` → `Nome?`) e uma lista de
+    objetos novos (`std::vector<std::unique_ptr<T>>` → `list<Nome>`);
+  - a **receita** do pacote, `cpp/opcoes.txt`: as opções do compilador de que a extensão precisa,
+    por plataforma, que viajam com o pacote (o `cinza get` as usa ao compilar a fonte);
+  - o SDK não colide mais com as macros do `windows.h`;
+  - a mensagem de um erro do C++ que não é UTF-8 mantém o texto.
+- **O `print` aparece antes de toda espera**, também com a saída num arquivo ou num pipe: um
+  servidor que imprime a porta e espera a próxima requisição mostra a linha na hora (o buffer é
+  esvaziado antes do `Time.sleep`, do `input`, do `Process` e de cada chamada a uma extensão).
+- **O servidor de linguagem junta as mudanças** antes de analisar: digitando rápido num projeto
+  grande, o "passar o mouse" responde em décimos de segundo, não em segundos.
+- **O livro:** o capítulo 28, *Bibliotecas e frameworks em C++* — o caminho de uma chamada, a ABI em
+  C, a posse dos valores, o custo da fronteira e como desenhar um framework.
+- **A comunidade:** o guia de contribuição, o código de conduta, a política de segurança (com o
+  relato privado) e os modelos de issue.
+
+## Mudanças incompatíveis desta versão
+
+- **`big` é uma palavra reservada**, para um tipo futuro: o inteiro de precisão arbitrária. Um
+  programa que usava `big` como nome escolhe outro. Reservada antes da 1.0, ela pode virar o tipo em
+  qualquer 1.x sem quebrar nada.
+- **Nas extensões:** um parâmetro ou retorno `uint32_t`, `uint64_t` ou `size_t` passa a ser `i64` no
+  contrato (era `i32` ou `i64` sem conferência); `char`, `long` no Windows e um retorno `T&` de uma
+  classe registrada não compilam mais, com o motivo. Recompile as extensões com o SDK novo.
+
+## O que mudou na 0.10.0
+
 - **O operador ternário:** `(condição) ? valor else outro` — a condição entre parênteses, e o
   `else` da Cinza no lugar do `:` (o `c ? a : b` do C é um erro, com a forma certa na mensagem). Só
   o ramo escolhido é avaliado.
@@ -67,7 +99,7 @@ fn main() {
   (28) — o caminho de uma chamada, a ABI, a posse dos valores, o custo da fronteira e como desenhar
   um framework com um núcleo em C++ e a API em Cinza.
 
-## Mudanças incompatíveis
+## Mudanças incompatíveis da 0.10.0
 
 Decididas na revisão, para a linguagem ficar mais difícil de quebrar:
 
@@ -93,7 +125,7 @@ Decididas na revisão, para a linguagem ficar mais difícil de quebrar:
 - Um `czm.mod` com `cinza 0.10` é recusado pela 0.9.0: um projeto que usa o ternário ou as extensões
   deve declarar a versão nova.
 
-## Mais seguro e mais rápido
+## Mais seguro e mais rápido (0.10.0)
 
 - **Segurança:** o `Files.delete_tree` não atravessa mais junções e links (apagava o conteúdo do
   destino); o `Process` e as ferramentas nunca rodam um programa da pasta atual, e um `.bat` ou `.cmd`
@@ -114,8 +146,8 @@ Decididas na revisão, para a linguagem ficar mais difícil de quebrar:
 
 | Arquivo | Para |
 |---------|------|
-| `cinza-0.10.0-windows-x64.zip` | Windows 10 e 11, x64 |
-| `cinza-0.10.0-linux-x64.tar.gz` | Linux x86-64, qualquer distribuição |
+| `cinza-0.11.0-windows-x64.zip` | Windows 10 e 11, x64 |
+| `cinza-0.11.0-linux-x64.tar.gz` | Linux x86-64, qualquer distribuição |
 | `cinza-language-*.vsix` | a extensão do VS Code (*Extensões → … → Instalar do VSIX*) |
 | `cinza-livro.pdf` | o livro |
 

@@ -517,7 +517,7 @@ O `czm.mod` do pacote declara a biblioteca:
 
 ```text
 projeto geo
-cinza 0.10
+cinza 0.11
 nativo geo            // a biblioteca geo.dll / geo.so implementa os extern deste projeto
 ```
 
