@@ -3349,12 +3349,15 @@ código promete contra o que os testes cobrem.
   faltavam do aviso do compilador. Agora todos têm nome, e o `switch` sem `default` faz um token
   novo sem nome ser um aviso (`-Wswitch`). Teste: `tokens/o --tokens dá nome a todo token`.
 
+- [x] T3. **A thread que lê as mensagens do servidor de linguagem** (S2): um `bad_alloc` ao reservar
+  o corpo de uma mensagem (até 64 MB) derrubaria o processo, em vez de encerrar o servidor como o
+  laço único fazia; e o `static` da fila era destruído na saída com a thread ainda viva (presa na
+  leitura). Agora a thread captura a exceção (avisa e encerra o servidor, como o fim da entrada) e
+  a fila nunca é destruída. **Sem teste, com o ok do autor (2026-12-09):** os dois só aparecem sem
+  memória ou numa mensagem depois do `exit`, e não há como provocá-los de forma determinística; os
+  testes do servidor de linguagem (28) passam.
+
 **Observações, sem mudança:**
-- A thread que lê as mensagens do servidor de linguagem (S2): um `bad_alloc` ao reservar o corpo de
-  uma mensagem (até 64 MB) derrubaria o processo, em vez de encerrar o servidor como o laço único
-  fazia; e o `static` da fila é destruído na saída com a thread ainda viva (presa na leitura). Os
-  dois só aparecem sem memória ou numa mensagem depois do `exit`, e não há como testá-los de forma
-  determinística; a correção (um `try` na thread e a fila nunca destruída) fica proposta.
 - O `print` antes de uma chamada a uma extensão (S10): um laço que imprime e chama a extensão a
   cada volta passa a escrever linha a linha, como o C e o Python fazem num terminal. É o custo da
   decisão do S10, não um defeito; num laço assim, a chamada à extensão já custa mais que a escrita.

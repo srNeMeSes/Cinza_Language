@@ -468,13 +468,25 @@ struct Fila {
 
 int rodaServidor() {
     entradaESaidaBinarias();
-    static Fila fila;   // static: a thread que lê pode sobreviver ao fim desta função (o exit)
+    // A fila nunca é destruída: a thread que lê sobrevive ao fim desta função (o exit), presa na
+    // leitura, e um static comum seria destruído na saída do processo com ela ainda viva (revisão
+    // depois da seção R, observação da seção T)
+    static Fila& fila = *new Fila;
     std::thread([] {
-        std::string corpo;
-        while (leMensagem(corpo)) {
-            std::lock_guard<std::mutex> trava(fila.m);
-            fila.mensagens.push_back(std::move(corpo));
-            fila.tem.notify_one();
+        // uma exceção aqui (o bad_alloc de um corpo de até 64 MB, sem memória) encerraria o processo
+        // sem aviso, por ser numa thread; assim ela encerra o servidor como o fim da entrada, com a
+        // mensagem — o que o laço único de antes fazia
+        try {
+            std::string corpo;
+            while (leMensagem(corpo)) {
+                std::lock_guard<std::mutex> trava(fila.m);
+                fila.mensagens.push_back(std::move(corpo));
+                fila.tem.notify_one();
+            }
+        } catch (const std::exception& e) {
+            std::cerr << "cinza --lsp: a leitura das mensagens falhou (" << e.what() << "): o servidor termina\n";
+        } catch (...) {
+            std::cerr << "cinza --lsp: a leitura das mensagens falhou: o servidor termina\n";
         }
         std::lock_guard<std::mutex> trava(fila.m);
         fila.fim = true;
